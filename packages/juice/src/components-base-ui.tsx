@@ -17,12 +17,12 @@ import {
   type InputHTMLAttributes,
   type LabelHTMLAttributes,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { clsx } from 'clsx';
 import {
   Check,
   ExternalLink,
-  Globe,
   Minus,
   MoveHorizontal,
   Plus,
@@ -33,6 +33,8 @@ import {
   useControllableState,
   useJuice,
   useJuiceAgentNode,
+  useIsomorphicLayoutEffect,
+  useJuiceMotion,
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
@@ -43,6 +45,9 @@ import {
   RollingNumber,
   SegmentedControl,
 } from './components.tsx';
+
+import { JuicePortal } from './components-composable.tsx';
+import { floatingEntrance, floatingRest, placeFloating } from './components-portal-floating.tsx';
 
 // ---------------------------------------------------------------------------
 // Shared Layout Helpers (320px Concentric Slab Geometry: 20px -> 14px -> 10px)
@@ -62,7 +67,7 @@ const betweenStyle: CSSProperties = {
 };
 
 const surfaceStyle: CSSProperties = {
-  borderRadius: 14,
+  borderRadius: 'var(--juice-r-inner-card)',
   background: 'var(--juice-w6)',
   padding: '9px 10px',
   display: 'flex',
@@ -99,8 +104,20 @@ export function Form({
   onClearErrors,
   children,
   noValidate = true,
+  onSubmit,
   ...rest
 }: FormProps) {
+  const form = useRef<HTMLFormElement>(null);
+  const [submission, setSubmission] = useState(0);
+  const focusPending = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (!focusPending.current) return;
+    const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)');
+    if (invalid) {
+      invalid.focus();
+      focusPending.current = false;
+    }
+  }, [errors, submission]);
   const clearError = useCallback(
     (name: string) => {
       if (!onClearErrors || !errors[name]) return;
@@ -115,7 +132,14 @@ export function Form({
 
   return (
     <FormContext.Provider value={ctx}>
-      <form noValidate={noValidate} {...rest}>
+      <form noValidate={noValidate} {...rest}
+        onChangeCapture={(event) => { focusPending.current = false; rest.onChangeCapture?.(event); }}
+        onSubmit={(event) => {
+          form.current = event.currentTarget;
+          focusPending.current = true;
+          onSubmit?.(event);
+          setSubmission((count) => count + 1);
+        }}>
         {children}
       </form>
     </FormContext.Provider>
@@ -125,7 +149,7 @@ export function Form({
 type FieldsetContextValue = {
   legendId: string;
   disabled: boolean;
-  setHasLegend: (mounted: boolean) => void;
+  setLabelledBy: (id: string | undefined) => void;
 };
 
 const FieldsetContext = createContext<FieldsetContextValue | null>(null);
@@ -138,10 +162,10 @@ function FieldsetRoot({
   ...rest
 }: FieldsetHTMLAttributes<HTMLFieldSetElement>) {
   const legendId = useId();
-  const [hasLegend, setHasLegend] = useState(false);
+  const [labelledBy, setLabelledBy] = useState<string>();
 
   const ctx = useMemo<FieldsetContextValue>(
-    () => ({ legendId, disabled, setHasLegend }),
+    () => ({ legendId, disabled, setLabelledBy }),
     [legendId, disabled],
   );
 
@@ -150,7 +174,7 @@ function FieldsetRoot({
       <fieldset
         {...rest}
         disabled={disabled}
-        aria-labelledby={rest['aria-labelledby'] ?? (hasLegend ? legendId : undefined)}
+        aria-labelledby={rest['aria-labelledby'] ?? labelledBy}
         data-disabled={disabled ? 'true' : undefined}
         className={className}
         style={{
@@ -178,13 +202,12 @@ function FieldsetLegend({
   ...rest
 }: HTMLAttributes<HTMLDivElement>) {
   const ctx = useContext(FieldsetContext);
-  const setHasLegend = ctx?.setHasLegend;
-
-  useEffect(() => {
-    if (!setHasLegend) return;
-    setHasLegend(true);
-    return () => setHasLegend(false);
-  }, [setHasLegend]);
+  const legendId = id ?? ctx?.legendId;
+  const setLabelledBy = ctx?.setLabelledBy;
+  useIsomorphicLayoutEffect(() => {
+    setLabelledBy?.(legendId);
+    return () => setLabelledBy?.(undefined);
+  }, [legendId, setLabelledBy]);
 
   return (
     <div
@@ -221,8 +244,10 @@ type FieldContextValue = {
   touched: boolean;
   disabled: boolean;
   resolvedError?: string;
-  setHasDescription: (mounted: boolean) => void;
-  setHasError: (mounted: boolean) => void;
+  setDescription: (id: string | undefined) => void;
+  setError: (id: string | undefined) => void;
+  setControl: (id: string | undefined) => void;
+  labelledControl: string;
   notifyChange: () => void;
 };
 
@@ -251,14 +276,15 @@ function FieldRoot({
   const controlId = useId();
   const descriptionId = `${controlId}-description`;
   const errorId = `${controlId}-error`;
-  const [hasDescription, setHasDescription] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [description, setDescription] = useState<string>();
+  const [errorElement, setError] = useState<string>();
+  const [control, setControl] = useState<string>();
 
   const formError = name ? formCtx?.errors[name] : undefined;
   const resolvedError = error ?? formError;
   const invalid = Boolean(invalidProp || resolvedError);
   const disabled = Boolean(disabledProp || fieldsetCtx?.disabled);
-  const describedBy = clsx(hasDescription && descriptionId, hasError && errorId) || undefined;
+  const describedBy = clsx(description, errorElement) || undefined;
 
   const notifyChange = useCallback(() => {
     if (name) formCtx?.clearError(name);
@@ -276,8 +302,7 @@ function FieldRoot({
       touched,
       disabled,
       resolvedError,
-      setHasDescription,
-      setHasError,
+      setDescription, setError, setControl, labelledControl: control ?? controlId,
       notifyChange,
     }),
     [
@@ -291,6 +316,7 @@ function FieldRoot({
       touched,
       disabled,
       resolvedError,
+      control,
       notifyChange,
     ],
   );
@@ -321,7 +347,7 @@ function FieldLabel({
   return (
     <label
       {...rest}
-      htmlFor={htmlFor ?? ctx?.controlId}
+      htmlFor={htmlFor ?? ctx?.labelledControl}
       className={className}
       data-invalid={ctx?.invalid ? 'true' : undefined}
       data-dirty={ctx?.dirty ? 'true' : undefined}
@@ -343,6 +369,11 @@ function FieldControl({
 }: InputHTMLAttributes<HTMLInputElement>) {
   const ctx = useContext(FieldContext);
   const isDisabled = disabled ?? ctx?.disabled;
+  const setControl = ctx?.setControl;
+  useIsomorphicLayoutEffect(() => {
+    setControl?.(id);
+    return () => setControl?.(undefined);
+  }, [id, setControl]);
   const describedBy = clsx(rest['aria-describedby'], ctx?.describedBy) || undefined;
 
   return (
@@ -372,13 +403,12 @@ function FieldDescription({
   ...rest
 }: HTMLAttributes<HTMLDivElement>) {
   const ctx = useContext(FieldContext);
-  const setHasDescription = ctx?.setHasDescription;
-
-  useEffect(() => {
-    if (!setHasDescription) return;
-    setHasDescription(true);
-    return () => setHasDescription(false);
-  }, [setHasDescription]);
+  const descriptionId = id ?? ctx?.descriptionId;
+  const setDescription = ctx?.setDescription;
+  useIsomorphicLayoutEffect(() => {
+    setDescription?.(descriptionId);
+    return () => setDescription?.(undefined);
+  }, [setDescription, descriptionId]);
 
   return (
     <div
@@ -404,29 +434,41 @@ function FieldError({
   match?: boolean;
 }) {
   const ctx = useContext(FieldContext);
-  const setHasError = ctx?.setHasError;
+  const jm = useJuiceMotion();
+  const errorId = id ?? ctx?.errorId;
+  const setError = ctx?.setError;
   const content = children ?? ctx?.resolvedError;
   const visible = match ?? Boolean(ctx?.invalid && content);
 
-  useEffect(() => {
-    if (!setHasError) return;
-    setHasError(visible);
-    return () => setHasError(false);
-  }, [setHasError, visible]);
-
-  if (!visible) return null;
+  useIsomorphicLayoutEffect(() => {
+    setError?.(visible ? errorId : undefined);
+    return () => setError?.(undefined);
+  }, [setError, visible, errorId]);
 
   return (
-    <div
-      {...rest}
-      id={id ?? ctx?.errorId}
-      role="alert"
-      aria-live="polite"
-      className={clsx('j-field-error', className)}
-      data-invalid="true"
-    >
-      {content}
-    </div>
+    <jm.adapter.AnimatePresence initial={false}>
+      {visible && (
+        <jm.adapter.div
+          key="field-error"
+          initial={jm.active ? { height: 0, opacity: 0 } : false}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={jm.active ? { height: 0, opacity: 0 } : undefined}
+          transition={jm.spring('fluid')}
+          style={{ overflow: 'hidden' }}
+        >
+          <div
+            {...rest}
+            id={errorId}
+            role="alert"
+            aria-live="polite"
+            className={clsx('j-field-error', className)}
+            data-invalid="true"
+          >
+            {content}
+          </div>
+        </jm.adapter.div>
+      )}
+    </jm.adapter.AnimatePresence>
   );
 }
 
@@ -437,6 +479,19 @@ export const Field = {
   Description: FieldDescription,
   Error: FieldError,
 };
+
+function rangeMetrics(value: number | null, min: number, max: number) {
+  const low = Number.isFinite(min) ? min : 0;
+  const high = Number.isFinite(max) ? Math.max(low, max) : Math.max(low, 100);
+  const bounded = value !== null && Number.isFinite(value) ? Math.max(low, Math.min(value, high)) : low;
+  return { low, high, bounded, percent: high > low ? 100 * (bounded - low) / (high - low) : 0 };
+}
+
+function GaugeFill({ percent, color }: { percent: number; color: string }) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.div className="j-slider-fill" initial={false} animate={{ width: `${percent}%` }}
+    transition={{ duration: jm.active ? 0.32 : 0, ease: [0.22, 1, 0.36, 1] }} style={{ insetInlineStart: 0, background: color }} />;
+}
 
 export function Meter({
   value,
@@ -452,8 +507,7 @@ export function Meter({
   valueLabel?: string;
 }) {
   const labelId = useId();
-  const safeVal = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
-  const pct = max > min ? Math.min(100, Math.max(0, ((safeVal - min) / (max - min)) * 100)) : 0;
+  const { low, high, bounded, percent: pct } = rangeMetrics(value, min, max);
   const tone: 'ok' | 'warn' | 'danger' = pct >= 90 ? 'danger' : pct >= 75 ? 'warn' : 'ok';
   const fillColor =
     tone === 'danger'
@@ -476,22 +530,15 @@ export function Meter({
       <div
         role="meter"
         aria-labelledby={labelId}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={Math.round(safeVal * 100) / 100}
+        aria-valuemin={low}
+        aria-valuemax={high}
+        aria-valuenow={bounded}
         aria-valuetext={displayValue}
         data-status={tone}
         className="j-slider-rail"
         style={{ height: 7 }}
       >
-        <div
-          className="j-slider-fill"
-          style={{
-            width: `${pct}%`,
-            background: fillColor,
-            transition: 'width 200ms var(--juice-out), background-color 180ms ease',
-          }}
-        />
+        <GaugeFill percent={pct} color={fillColor} />
       </div>
     </div>
   );
@@ -524,13 +571,9 @@ export function Progress({
 } & ({ label: string } | { 'aria-label': string } | { 'aria-labelledby': string } | { compact: true })) {
   const labelId = useId();
   const indeterminate = value === null || !Number.isFinite(value);
-  const safeVal = indeterminate ? min : Math.min(max, Math.max(min, value));
-  const pct = indeterminate
-    ? 100
-    : max > min
-      ? Math.min(100, Math.max(0, ((safeVal - min) / (max - min)) * 100))
-      : 0;
-  const complete = !indeterminate && safeVal >= max;
+  const jm = useJuiceMotion();
+  const { low, high, bounded, percent: pct } = rangeMetrics(value, min, max);
+  const complete = !indeterminate && bounded >= high;
   const displayValue = indeterminate ? indeterminateLabel : (valueLabel ?? `${Math.round(pct)}%`);
   const visibleLabel = !compact && label && !ariaLabel ? labelId : undefined;
   const compactLabel = compact && !labelledBy ? label ?? 'Progress' : undefined;
@@ -540,9 +583,9 @@ export function Progress({
       role="progressbar"
       aria-labelledby={labelledBy ?? visibleLabel}
       aria-label={ariaLabel ?? compactLabel}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={indeterminate ? undefined : Math.round(safeVal * 100) / 100}
+      aria-valuemin={low}
+      aria-valuemax={high}
+      aria-valuenow={indeterminate ? undefined : bounded}
       aria-valuetext={displayValue}
       data-indeterminate={indeterminate ? 'true' : undefined}
       data-complete={complete ? 'true' : undefined}
@@ -550,16 +593,9 @@ export function Progress({
       style={{ height: 7, ...(compact && style) }}
     >
       {indeterminate ? (
-        <div className="j-skel-bar" style={{ width: '100%', height: '100%', borderRadius: 99 }} />
+        <div className="j-skel-bar" style={{ width: '100%', height: '100%', borderRadius: 99, animation: jm.active ? undefined : 'none' }} />
       ) : (
-        <div
-          className="j-slider-fill"
-          style={{
-            width: `${pct}%`,
-            background: complete ? 'var(--juice-ok)' : 'var(--juice-signal)',
-            transition: 'width 200ms var(--juice-out), background-color 180ms ease',
-          }}
-        />
+        <GaugeFill percent={pct} color={complete ? 'var(--juice-ok)' : 'var(--juice-signal)'} />
       )}
     </div>
   );
@@ -591,12 +627,12 @@ export function Progress({
 // 1. FieldsetFormKit (id = 'fieldset-form-kit')
 // ---------------------------------------------------------------------------
 
-const INITIAL_SLUG = 'juice-edge-api';
-const INITIAL_ORIGIN = 'https://api.juice.dev';
+const INITIAL_SLUG = 'orders-api';
+const INITIAL_ORIGIN = 'https://orders.example.com';
 
 const SERVER_ERROR_PRESET: Record<string, string> = {
-  slug: '409 Conflict: route slug "juice-edge-api" is already claimed in iad-1.',
-  origin: '522 Origin Timeout: upstream TLS handshake rejected edge probe.',
+  slug: 'This route name is already taken. Choose another.',
+  origin: 'The origin did not respond. Check the address.',
 };
 
 function validateRouteFields(slug: string, origin: string): Record<string, string | undefined> {
@@ -687,38 +723,30 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
     { submitValid, injectError, clearErrors },
   );
 
-  const renderStatePills = (dirty: boolean, isTouched: boolean, invalid: boolean) => (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--juice-font-mono)', fontSize: 10 }}>
-      {dirty && <span style={{ color: 'var(--juice-signal)' }}>dirty</span>}
-      {isTouched && <span style={{ color: 'var(--juice-mute)' }}>touched</span>}
-      {invalid && <span style={{ color: 'var(--juice-danger)', fontWeight: 600 }}>invalid</span>}
-    </span>
-  );
 
   return (
     <div id={id} className="j-slab j-fnd-card">
       <Form errors={errors} onClearErrors={setErrors} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <Fieldset.Root>
           <Fieldset.Legend style={{ padding: '1px 2px' }}>
-            <span>Edge Route Binding</span>
+            <span>API route</span>
             <Badge tone={errorEntries.length > 0 ? 'danger' : status === 'submitted' ? 'ok' : 'neutral'}>
               {errorEntries.length > 0
                 ? `${errorEntries.length} ${errorEntries.length === 1 ? 'error' : 'errors'}`
                 : status === 'submitted'
-                  ? 'Synced'
+                  ? 'Saved'
                   : 'Ready'}
             </Badge>
           </Fieldset.Legend>
 
           <Field.Root name="slug" dirty={dirtySlug} touched={touched.slug}>
             <div className="j-field-label-row">
-              <Field.Label>Worker Slug</Field.Label>
-              {renderStatePills(dirtySlug, touched.slug, Boolean(errors.slug))}
+              <Field.Label>Route name</Field.Label>
             </div>
             <div className="j-input-box" data-invalid={errors.slug ? 'true' : undefined}>
               <Field.Control
                 value={slug}
-                placeholder="juice-edge-api"
+                placeholder="orders-api"
                 spellCheck={false}
                 onBlur={() => setTouched((prev) => ({ ...prev, slug: true }))}
                 onChange={(e) => {
@@ -727,19 +755,18 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
                 }}
               />
             </div>
-            <Field.Description>Bound to *.workers.dev edge subdomain.</Field.Description>
+            <Field.Description>Choose a name for this route.</Field.Description>
             <Field.Error />
           </Field.Root>
 
           <Field.Root name="origin" dirty={dirtyOrigin} touched={touched.origin}>
             <div className="j-field-label-row">
-              <Field.Label>Upstream Origin</Field.Label>
-              {renderStatePills(dirtyOrigin, touched.origin, Boolean(errors.origin))}
+              <Field.Label>Origin URL</Field.Label>
             </div>
             <div className="j-input-box" data-invalid={errors.origin ? 'true' : undefined}>
               <Field.Control
                 value={origin}
-                placeholder="https://api.juice.dev"
+                placeholder="https://orders.example.com" type="url"
                 spellCheck={false}
                 onBlur={() => setTouched((prev) => ({ ...prev, origin: true }))}
                 onChange={(e) => {
@@ -748,7 +775,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
                 }}
               />
             </div>
-            <Field.Description>Verified HTTPS origin for cache miss pass-through.</Field.Description>
+            <Field.Description>Requests are forwarded to this HTTPS address.</Field.Description>
             <Field.Error />
           </Field.Root>
         </Fieldset.Root>
@@ -760,7 +787,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
             data-tone="danger"
             style={{ padding: '7px 9px', fontSize: 11.5, alignItems: 'center' }}
           >
-            <span>Error map active ({errorEntries.map(([k]) => k).join(', ')})</span>
+            <span>Check the highlighted fields.</span>
             <button
               type="button"
               className="j-btn"
@@ -778,7 +805,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button type="submit" className="j-btn" data-size="sm" data-variant="primary" style={{ flex: 1 }}>
-            Validate &amp; Submit
+            Save route
           </button>
           <button
             type="button"
@@ -787,7 +814,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
             data-variant="danger"
             onClick={injectError}
           >
-            Inject Server Error
+            Preview errors
           </button>
         </div>
       </Form>
@@ -811,6 +838,65 @@ const HEADER_SUGGESTIONS: readonly AutocompleteSuggestion[] = [
   { value: 'strict-transport-security', category: 'TLS' },
 ] as const;
 
+function FloatingSurface({ anchor, surface, matchWidth = false, inline = false, highlighted,
+  className, style, children, ...rest }: HTMLAttributes<HTMLDivElement> & {
+  anchor: RefObject<HTMLElement | null>; surface: RefObject<HTMLDivElement | null>;
+  matchWidth?: boolean; inline?: boolean; highlighted?: string;
+}) {
+  const jm = useJuiceMotion();
+  useIsomorphicLayoutEffect(() => {
+    const node = surface.current;
+    const trigger = anchor.current;
+    const win = node?.ownerDocument.defaultView;
+    if (inline || !node || !trigger || !win) return;
+    const viewport = node.ownerDocument.documentElement;
+    const position = () => {
+      const rect = trigger.getBoundingClientRect();
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      if (matchWidth) node.style.width = `${Math.min(rect.width, width - 16)}px`;
+      const room = Math.max(rect.top, height - rect.bottom) - 14;
+      node.style.maxHeight = `${Math.min(height - 16, Math.max(48, room))}px`;
+      const { x, y, side } = placeFloating(rect, { width: node.offsetWidth, height: node.offsetHeight },
+        { width, height }, 'bottom-start', 6);
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      node.dataset.side = side;
+      node.style.transformOrigin = side === 'top' ? 'bottom left' : 'top left';
+      node.style.setProperty('--j-enter-y', side === 'top' ? '4px' : '-4px');
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(trigger);
+    observer.observe(node);
+    win.addEventListener('scroll', position, true);
+    win.addEventListener('resize', position);
+    return () => {
+      observer.disconnect();
+      win.removeEventListener('scroll', position, true);
+      win.removeEventListener('resize', position);
+    };
+  }, [anchor, surface, inline, matchWidth]);
+  useIsomorphicLayoutEffect(() => {
+    const node = surface.current;
+    const option = highlighted && node?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!node || !option) return;
+    const top = option.offsetTop;
+    if (top < node.scrollTop) node.scrollTop = top;
+    else if (top + option.offsetHeight > node.scrollTop + node.clientHeight) node.scrollTop = top + option.offsetHeight - node.clientHeight;
+  }, [highlighted, surface]);
+
+  return (
+    <jm.adapter.div {...rest} ref={surface} className={clsx('j-floating-pop', className)}
+      initial={jm.active && floatingEntrance} animate={floatingRest} transition={jm.spring('sheet')}
+      exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
+      style={{ position: inline ? 'relative' : 'fixed', zIndex: inline ? undefined : 1002, maxWidth: 'calc(100vw - 16px)',
+        overflow: 'auto', overscrollBehavior: 'contain', ...style, animation: 'none' }}>
+      {children}
+    </jm.adapter.div>
+  );
+}
+
 export function Autocomplete({
   label,
   value: controlledValue,
@@ -820,7 +906,7 @@ export function Autocomplete({
   defaultOpen = false,
   onOpenChange,
   suggestions,
-  placeholder = 'Type header or custom rule…',
+  placeholder = 'Search suggestions…',
   onAccept,
 }: {
   label: string;
@@ -838,6 +924,8 @@ export function Autocomplete({
   const inputId = useId();
   const listId = `${inputId}-list`;
   const inputRef = useRef<HTMLInputElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   const [value, setValue] = useControllableState({
     value: controlledValue,
@@ -895,13 +983,24 @@ export function Autocomplete({
     [onAccept, playSound, setOpen, setValue],
   );
 
+  useEffect(() => {
+    if (!open) return;
+    const doc = inputRef.current?.ownerDocument;
+    const dismiss = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if (anchor.current && !path.includes(anchor.current) && !(list.current && path.includes(list.current))) setOpen(false);
+    };
+    doc?.addEventListener('pointerdown', dismiss, true);
+    return () => doc?.removeEventListener('pointerdown', dismiss, true);
+  }, [open, setOpen]);
+
   const canCompleteActive = Boolean(activeSuggestion && activeSuggestion !== value);
 
   return (
     <div
       className="j-field"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
+        if (!event.currentTarget.contains(event.relatedTarget) && !list.current?.contains(event.relatedTarget)) {
           setOpen(false);
         }
       }}
@@ -914,10 +1013,10 @@ export function Autocomplete({
         </span>
       </div>
 
-      <div className="j-input-box" style={{ position: 'relative' }}>
+      <div className="j-input-box" ref={anchor} style={{ position: 'relative' }}>
         <Search size={14} color="var(--juice-mute)" aria-hidden="true" style={{ flexShrink: 0 }} />
         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
-          {inlineSuffix && (
+          {open && inlineSuffix && (
             <div
               aria-hidden="true"
               style={{
@@ -942,8 +1041,8 @@ export function Autocomplete({
             type="text"
             role="combobox"
             aria-autocomplete="both"
-            aria-expanded={open && filtered.length > 0}
-            aria-controls={open && filtered.length > 0 ? listId : undefined}
+            aria-expanded={open}
+            aria-controls={open ? listId : undefined}
             aria-activedescendant={
               open && activeSuggestion
                 ? `${listId}-${itemValues.indexOf(activeSuggestion)}`
@@ -970,6 +1069,7 @@ export function Autocomplete({
               }
               if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && !open) {
                 event.preventDefault();
+                setHighlighted((event.key === 'ArrowUp' ? itemValues.at(-1) : itemValues[0]) ?? '');
                 setOpen(true);
                 return;
               }
@@ -982,7 +1082,7 @@ export function Autocomplete({
                 accept(activeSuggestion);
                 return;
               }
-              if (event.key === 'Enter') {
+              if (event.key === 'Enter' && open) {
                 event.preventDefault();
                 if (open && canCompleteActive) {
                   accept(activeSuggestion);
@@ -996,8 +1096,10 @@ export function Autocomplete({
       </div>
 
       {open && (
-        filtered.length > 0 ? (
-          <div id={listId} role="listbox" aria-label={`${label} suggestions`} className="j-menu-list">
+        <JuicePortal>
+          <FloatingSurface anchor={anchor} surface={list} matchWidth highlighted={activeSuggestion}
+            id={listId} role="listbox" aria-label={`${label} suggestions`} className="j-menu-list"
+            style={{ background: 'var(--juice-raised)', minWidth: 0 }}>
             {filtered.map((item, idx) => {
               const isHighlighted = item.value === activeSuggestion;
               const isExact = item.value === value;
@@ -1006,11 +1108,11 @@ export function Autocomplete({
                   key={item.value}
                   id={`${listId}-${idx}`}
                   type="button"
-                  role="option"
+                  role="option" tabIndex={-1}
                   aria-selected={isHighlighted}
                   data-highlighted={isHighlighted ? 'true' : undefined}
                   className="j-menu-item"
-                  style={{ height: 30, padding: '0 8px' }}
+                  style={{ minHeight: 36, flexShrink: 0, padding: '0 8px' }}
                   onMouseMove={() => setHighlighted(item.value)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => accept(item.value)}
@@ -1035,23 +1137,10 @@ export function Autocomplete({
                 </button>
               );
             })}
-          </div>
-        ) : (
-          <div
-            role="status"
-            style={{
-              borderRadius: 11,
-              background: 'var(--juice-w6)',
-              padding: '7px 10px',
-              fontSize: 11.5,
-              color: 'var(--juice-mute)',
-              ...betweenStyle,
-            }}
-          >
-            <span>Custom header kept verbatim</span>
-            <Kbd>Enter</Kbd>
-          </div>
-        )
+            {filtered.length === 0 && <div role="option" aria-disabled="true" aria-selected="false"
+              style={{ padding: '8px 10px', color: 'var(--juice-soft)' }}>No matching results</div>}
+          </FloatingSurface>
+        </JuicePortal>
       )}
     </div>
   );
@@ -1060,10 +1149,10 @@ export function Autocomplete({
 export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {}) {
   const { playSound } = useJuice();
   const [input, setInputState] = useState('');
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [committed, setCommitted] = useState('cache-control: max-age=3600');
 
-  const isPresetMatch = HEADER_SUGGESTIONS.some((item) => item.value === (input.trim() || committed));
+  const isPresetMatch = HEADER_SUGGESTIONS.some((item) => item.value === committed);
 
   const setInput = useCallback(
     (val: string) => {
@@ -1106,7 +1195,7 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
   return (
     <div id={id} className="j-slab j-fnd-card">
       <Autocomplete
-        label="Response Header Rule"
+        label="Response header" placeholder="Find or enter a header…"
         value={input}
         onValueChange={setInputState}
         open={open}
@@ -1117,14 +1206,14 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
 
       <div
         style={{
-          borderRadius: 11,
+          borderRadius: 'var(--juice-r-control)',
           background: 'var(--juice-w6)',
           padding: '7px 10px',
           ...betweenStyle,
         }}
       >
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 10.5, color: 'var(--juice-mute)' }}>Active expression</span>
+          <span style={{ fontSize: 10.5, color: 'var(--juice-mute)' }}>Applied header</span>
           <code
             style={{
               fontFamily: 'var(--juice-font-mono)',
@@ -1135,7 +1224,7 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
               whiteSpace: 'nowrap',
             }}
           >
-            {input.trim() || committed}
+            {committed}
           </code>
         </div>
         <Badge tone={isPresetMatch ? 'signal' : 'neutral'}>
@@ -1249,7 +1338,8 @@ function CheckboxGroupParent({
   const ctx = useContext(CheckboxGroupContext);
   const allChecked = ctx?.allChecked ?? false;
   const indeterminate = ctx?.indeterminate ?? false;
-  const activeVisual = allChecked || indeterminate;
+  const jm = useJuiceMotion();
+  const labelId = useId();
 
   return (
     <div
@@ -1267,29 +1357,27 @@ function CheckboxGroupParent({
         <button
           type="button"
           role="checkbox"
-          aria-label={typeof label === 'string' ? label : 'Toggle all permissions'}
+          aria-labelledby={labelId}
           aria-checked={indeterminate ? 'mixed' : allChecked}
           disabled={ctx?.disabled}
-          data-checked={allChecked ? 'true' : 'false'}
-          data-indeterminate={indeterminate ? 'true' : undefined}
+          data-checked={allChecked}
+          data-indeterminate={indeterminate || undefined}
           className="j-checkbox"
-          style={
-            activeVisual
-              ? { background: 'var(--fill-on)', color: 'var(--fill-slab)', boxShadow: 'none' }
-              : undefined
-          }
+          style={{ position: 'relative', transform: jm.active ? undefined : 'none', transition: jm.active ? undefined : 'none' }}
           onClick={(event) => {
             event.stopPropagation();
             ctx?.toggleParent();
           }}
         >
-          {indeterminate ? (
-            <Minus size={11} strokeWidth={2.75} aria-hidden="true" />
-          ) : (
-            allChecked && <Check size={11} strokeWidth={2.75} aria-hidden="true" />
-          )}
+          {[{ visible: indeterminate, Icon: Minus }, { visible: allChecked, Icon: Check }].map(({ visible, Icon }, index) => (
+            <jm.adapter.span key={index} aria-hidden="true" initial={false}
+              animate={{ opacity: visible ? 1 : 0, scale: visible ? 1 : 0.72 }} transition={jm.spring('snappy')}
+              style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
+              <Icon size={11} strokeWidth={2.75} />
+            </jm.adapter.span>
+          ))}
         </button>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fill-on)' }}>{label}</span>
+        <span id={labelId} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fill-on)' }}>{label}</span>
       </div>
       {hint}
     </div>
@@ -1305,6 +1393,7 @@ function CheckboxGroupItem({
 }) {
   const ctx = useContext(CheckboxGroupContext);
   const checked = ctx?.value.includes(value) ?? false;
+  const jm = useJuiceMotion();
 
   return (
     <div
@@ -1320,6 +1409,8 @@ function CheckboxGroupItem({
       <div style={{ ...rowStyle, minWidth: 0 }} onClick={(e) => e.stopPropagation()}>
         <Checkbox
           checked={checked}
+          disabled={ctx?.disabled}
+          style={jm.active ? undefined : { transform: 'none', transition: 'none' }}
           aria-label={value}
           onChange={() => ctx?.toggleItem(value, true)}
         />
@@ -1348,7 +1439,7 @@ export const CheckboxGroup = {
 
 const PERMISSIONS = [
   { key: 'read:workers', desc: 'Inspect scripts' },
-  { key: 'write:kv', desc: 'Mutate KV keys' },
+  { key: 'write:kv', desc: 'Edit stored values' },
   { key: 'deploy:stage', desc: 'Promote builds' },
   { key: 'admin:billing', desc: 'Manage invoices' },
 ] as const;
@@ -1434,7 +1525,7 @@ export function CheckboxGroupKit({ id = 'checkbox-group-kit' }: { id?: string } 
 
       <div style={{ ...betweenStyle, padding: '0 2px' }}>
         <span style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11, color: 'var(--juice-mute)' }}>
-          aria-checked=&quot;{indeterminate ? 'mixed' : String(allChecked)}&quot;
+          {selected.length} of {ALL_PERMISSION_KEYS.length} permissions
         </span>
         <button
           type="button"
@@ -1443,7 +1534,7 @@ export function CheckboxGroupKit({ id = 'checkbox-group-kit' }: { id?: string } 
           data-variant="ghost"
           onClick={selectSubset}
         >
-          Select subset
+          Apply preset
         </button>
       </div>
     </div>
@@ -1550,6 +1641,8 @@ function ScrubNumberScrubArea({
   children: ReactNode;
   label: string;
 }) {
+  const jm = useJuiceMotion();
+  const pointer = useRef<number | null>(null);
   const ctx = useContext(ScrubNumberFieldContext);
   if (!ctx) return null;
 
@@ -1559,11 +1652,31 @@ function ScrubNumberScrubArea({
         ctx.scrub.trackRef.current = node;
       }}
       {...ctx.scrub.scrubProps}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || pointer.current !== null) return;
+        pointer.current = event.pointerId;
+        ctx.scrub.scrubProps.onPointerDown(event);
+      }}
+      onPointerMove={(event) => {
+        if (pointer.current === event.pointerId) ctx.scrub.scrubProps.onPointerMove(event);
+      }}
+      onPointerUp={(event) => {
+        if (pointer.current !== event.pointerId) return;
+        pointer.current = null;
+        ctx.scrub.scrubProps.onPointerUp();
+      }}
+      onLostPointerCapture={() => { pointer.current = null; ctx.scrub.scrubProps.onPointerCancel(); }}
+      onPointerCancel={(event) => {
+        if (pointer.current !== event.pointerId) return;
+        pointer.current = null;
+        ctx.scrub.scrubProps.onPointerCancel();
+      }}
       aria-label={`${label} scrub control`}
       data-scrubbing={ctx.scrub.held ? 'true' : undefined}
       style={{
         position: 'relative',
-        height: 28,
+        height: 36,
+        boxShadow: ctx.scrub.held ? 'inset 0 0 0 1px var(--juice-signal)' : undefined,
         padding: '0 8px',
         borderRadius: 9,
         background: 'var(--juice-w6)',
@@ -1581,9 +1694,12 @@ function ScrubNumberScrubArea({
           inset: '0 auto 0 0',
           width: `${ctx.scrub.percent}%`,
           background: ctx.scrub.held
-            ? 'color-mix(in srgb, var(--juice-signal) 22%, transparent)'
-            : 'var(--juice-w12)',
-          transition: ctx.scrub.held ? 'none' : 'width 150ms var(--juice-out)',
+            ? 'color-mix(in oklab, var(--juice-control-active, var(--juice-signal)) 34%, transparent)'
+            : 'color-mix(in oklab, var(--juice-control-active, var(--juice-signal)) 22%, transparent)',
+          boxShadow: ctx.scrub.percent > 0
+            ? 'inset -2px 0 0 var(--juice-control-active, var(--juice-signal))'
+            : undefined,
+          transition: ctx.scrub.held || !jm.active ? 'none' : 'width 150ms var(--juice-out), background-color 140ms var(--juice-out)',
           pointerEvents: 'none',
         }}
       />
@@ -1622,9 +1738,16 @@ function ScrubNumberScrubArea({
 
 function ScrubNumberGroup({ label }: { label: string }) {
   const ctx = useContext(ScrubNumberFieldContext);
+  const jm = useJuiceMotion();
   if (!ctx) return null;
 
   const formatted = `${ctx.value.toFixed(ctx.decimals)}${ctx.suffix}`;
+  const stepperMotion = {
+    'data-motion-press': 'true', initial: false, animate: { scale: 1 },
+    whileTap: jm.active ? { scale: 0.97 } : undefined, transition: jm.spring('snappy'),
+    transformTemplate: (_: unknown, transform: string) => transform || 'none',
+    style: { transitionProperty: 'background-color, color, box-shadow' },
+  };
 
   return (
     <div style={betweenStyle}>
@@ -1632,7 +1755,7 @@ function ScrubNumberGroup({ label }: { label: string }) {
         {label}: <strong style={{ color: 'var(--fill-on)', fontWeight: 600 }}>{formatted}</strong>
       </span>
       <div className="j-num-stepper" role="group" aria-labelledby={ctx.labelId}>
-        <button
+        <jm.adapter.button {...stepperMotion}
           type="button"
           className="j-num-btn"
           aria-label={`Decrease ${label}`}
@@ -1640,11 +1763,11 @@ function ScrubNumberGroup({ label }: { label: string }) {
           onClick={ctx.decrement}
         >
           <Minus size={13} aria-hidden="true" />
-        </button>
-        <output className="j-num-val" aria-label={formatted} style={{ minWidth: 58, padding: '0 4px' }}>
-          <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} />
+        </jm.adapter.button>
+        <output className="j-num-val" aria-label={formatted} style={{ fontVariantNumeric: 'tabular-nums', minWidth: 58, padding: '0 4px' }}>
+          {jm.active ? <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
         </output>
-        <button
+        <jm.adapter.button {...stepperMotion}
           type="button"
           className="j-num-btn"
           aria-label={`Increase ${label}`}
@@ -1652,7 +1775,7 @@ function ScrubNumberGroup({ label }: { label: string }) {
           onClick={ctx.increment}
         >
           <Plus size={13} aria-hidden="true" />
-        </button>
+        </jm.adapter.button>
       </div>
     </div>
   );
@@ -1769,8 +1892,8 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
 // ---------------------------------------------------------------------------
 
 const PROGRESS_MODES = [
-  { value: 'determinate', label: 'Determinate' },
-  { value: 'indeterminate', label: 'Shimmer' },
+  { value: 'determinate', label: 'Running' },
+  { value: 'indeterminate', label: 'Queued' },
 ] as const;
 
 type ProgressMode = (typeof PROGRESS_MODES)[number]['value'];
@@ -1784,7 +1907,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
   const meterTone: 'ok' | 'warn' | 'danger' =
     meterLoad >= 90 ? 'danger' : meterLoad >= 75 ? 'warn' : 'ok';
   const meterStatus =
-    meterTone === 'danger' ? 'Crit' : meterTone === 'warn' ? 'Warn' : 'Opt';
+    meterTone === 'danger' ? 'Critical' : meterTone === 'warn' ? 'High' : 'Normal';
 
   const isIndeterminate = mode === 'indeterminate';
   const progressTone: 'ok' | 'signal' | 'neutral' = isIndeterminate
@@ -1792,7 +1915,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
     : progressVal >= 100
       ? 'ok'
       : 'signal';
-  const progressStatus = isIndeterminate ? 'Queue' : progressVal >= 100 ? 'Done' : 'Build';
+  const progressStatus = isIndeterminate ? 'Queued' : progressVal >= 100 ? 'Ready' : 'Building';
 
   const setMeterLoad = useCallback(
     (pct: number) => {
@@ -1844,7 +1967,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
   return (
     <div id={id} className="j-slab j-fnd-card">
       <div style={{ ...betweenStyle, padding: '0 2px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Gauge vs Task Lifecycle</span>
+        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Build monitor</span>
         <SegmentedControl
           options={PROGRESS_MODES}
           value={mode}
@@ -1856,7 +1979,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
         <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
           <div style={betweenStyle}>
             <code style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 10.5, color: 'var(--juice-mute)' }}>
-              meter
+              Server
             </code>
             <Badge tone={meterTone}>{meterStatus}</Badge>
           </div>
@@ -1883,13 +2006,13 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
         <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
           <div style={betweenStyle}>
             <code style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 10.5, color: 'var(--juice-mute)' }}>
-              progressbar
+              Release
             </code>
             <Badge tone={progressTone}>{progressStatus}</Badge>
           </div>
 
           <Progress
-            label="Edge Build"
+            label="Build progress"
             value={isIndeterminate ? null : progressVal}
             min={0}
             max={100}
@@ -1923,215 +2046,176 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
 type PreviewCardContextValue = {
   popupId: string;
   open: boolean;
+  anchor: HTMLAnchorElement | null;
+  setAnchor: (anchor: HTMLAnchorElement) => void;
+  surface: RefObject<HTMLDivElement | null>;
   openWithDelay: (immediate?: boolean) => void;
   closeWithDelay: () => void;
   cancelTimers: () => void;
-  dismiss: () => void;
 };
 
 const PreviewCardContext = createContext<PreviewCardContextValue | null>(null);
 
 function PreviewCardRoot({
-  open: controlledOpen,
-  defaultOpen = false,
-  onOpenChange,
-  delay = 110,
-  closeDelay = 160,
-  children,
+  open: controlledOpen, defaultOpen = false, onOpenChange, delay = 110, closeDelay = 160, children,
 }: {
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  delay?: number;
-  closeDelay?: number;
-  children: ReactNode;
+  open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void;
+  delay?: number; closeDelay?: number; children: ReactNode;
 }) {
-  const { animate } = useJuice();
   const popupId = useId();
-  const [open, setOpen] = useControllableState({
-    value: controlledOpen,
-    defaultValue: defaultOpen,
-    onChange: onOpenChange,
-  });
-
-  const openTimerRef = useRef<number | null>(null);
-  const closeTimerRef = useRef<number | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const cancelTimers = useCallback(() => {
-    if (openTimerRef.current !== null) {
-      window.clearTimeout(openTimerRef.current);
-      openTimerRef.current = null;
-    }
-    if (closeTimerRef.current !== null) {
-      window.clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = null;
-    }
-  }, []);
-
+  const [open, setOpen] = useControllableState({ value: controlledOpen, defaultValue: defaultOpen, onChange: onOpenChange });
+  const [anchor, setAnchor] = useState<HTMLAnchorElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelTimers = useCallback(() => { clearTimeout(timer.current); }, []);
   useEffect(() => cancelTimers, [cancelTimers]);
-
-  const openWithDelay = useCallback(
-    (immediate = false) => {
-      cancelTimers();
-      if (!animate || immediate || delay <= 0) {
-        setOpen(true);
-        return;
-      }
-      openTimerRef.current = window.setTimeout(() => {
-        openTimerRef.current = null;
-        setOpen(true);
-      }, delay);
-    },
-    [animate, cancelTimers, delay, setOpen],
-  );
-
+  const openWithDelay = useCallback((immediate = false) => {
+    cancelTimers();
+    if (open) return;
+    if (immediate || delay <= 0) setOpen(true);
+    else timer.current = setTimeout(() => setOpen(true), delay);
+  }, [cancelTimers, delay, open, setOpen]);
   const closeWithDelay = useCallback(() => {
     cancelTimers();
-    if (!animate || closeDelay <= 0) {
-      setOpen(false);
-      return;
+    if (closeDelay <= 0) setOpen(false);
+    else timer.current = setTimeout(() => setOpen(false), closeDelay);
+  }, [cancelTimers, closeDelay, setOpen]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (surface.current) surface.current.inert = !open;
+    if (open && !anchor) {
+      const first = root.current?.querySelector<HTMLAnchorElement>('[data-preview-trigger]');
+      if (first) setAnchor(first);
     }
-    closeTimerRef.current = window.setTimeout(() => {
-      closeTimerRef.current = null;
-      setOpen(false);
-    }, closeDelay);
-  }, [animate, cancelTimers, closeDelay, setOpen]);
+  }, [open, anchor]);
 
-  const dismiss = useCallback(() => {
-    cancelTimers();
-    setOpen(false);
-  }, [cancelTimers, setOpen]);
-
-  const ctx = useMemo<PreviewCardContextValue>(
-    () => ({ popupId, open, openWithDelay, closeWithDelay, cancelTimers, dismiss }),
-    [popupId, open, openWithDelay, closeWithDelay, cancelTimers, dismiss],
-  );
+  useEffect(() => {
+    if (!open || !anchor) return;
+    const doc = anchor.ownerDocument;
+    let crossing = false;
+    const onMove = (event: PointerEvent) => {
+      const popup = surface.current;
+      if (!popup || event.pointerType === 'touch') return;
+      const a = anchor.getBoundingClientRect();
+      const b = popup.getBoundingClientRect();
+      const above = b.bottom <= a.top + 1;
+      const inGap = event.clientY >= (above ? b.bottom : a.bottom) - 1 &&
+        event.clientY <= (above ? a.top : b.top) + 1 &&
+        event.clientX >= Math.min(a.left, b.left) && event.clientX <= Math.max(a.right, b.right);
+      if (inGap) cancelTimers();
+      else if (crossing && !event.composedPath().some((el) => el === anchor || el === popup)) closeWithDelay();
+      crossing = inGap;
+    };
+    const dismiss = () => { cancelTimers(); setOpen(false); };
+    const onOutside = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if (!(root.current && path.includes(root.current)) && !(surface.current && path.includes(surface.current))) dismiss();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      if (surface.current?.contains(doc.activeElement)) anchor.focus();
+      dismiss();
+    };
+    doc.addEventListener('pointermove', onMove);
+    doc.addEventListener('pointerdown', onOutside, true);
+    doc.addEventListener('keydown', onKey);
+    return () => {
+      doc.removeEventListener('pointermove', onMove);
+      doc.removeEventListener('pointerdown', onOutside, true);
+      doc.removeEventListener('keydown', onKey);
+    };
+  }, [open, anchor, cancelTimers, closeWithDelay, setOpen]);
 
   return (
-    <PreviewCardContext.Provider value={ctx}>
-      <div
-        ref={containerRef}
-        style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8 }}
+    <PreviewCardContext.Provider value={{ popupId, open, anchor, setAnchor, surface, openWithDelay, closeWithDelay, cancelTimers }}>
+      <div ref={root} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 8 }}
         onBlur={(event) => {
-          if (containerRef.current?.contains(event.relatedTarget as Node | null)) return;
-          closeWithDelay();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && open) {
-            event.preventDefault();
-            dismiss();
-          }
-        }}
-      >
+          if (!root.current?.contains(event.relatedTarget) && !surface.current?.contains(event.relatedTarget)) closeWithDelay();
+        }}>
         {children}
       </div>
     </PreviewCardContext.Provider>
   );
 }
 
-function PreviewCardTrigger({
-  active = false,
-  onActivate,
-  children,
-  style,
-  onClick,
-  onPointerEnter,
-  onPointerLeave,
-  onFocus,
-  onBlur,
-  ...rest
-}: AnchorHTMLAttributes<HTMLAnchorElement> & {
-  active?: boolean;
-  onActivate?: () => void;
+function PreviewCardTrigger({ active = false, onActivate, children, style, onClick, onPointerEnter,
+  onPointerLeave, onFocus, onKeyDown, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & {
+  active?: boolean; onActivate?: () => void;
 }) {
   const ctx = useContext(PreviewCardContext);
-
+  const ref = useRef<HTMLAnchorElement>(null);
+  const setAnchor = ctx?.setAnchor;
+  const jm = useJuiceMotion();
+  useIsomorphicLayoutEffect(() => {
+    if (active && ref.current) setAnchor?.(ref.current);
+  }, [active, setAnchor]);
+  const expanded = ctx?.open && ref.current === ctx.anchor;
+  const activate = (immediate = false) => {
+    if (ref.current) setAnchor?.(ref.current);
+    onActivate?.();
+    ctx?.openWithDelay(immediate);
+  };
   return (
-    <a
-      {...rest}
-      aria-describedby={ctx?.open && active ? ctx.popupId : undefined}
-      data-popup-open={ctx?.open && active ? 'true' : undefined}
-      style={{
-        fontFamily: 'var(--juice-font-mono)',
-        fontSize: 11.5,
-        fontWeight: 600,
-        color: active && ctx?.open ? 'var(--juice-signal)' : 'var(--fill-on)',
-        textDecoration: 'underline',
-        textDecorationColor: active && ctx?.open ? 'var(--juice-signal)' : 'var(--juice-faint)',
-        textUnderlineOffset: 3,
-        borderRadius: 5,
-        padding: '1px 4px',
-        background:
-          active && ctx?.open
-            ? 'color-mix(in srgb, var(--juice-signal) 12%, transparent)'
-            : 'var(--juice-w6)',
-        cursor: 'pointer',
-        transition: 'background-color 130ms ease, color 130ms ease',
-        ...style,
-      }}
+    <a {...rest} ref={ref} data-preview-trigger="" tabIndex={rest.tabIndex ?? (rest.href ? undefined : 0)}
+      aria-describedby={clsx(rest['aria-describedby'], expanded && ctx.popupId) || undefined}
+      data-popup-open={expanded || undefined}
+      style={{ color: expanded ? 'var(--juice-signal-ink)' : 'var(--fill-on)', fontWeight: 600,
+        textDecoration: 'underline', textUnderlineOffset: 3, borderRadius: 4,
+        transition: jm.active ? 'color 130ms ease-out' : 'none', ...style }}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
-        if (event.pointerType === 'touch') return;
-        onActivate?.();
-        ctx?.openWithDelay();
+        if (!event.defaultPrevented && event.pointerType !== 'touch') activate();
       }}
       onPointerLeave={(event) => {
         onPointerLeave?.(event);
-        if (event.pointerType === 'touch') return;
-        ctx?.closeWithDelay();
+        if (!event.defaultPrevented && event.pointerType !== 'touch') ctx?.closeWithDelay();
       }}
-      onFocus={(event) => {
-        onFocus?.(event);
-        onActivate?.();
-        ctx?.openWithDelay(true);
-      }}
-      onBlur={(event) => {
-        onBlur?.(event);
-      }}
+      onFocus={(event) => { onFocus?.(event); if (!event.defaultPrevented) activate(true); }}
       onClick={(event) => {
-        event.preventDefault();
         onClick?.(event);
-        onActivate?.();
-        ctx?.openWithDelay(true);
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        activate(true);
       }}
-    >
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented || !expanded || event.key !== 'Tab' || event.shiftKey) return;
+        const first = ctx.surface.current?.querySelector<HTMLElement>('a[href], button:enabled, [tabindex="0"]');
+        if (first) { event.preventDefault(); first.focus(); }
+      }}>
       {children}
     </a>
   );
 }
 
-function PreviewCardPopup({
-  inline = false,
-  className,
-  style,
-  children,
-  ...rest
-}: HTMLAttributes<HTMLDivElement> & {
-  inline?: boolean;
-}) {
+function PreviewCardPopup({ inline = false, onPointerEnter, onPointerLeave, onFocus, onKeyDown, ...rest }:
+  HTMLAttributes<HTMLDivElement> & { inline?: boolean }) {
   const ctx = useContext(PreviewCardContext);
-  if (!ctx?.open) return null;
-
-  return (
-    <div
-      {...rest}
-      id={ctx.popupId}
-      role="region"
-      data-open="true"
-      className={clsx('j-floating-pop', className)}
-      style={{
-        ...(inline
-          ? { position: 'relative', padding: '9px 11px' }
-          : { position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 30, padding: '9px 11px' }),
-        ...style,
-      }}
-      onPointerEnter={() => ctx.cancelTimers()}
-      onPointerLeave={() => ctx.closeWithDelay()}
-    >
-      {children}
-    </div>
+  const jm = useJuiceMotion();
+  const anchor = useMemo(() => ({ current: ctx?.anchor ?? null }), [ctx?.anchor]);
+  if (!ctx) return null;
+  const panel = (
+    <FloatingSurface {...rest} id={ctx.popupId} role={rest.role ?? 'region'} data-open="true"
+      anchor={anchor} surface={ctx.surface} inline={inline} style={{ width: inline ? undefined : 270, padding: '10px 12px', ...rest.style }}
+      onPointerEnter={(event) => { onPointerEnter?.(event); ctx.cancelTimers(); }}
+      onPointerLeave={(event) => { onPointerLeave?.(event); if (!event.defaultPrevented) ctx.closeWithDelay(); }}
+      onFocus={(event) => { onFocus?.(event); ctx.cancelTimers(); }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented || event.key !== 'Tab' || !ctx.anchor) return;
+        const stops = event.currentTarget.querySelectorAll<HTMLElement>('a[href], button:enabled, [tabindex="0"]');
+        if (event.shiftKey && event.target === stops[0]) { event.preventDefault(); ctx.anchor.focus(); }
+        else if (!event.shiftKey && event.target === stops[stops.length - 1]) {
+          // Continue native Tab order from the link that owns this portal.
+          ctx.anchor.focus();
+        }
+      }} />
   );
+  return <jm.adapter.AnimatePresence>
+    {ctx.open && (inline ? panel : anchor.current && <JuicePortal>{panel}</JuicePortal>)}
+  </jm.adapter.AnimatePresence>;
 }
 
 export const PreviewCard = {
@@ -2142,193 +2226,50 @@ export const PreviewCard = {
 
 export type PreviewPackageName = '@base-ui/react' | '@juice-ui/core' | '@ui-sdk/core';
 
-type PackageMeta = {
-  name: PreviewPackageName;
-  version: string;
-  host: string;
-  href: string;
-  summary: string;
-  bundle: string;
-  downloads: string;
-  license: string;
-};
+// Bridge clients keep their original target keys while the example previews publishing guides.
+const guides = {
+  '@base-ui/react': { title: 'Crop artwork', href: '#/components/aspect-ratio-kit', tag: 'Artwork',
+    summary: 'Choose a square crop for the feed or a widescreen crop for the cover.' },
+  '@juice-ui/core': { title: 'Format the caption', href: '#/components/toggle-toolbar-kit', tag: 'Copy',
+    summary: 'Set alignment and emphasis for the caption that appears alongside the cover.' },
+  '@ui-sdk/core': { title: 'Trim the audio', href: '#/components/audio-wave-trim', tag: 'Audio',
+    summary: 'Set the start and end of the audio excerpt before publishing.' },
+} satisfies Record<PreviewPackageName, { title: string; href: string; tag: string; summary: string }>;
 
-const PACKAGE_CATALOG: Record<PreviewPackageName, PackageMeta> = {
-  '@base-ui/react': {
-    name: '@base-ui/react',
-    version: 'v1.2.0',
-    host: 'base-ui.com',
-    href: 'https://base-ui.com/react/components',
-    summary: 'Unstyled, accessible React compound primitives and state hooks.',
-    bundle: '4.8 kB gzip',
-    downloads: '1.4M/wk',
-    license: 'MIT',
-  },
-  '@juice-ui/core': {
-    name: '@juice-ui/core',
-    version: 'v0.1.0',
-    host: 'juice-ui.dev',
-    href: 'https://juice-ui.dev/tokens',
-    summary: 'Concentric 6-step color-mix surfaces with zero-asset Web Audio.',
-    bundle: '3.1 kB gzip',
-    downloads: '184k/wk',
-    license: 'MIT',
-  },
-  '@ui-sdk/core': {
-    name: '@ui-sdk/core',
-    version: 'v0.9.4',
-    host: 'ui-sdk.dev',
-    href: 'https://ui-sdk.dev/bridge',
-    summary: 'Deterministic UI snapshot and programmatic agent action bridge.',
-    bundle: '2.4 kB gzip',
-    downloads: '92k/wk',
-    license: 'Apache-2.0',
-  },
+const previewAliases: Record<string, PreviewPackageName> = {
+  '@juice-ui/react': '@base-ui/react', '@juice-ui/vue': '@juice-ui/core', 'joplo-core': '@ui-sdk/core',
 };
 
 export function PreviewCardKit({ id = 'preview-card-kit' }: { id?: string } = {}) {
-  const { playSound } = useJuice();
   const [target, setTarget] = useState<PreviewPackageName>('@base-ui/react');
-  const [open, setOpen] = useState(true);
-
-  const activatePkg = useCallback(
-    (pkg: PreviewPackageName) => {
-      setTarget((prev) => {
-        if (prev !== pkg) playSound('pop');
-        return pkg;
-      });
-    },
-    [playSound],
-  );
-
-  const previewTarget = useCallback(
-    (pkg: PreviewPackageName) => {
-      if (!(pkg in PACKAGE_CATALOG)) return;
-      playSound('pop');
-      setTarget(pkg);
-      setOpen(true);
-    },
-    [playSound],
-  );
-
-  useJuiceAgentNode(
-    id,
-    'PreviewCardKit',
-    {
-      target,
-      open,
-      package: PACKAGE_CATALOG[target],
-    },
-    { previewTarget },
-  );
-
-  const meta = PACKAGE_CATALOG[target];
-
+  const [open, setOpen] = useState(false);
+  const previewTarget = (input: PreviewPackageName) => {
+    const key = Object.hasOwn(guides, input) ? input : previewAliases[input];
+    if (!key || !Object.hasOwn(guides, key)) return;
+    setTarget(key);
+    setOpen(true);
+  };
+  const guide = guides[target];
+  useJuiceAgentNode(id, 'PreviewCardKit', { target, open, package: { name: target, ...guide } }, { previewTarget });
   return (
     <div id={id} className="j-slab j-fnd-card">
       <PreviewCard.Root open={open} onOpenChange={setOpen} delay={110} closeDelay={220}>
         <div style={surfaceStyle}>
-          <div style={betweenStyle}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Architecture Notes</span>
-            <span style={{ fontSize: 11, color: 'var(--juice-mute)' }}>Hover or focus link</span>
-          </div>
-          <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.65, color: 'var(--juice-soft)' }}>
-            Pair{' '}
-            <PreviewCard.Trigger
-              href={PACKAGE_CATALOG['@base-ui/react'].href}
-              active={target === '@base-ui/react'}
-              onActivate={() => activatePkg('@base-ui/react')}
-            >
-              @base-ui/react
-            </PreviewCard.Trigger>{' '}
-            compound parts with{' '}
-            <PreviewCard.Trigger
-              href={PACKAGE_CATALOG['@juice-ui/core'].href}
-              active={target === '@juice-ui/core'}
-              onActivate={() => activatePkg('@juice-ui/core')}
-            >
-              @juice-ui/core
-            </PreviewCard.Trigger>{' '}
-            concentric slabs and{' '}
-            <PreviewCard.Trigger
-              href={PACKAGE_CATALOG['@ui-sdk/core'].href}
-              active={target === '@ui-sdk/core'}
-              onActivate={() => activatePkg('@ui-sdk/core')}
-            >
-              @ui-sdk/core
-            </PreviewCard.Trigger>{' '}
-            state inspection.
-          </p>
+          <strong>Prepare a release</strong>
+          <ul style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.9 }}>
+            {(Object.keys(guides) as PreviewPackageName[]).map((key) => (
+              <li key={key}><PreviewCard.Trigger href={guides[key].href} active={target === key}
+                onActivate={() => setTarget(key)}>{guides[key].title}</PreviewCard.Trigger></li>
+            ))}
+          </ul>
         </div>
-
-        {open ? (
-          <PreviewCard.Popup
-            inline
-            aria-label={`${meta.name} package preview`}
-            style={{ display: 'flex', flexDirection: 'column', gap: 7 }}
-          >
-            <div style={betweenStyle}>
-              <span style={{ ...rowStyle, minWidth: 0 }}>
-                <Globe size={13} color="var(--juice-signal)" aria-hidden="true" />
-                <code style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 12, fontWeight: 600 }}>
-                  {meta.name}
-                </code>
-                <span style={{ fontSize: 11, color: 'var(--juice-mute)' }}>{meta.version}</span>
-              </span>
-              <span style={{ ...rowStyle, gap: 4, fontSize: 11, color: 'var(--juice-mute)' }}>
-                {meta.host}
-                <ExternalLink size={11} aria-hidden="true" />
-              </span>
-            </div>
-
-            <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--juice-soft)' }}>
-              {meta.summary}
-            </div>
-
-            <div
-              style={{
-                ...betweenStyle,
-                paddingTop: 5,
-                borderTop: '1px solid var(--juice-edge)',
-                fontSize: 11,
-                color: 'var(--juice-mute)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              <span>
-                Bundle <strong style={{ color: 'var(--fill-on)' }}>{meta.bundle}</strong>
-              </span>
-              <span>
-                Weekly <strong style={{ color: 'var(--fill-on)' }}>{meta.downloads}</strong>
-              </span>
-              <Badge tone="neutral" style={{ height: 20, fontSize: 10.5 }}>
-                {meta.license}
-              </Badge>
-            </div>
-          </PreviewCard.Popup>
-        ) : (
-          <div
-            style={{
-              borderRadius: 12,
-              background: 'var(--juice-w4)',
-              padding: '10px 11px',
-              fontSize: 11.5,
-              color: 'var(--juice-mute)',
-              ...betweenStyle,
-            }}
-          >
-            <span>Hover or focus any package link above to inspect metadata.</span>
-            <button
-              type="button"
-              className="j-btn"
-              data-size="xs"
-              data-variant="ghost"
-              onClick={() => previewTarget(target)}
-            >
-              Show
-            </button>
-          </div>
-        )}
+        <PreviewCard.Popup aria-label={guide.title} style={{ display: 'grid', gap: 7 }}>
+          <div style={betweenStyle}><strong>{guide.title}</strong><Badge>{guide.tag}</Badge></div>
+          <p style={{ margin: 0, color: 'var(--juice-soft)', lineHeight: 1.45 }}>{guide.summary}</p>
+          <a href={guide.href} style={{ ...rowStyle, color: 'var(--juice-signal-ink)' }}>
+            Open example <ExternalLink aria-hidden="true" size={12} />
+          </a>
+        </PreviewCard.Popup>
       </PreviewCard.Root>
     </div>
   );

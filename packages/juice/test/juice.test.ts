@@ -12,6 +12,7 @@ import {
 } from '../src/sound.ts';
 import * as primitives from '../src/primitives.ts';
 import * as blocks from '../src/blocks.ts';
+import * as juiceMotion from '../src/motion.tsx';
 
 describe('@tokenroll/juice procedural sound & catalog', () => {
   it('defines 12 zero-asset procedural sounds with valid frequencies', () => {
@@ -84,15 +85,19 @@ describe('@tokenroll/juice Option A clean subpaths & provider-optional fallback'
 describe('@tokenroll/juice CLI (bin/juice.mjs)', () => {
   const cliPath = resolve(import.meta.dirname, '../bin/juice.mjs');
 
-  it('lists all 13 source modules as JSON including workbench and ai-kit', () => {
+  it('lists all 17 source modules as JSON including workbench, ai-kit, web-blocks, web-content, ambient-ai, and app-patterns', () => {
     const out = execFileSync(process.execPath, [cliPath, 'list', '--json'], { encoding: 'utf8' });
     const parsed = JSON.parse(out) as { modules: Array<{ id: string; exports: string[] }> };
-    expect(parsed.modules.length).toBe(13);
+    expect(parsed.modules.length).toBe(17);
     expect(parsed.modules.some((m) => m.id === 'ai-agents')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'portal-floating')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'composable')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'workbench')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'ai-kit')).toBe(true);
+    expect(parsed.modules.some((m) => m.id === 'web-blocks')).toBe(true);
+    expect(parsed.modules.some((m) => m.id === 'web-content')).toBe(true);
+    expect(parsed.modules.some((m) => m.id === 'ambient-ai')).toBe(true);
+    expect(parsed.modules.some((m) => m.id === 'app-patterns')).toBe(true);
   });
 
   it('initializes core files and copies component source + transitive deps cleanly', () => {
@@ -637,5 +642,175 @@ describe('@tokenroll/juice v0.3.0 Studio adoption primitives (#18-#22)', () => {
     expect(html).toContain('data-type="add"');
     expect(html).toContain('data-type="del"');
     expect(html).toContain('He crossed the silent hall.');
+  });
+});
+
+describe('@tokenroll/juice Option A Motion physics layer, Tailwind/shadcn bridge & atomic registry', () => {
+  const distDir = resolve(import.meta.dirname, '../dist');
+  const registryDir = resolve(import.meta.dirname, '../../../apps/bench/public/r');
+
+  it('keeps zero direct motion/react imports in framework-agnostic core/sound/bridge bundles while React UI ships built-in LazyMotion', () => {
+    const zeroMotionBundles = ['core.js', 'sound.js', 'bridge.js'];
+    for (const file of zeroMotionBundles) {
+      const code = readFileSync(join(distDir, file), 'utf8');
+      expect(code, `${file} should not import motion/react`).not.toMatch(/from\s+['"]motion\/react['"]/);
+    }
+    const motionDist = readFileSync(join(distDir, 'motion.js'), 'utf8');
+    expect(motionDist.startsWith('"use client";')).toBe(true);
+    expect(motionDist).toContain('motion/react');
+    const runtimeDist = readFileSync(join(distDir, 'motion-runtime.js'), 'utf8');
+    expect(runtimeDist).toContain('motion/react');
+  });
+
+  it('activates built-in Motion springs & layoutId pills with ZERO <JuiceMotionProvider> wrapper and honors animate={false}', () => {
+    const outOfTheBox = renderToStaticMarkup(
+      createElement(
+        'div',
+        null,
+        createElement(primitives.SegmentedControl, {
+          value: 'a',
+          options: [
+            { value: 'a', label: 'Alpha' },
+            { value: 'b', label: 'Beta' },
+          ],
+        }),
+        createElement(primitives.Switch, { checked: true, label: 'Haptics' }),
+        createElement(primitives.Button, { variant: 'signal' }, 'Ship'),
+      ),
+    );
+    expect(outOfTheBox).toContain('data-motion="true"');
+    expect(outOfTheBox).toContain('j-morph-pill');
+    expect(outOfTheBox).toContain('data-variant="signal"');
+
+    const frozenNested = renderToStaticMarkup(
+      createElement(
+        primitives.JuiceProvider,
+        { animate: false },
+        createElement(
+          primitives.JuiceProvider,
+          null,
+          createElement(primitives.Switch, { checked: true, label: 'Frozen' }),
+        ),
+      ),
+    );
+    expect(frozenNested).toContain('data-animate="off"');
+
+    const withMotionProvider = renderToStaticMarkup(
+      createElement(
+        primitives.JuiceProvider,
+        { defaultAnimate: true },
+        createElement(
+          juiceMotion.JuiceMotionProvider,
+          null,
+          createElement(juiceMotion.JuiceSpringButton, { variant: 'signal' }, 'Ship'),
+          createElement(juiceMotion.JuiceMorphPill, { layoutId: 'demo-pill' }),
+          createElement(juiceMotion.JuiceSurface, null, 'Slab'),
+        ),
+      ),
+    );
+    expect(withMotionProvider).toContain('j-morph-pill');
+    expect(withMotionProvider).toContain('data-variant="signal"');
+    expect(withMotionProvider).toContain('Ship');
+    expect(juiceMotion.JUICE_SPRINGS.tactile.type).toBe('spring');
+    expect(juiceMotion.JUICE_SPRINGS.sheet.damping).toBe(27);
+    expect(juiceMotion.JUICE_SPRINGS.bouncy.damping).toBe(20);
+    expect(juiceMotion.JUICE_SPRINGS.instant.duration).toBe(0);
+    expect(typeof primitives.useJuicePress).toBe('function');
+  });
+
+  it('emits tailwind.css (@layer theme + components), bridge.css, llms.txt, and valid atomic shadcn registry JSON files with explicit targets', () => {
+    const bridgeCss = readFileSync(join(distDir, 'bridge.css'), 'utf8');
+    expect(bridgeCss).toContain('--juice-bg: var(--background');
+    expect(bridgeCss).toContain('--juice-signal: var(--primary');
+    expect(bridgeCss).toContain('--juice-w12');
+    expect(bridgeCss).not.toMatch(/^\s*(html|body|button)\s*\{/m);
+
+    const tailwindCss = readFileSync(join(distDir, 'tailwind.css'), 'utf8');
+    expect(tailwindCss).toContain('@layer theme');
+    expect(tailwindCss).toContain('@layer components');
+    expect(tailwindCss).not.toMatch(/^\s*(html|body|button)\s*\{/m);
+
+    const llmsPath = resolve(registryDir, '../llms.txt');
+    expect(existsSync(llmsPath), 'llms.txt should exist').toBe(true);
+    expect(readFileSync(llmsPath, 'utf8')).toContain('@tokenroll/juice/tailwind.css');
+
+    const index = JSON.parse(readFileSync(join(registryDir, 'registry.json'), 'utf8')) as {
+      items: Array<{ name: string; files: Array<{ path: string; target?: string }> }>;
+    };
+    expect(index.items.length).toBeGreaterThanOrEqual(30);
+    for (const required of ['button', 'text-field', 'switch', 'dialog', 'tool-approval-gate', 'beam-card', 'thinking-orb', 'rating-card', 'sortable-list', 'agent-trace']) {
+      expect(index.items.some((i) => i.name === required), `registry should include ${required}`).toBe(true);
+    }
+    for (const entry of index.items) {
+      const itemPath = join(registryDir, `${entry.name}.json`);
+      expect(existsSync(itemPath), `${entry.name}.json should exist`).toBe(true);
+      const item = JSON.parse(readFileSync(itemPath, 'utf8')) as {
+        name: string;
+        files: Array<{ path: string; target?: string; content: string }>;
+      };
+      expect(item.name).toBe(entry.name);
+      expect(item.files.length).toBeGreaterThan(0);
+      for (const f of item.files) {
+        expect(f.content.length).toBeGreaterThan(30);
+        expect(f.target, `${entry.name} file ${f.path} should have explicit target`).toBeTruthy();
+      }
+    }
+  });
+
+  it('renders all 11 new everyday website & content components and all 11 Cilo ambient & app-pattern blocks cleanly in SSR', () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        'div',
+        null,
+        createElement(primitives.SiteHeader),
+        createElement(primitives.SiteFooter),
+        createElement(primitives.CalendarRangePicker),
+        createElement(primitives.MultiSelect),
+        createElement(primitives.StepWizard),
+        createElement(primitives.Carousel),
+        createElement(primitives.RichTextEditor),
+        createElement(primitives.CommentThread),
+        createElement(primitives.ActivityTimeline),
+        createElement(primitives.AreaChart),
+        createElement(primitives.NotificationCenter),
+        createElement(blocks.BeamCard),
+        createElement(blocks.ThinkingOrbShowcase),
+        createElement(blocks.VoiceGlowCard),
+        createElement(blocks.VoiceWordsCaption),
+        createElement(blocks.WorkingArcShowcase),
+        createElement(blocks.RatingCard),
+        createElement(blocks.SortableList),
+        createElement(blocks.AppSidebar),
+        createElement(blocks.Questionnaire),
+        createElement(blocks.InputButtonGroupKit),
+        createElement(blocks.AgentTrace),
+      ),
+    );
+    for (const id of [
+      'site-header',
+      'site-footer',
+      'calendar-range-picker',
+      'multi-select',
+      'step-wizard',
+      'carousel',
+      'rich-text-editor',
+      'comment-thread',
+      'activity-timeline',
+      'area-chart',
+      'notification-center',
+      'beam-card',
+      'thinking-orb',
+      'voice-glow',
+      'voice-words',
+      'working-arc',
+      'rating-card',
+      'sortable-list',
+      'app-sidebar',
+      'questionnaire',
+      'input-button-group',
+      'agent-trace',
+    ]) {
+      expect(html, `SSR should render ${id}`).toContain(`id="${id}"`);
+    }
   });
 });

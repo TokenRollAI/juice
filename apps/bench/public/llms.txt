@@ -1,0 +1,80 @@
+# Juice UI
+
+> Accessible React UI with 108 interactive blocks, 200+ primitives and built-in tactile Motion.
+
+## Install
+
+- Package: pnpm add @tokenroll/juice motion
+- Tailwind v4 / shadcn theme: add `@import "@tokenroll/juice/tailwind.css";` after Tailwind in your global CSS.
+- Editable source: npx shadcn@latest add https://juice.tokenroll.ai/r/button.json https://juice.tokenroll.ai/r/text-field.json https://juice.tokenroll.ai/r/switch.json https://juice.tokenroll.ai/r/dialog.json https://juice.tokenroll.ai/r/tool-approval-gate.json
+- Registry components import their local styles automatically. Import each component from its file under components/juice.
+- Motion works without a provider. It respects reduced motion and optional JuiceProvider animate={false}.
+- Optional sound utilities: import from @tokenroll/juice/sound. Sound is off by default.
+
+## React quickstart (package imports)
+
+```tsx
+"use client";
+import { useState } from "react";
+import { Button, TextField, Switch, Dialog } from "@tokenroll/juice/primitives";
+import { ToolApprovalGate } from "@tokenroll/juice/blocks";
+
+export default function ReviewJob() {
+  const [name, setName] = useState("Weekly report");
+  const [dryRun, setDryRun] = useState(true);
+  return <>
+    <TextField label="Job name" value={name} onChange={setName} />
+    <Switch label="Dry run" checked={dryRun} onChange={setDryRun} />
+    <Dialog.Root>
+      <Dialog.Trigger asChild><Button>Review job</Button></Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay />
+        <Dialog.Content>
+          <Dialog.Title>Review {name}</Dialog.Title>
+          <ToolApprovalGate tool="reports.generate" command={name} risk="Read only"
+            mode={dryRun ? "dry-run" : "execute"}
+            onModeChange={mode => setDryRun(mode === "dry-run")}
+            onDecision={({ decision, mode }) => console.info(name, decision, mode)} />
+          <Dialog.Close>Close review</Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  </>;
+}
+```
+
+## Registry
+
+- [Registry index](https://juice.tokenroll.ai/r/registry.json)
+- [juice-tokens](https://juice.tokenroll.ai/r/juice-tokens.json)
+- [juice-core](https://juice.tokenroll.ai/r/juice-core.json)
+- [juice-primitives](https://juice.tokenroll.ai/r/juice-primitives.json)
+- [button](https://juice.tokenroll.ai/r/button.json)
+- [text-field](https://juice.tokenroll.ai/r/text-field.json)
+- [dialog](https://juice.tokenroll.ai/r/dialog.json)
+- [switch](https://juice.tokenroll.ai/r/switch.json)
+- [juice-button](https://juice.tokenroll.ai/r/juice-button.json)
+- [juice-motion](https://juice.tokenroll.ai/r/juice-motion.json)
+- [state-button](https://juice.tokenroll.ai/r/state-button.json)
+- [scrub-panel](https://juice.tokenroll.ai/r/scrub-panel.json)
+- [slide-confirm](https://juice.tokenroll.ai/r/slide-confirm.json)
+- [dynamic-island](https://juice.tokenroll.ai/r/dynamic-island.json)
+- [toast-stack](https://juice.tokenroll.ai/r/toast-stack.json)
+- [thinking-morph](https://juice.tokenroll.ai/r/thinking-morph.json)
+- [drawer-sheet](https://juice.tokenroll.ai/r/drawer-sheet.json)
+- [tabs-morph](https://juice.tokenroll.ai/r/tabs-morph.json)
+- [metric-ribbon](https://juice.tokenroll.ai/r/metric-ribbon.json)
+- [tool-approval-gate](https://juice.tokenroll.ai/r/tool-approval-gate.json)
+- [site-header](https://juice.tokenroll.ai/r/site-header.json)
+- [site-footer](https://juice.tokenroll.ai/r/site-footer.json)
+- [calendar-range-picker](https://juice.tokenroll.ai/r/calendar-range-picker.json)
+- [rich-text-editor](https://juice.tokenroll.ai/r/rich-text-editor.json)
+- [comment-thread](https://juice.tokenroll.ai/r/comment-thread.json)
+- [activity-timeline](https://juice.tokenroll.ai/r/activity-timeline.json)
+- [area-chart](https://juice.tokenroll.ai/r/area-chart.json)
+- [notification-center](https://juice.tokenroll.ai/r/notification-center.json)
+- [beam-card](https://juice.tokenroll.ai/r/beam-card.json)
+- [thinking-orb](https://juice.tokenroll.ai/r/thinking-orb.json)
+- [rating-card](https://juice.tokenroll.ai/r/rating-card.json)
+- [sortable-list](https://juice.tokenroll.ai/r/sortable-list.json)
+- [agent-trace](https://juice.tokenroll.ai/r/agent-trace.json)

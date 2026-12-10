@@ -31,14 +31,14 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceAgentNode,
-  usePrefersReducedMotion,
+  useJuiceMotion,
   useRovingFocus,
   useScrubDrag,
   type SlottableProps,
 } from './behaviors.tsx';
 import { playJuiceSound, type JuiceSoundName } from './sound.ts';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
-import { placeFloating, type FloatingPlacement } from './components-portal-floating.tsx';
+import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 import { JuicePortal } from './components-composable.tsx';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger' | 'signal' | 'link';
@@ -75,8 +75,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   forwardedRef,
 ) {
-  const { animate } = useJuice();
-  const reducedMotion = usePrefersReducedMotion();
+  const jm = useJuiceMotion();
+  const isIcon = size.startsWith('icon') || className?.split(/\s+/).includes('j-icon-btn');
   const isDisabled = Boolean(disabled || loading);
 
   const buttonProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
@@ -87,6 +87,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     'data-variant': variant,
     'data-size': size,
     disabled: isDisabled,
+    style: loading ? {
+      ...(variant === 'danger' && { background: 'var(--juice-danger-ink, var(--juice-danger))' }),
+      ...rest.style,
+      opacity: 1,
+    } : rest.style,
     'aria-busy': loading || rest['aria-busy'],
     'aria-pressed': pressed ?? rest['aria-pressed'],
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -119,21 +124,27 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     });
   }
 
+  const press = jm.active && !isDisabled;
+  // Keep the same DOM button (and focus/ref) when loading or policy changes.
   return (
-    <button {...buttonProps} ref={forwardedRef}>
-      <span className="j-btn-content" data-loading={loading ? 'true' : undefined}>
-        {leftIcon}
-        {children}
-        {rightIcon}
-      </span>
+    <jm.adapter.button {...buttonProps} ref={forwardedRef}
+      data-motion={jm.active || undefined}
+      data-motion-press={press || undefined}
+      whileTap={press ? { scale: isIcon ? 0.96 : 0.985, y: 0.75 } : undefined}
+      transition={jm.spring('snappy')}
+    >
       {loading && (
         <Loader2
           size={14}
           aria-hidden="true"
-          className={clsx('j-btn-spinner', animate && !reducedMotion && 'j-btn-spinner-spin')}
+          className={clsx('j-btn-spinner', jm.active && 'j-btn-spinner-spin')}
+          style={{ position: 'static', flexShrink: 0 }}
         />
       )}
-    </button>
+      {(!loading || !isIcon) && (
+        <span className="j-btn-content">{leftIcon}{children}{rightIcon}</span>
+      )}
+    </jm.adapter.button>
   );
 });
 
@@ -510,12 +521,14 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(function
   forwardedRef,
 ) {
   const ctx = useSelectContext('Trigger');
+  const jm = useJuiceMotion();
   const isDisabled = Boolean(ctx.disabled || disabled);
   const resolvedSize = size ?? ctx.size;
 
   return (
     <button
       type="button"
+      data-motion={jm.active || undefined}
       role="combobox"
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
@@ -578,47 +591,30 @@ type SelectContentProps = HTMLAttributes<HTMLDivElement> & {
   placement?: FloatingPlacement;
 };
 
+type SelectSurfaceProps = HTMLAttributes<HTMLDivElement> & {
+  anchorRef: RefObject<HTMLElement | null>;
+  surfaceRef: RefObject<HTMLDivElement | null>;
+  open: boolean;
+  placement: FloatingPlacement;
+  gap: number;
+};
+
+const SelectSurface = forwardRef<HTMLDivElement, SelectSurfaceProps>(function SelectSurface(
+  { anchorRef, surfaceRef, placement, gap, open, style, ...props }, ref,
+) {
+  const jm = useJuiceMotion();
+  useFloatingPosition(open, anchorRef, surfaceRef, placement, gap, true);
+  return <jm.adapter.div {...props} ref={composeRefs(surfaceRef, ref)}
+    initial={jm.active ? floatingEntrance : false} animate={floatingRest}
+    transition={jm.spring('snappy')} style={{ position: 'fixed', zIndex: 1002, ...style, animation: 'none' }} />;
+});
+
 const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function SelectContent(
   { side = 'bottom', align = 'start', sideOffset = 6, placement, className, style, onKeyDown, children, ...rest },
   forwardedRef,
 ) {
   const ctx = useSelectContext('Content');
   const preferred = placement ?? ((align === 'center' ? side : `${side}-${align}`) as FloatingPlacement);
-
-  useIsomorphicLayoutEffect(() => {
-    const anchor = ctx.triggerRef.current;
-    const node = ctx.contentRef.current;
-    if (!ctx.open || !anchor || !node) return;
-    const doc = node.ownerDocument;
-    const win = doc.defaultView;
-    if (!win) return;
-
-    const position = () => {
-      const rect = anchor.getBoundingClientRect();
-      node.style.minWidth = `${Math.max(rect.width, 140)}px`;
-      const { x, y, side: resolvedSide } = placeFloating(
-        rect,
-        { width: node.offsetWidth, height: node.offsetHeight },
-        { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight },
-        preferred,
-        sideOffset,
-      );
-      node.style.top = `${y}px`;
-      node.style.left = `${x}px`;
-      node.dataset.side = resolvedSide;
-    };
-    position();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
-    observer?.observe(anchor);
-    observer?.observe(node);
-    win.addEventListener('resize', position);
-    win.addEventListener('scroll', position, true);
-    return () => {
-      observer?.disconnect();
-      win.removeEventListener('resize', position);
-      win.removeEventListener('scroll', position, true);
-    };
-  }, [ctx.open, ctx.triggerRef, ctx.contentRef, preferred, sideOffset]);
 
   useIsomorphicLayoutEffect(() => {
     const node = ctx.contentRef.current;
@@ -651,12 +647,13 @@ const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function Se
   if (!ctx.open) return null;
 
   return (
-    <div
+    <SelectSurface
+      anchorRef={ctx.triggerRef} surfaceRef={ctx.contentRef} placement={preferred} gap={sideOffset} open={ctx.open}
       role="listbox"
       tabIndex={-1}
       {...rest}
       id={rest.id ?? `${ctx.id}-content`}
-      ref={composeRefs(ctx.contentRef, forwardedRef)}
+      ref={forwardedRef}
       className={clsx('j-floating-pop', 'j-menu-list', 'j-select-content', className)}
       style={style}
       onKeyDown={chainEvent(onKeyDown, (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -686,7 +683,7 @@ const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function Se
       })}
     >
       {children}
-    </div>
+    </SelectSurface>
   );
 });
 
@@ -818,7 +815,10 @@ export function SimpleSelect<T extends string = string>({
   });
   const [query, setQuery] = useState('');
 
+  const [selectedValue, setSelectedValue] = useControllableState<T | undefined>({ value, defaultValue });
+
   const handleSelect = (next: string) => {
+    setSelectedValue(next as T);
     setQuery('');
     onValueChange?.(next as T);
     onChange?.(next as T);
@@ -831,10 +831,6 @@ export function SimpleSelect<T extends string = string>({
     }
     return list;
   }, [groups, options]);
-
-  const selectedOption = value !== undefined
-    ? allOptions.find((opt) => opt.value === value)
-    : undefined;
 
   const matches = useCallback(
     (opt: SimpleSelectOption<T>) => {
@@ -855,12 +851,11 @@ export function SimpleSelect<T extends string = string>({
   const totalVisible = filteredOptions.length + filteredGroups.reduce((acc, g) => acc + g.options.length, 0);
 
   const resolvedSearchPlaceholder = labels?.searchPlaceholder ?? searchPlaceholder ?? 'Search…';
-  const resolvedEmpty = labels?.empty ?? emptyLabel ?? 'No options';
+  const resolvedEmpty = labels?.empty ?? emptyLabel ?? 'No matching options';
 
   return (
     <SelectRoot
-      value={value}
-      defaultValue={defaultValue}
+      value={selectedValue}
       onValueChange={handleSelect}
       open={open}
       onOpenChange={(next) => {
@@ -879,7 +874,7 @@ export function SimpleSelect<T extends string = string>({
         aria-labelledby={ariaLabelledBy}
       >
         <SelectValue placeholder={placeholder}>
-          {selectedOption ? selectedOption.label : undefined}
+          {allOptions.find(option => option.value === selectedValue)?.label}
         </SelectValue>
       </SelectTrigger>
       <SelectPortal>
@@ -1016,40 +1011,6 @@ function LegacySelect<T extends string>({
     setHighlighted(undefined);
   }, [setOpen, setQuery]);
 
-  useIsomorphicLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    const pop = popoverRef.current;
-    if (!expanded || !anchor || !pop) return;
-    const doc = pop.ownerDocument;
-    const win = doc.defaultView;
-    if (!win) return;
-    const position = () => {
-      const rect = anchor.getBoundingClientRect();
-      pop.style.width = `${rect.width}px`;
-      const { x, y, side } = placeFloating(
-        rect,
-        { width: pop.offsetWidth, height: pop.offsetHeight },
-        { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight },
-        'bottom-start',
-        6,
-      );
-      pop.style.top = `${y}px`;
-      pop.style.left = `${x}px`;
-      pop.dataset.side = side;
-    };
-    position();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
-    observer?.observe(anchor);
-    observer?.observe(pop);
-    win.addEventListener('resize', position);
-    win.addEventListener('scroll', position, true);
-    return () => {
-      observer?.disconnect();
-      win.removeEventListener('resize', position);
-      win.removeEventListener('scroll', position, true);
-    };
-  }, [expanded]);
-
   useEffect(() => {
     if (!expanded) return;
     const doc = fieldRef.current?.ownerDocument;
@@ -1167,7 +1128,7 @@ function LegacySelect<T extends string>({
         </IconButton>
       </div>
       <JuicePortal open={expanded}>
-        <div ref={popoverRef} className="j-floating-pop j-menu-list j-select-content">
+        <SelectSurface surfaceRef={popoverRef} anchorRef={anchorRef} open={expanded} placement="bottom-start" gap={6} className="j-floating-pop j-menu-list j-select-content">
           <div ref={listRef} id={listId} role="listbox" aria-label={label ?? placeholder} style={{ maxHeight: 184, overflowY: 'auto' }}>
             {filtered.map((option, index) => (
               <div
@@ -1187,12 +1148,12 @@ function LegacySelect<T extends string>({
                   <span className="j-select-item-label">{option.label}</span>
                   {option.hint != null && <span className="j-select-item-hint">{option.hint}</span>}
                 </span>
-                {option.value === value && <Check size={14} aria-hidden="true" />}
+                {option.value === value && <Check size={14} aria-hidden="true" className="j-select-check" />}
               </div>
             ))}
           </div>
           {filtered.length === 0 && <div role="status" className="j-select-empty">{emptyLabel}</div>}
-        </div>
+        </SelectSurface>
       </JuicePortal>
       <FieldDescription id={inputId} hint={hint} error={error} />
     </div>
@@ -1209,15 +1170,7 @@ function SelectComponent<T extends string = string>(props: LegacySelectProps<T> 
 export const Select = Object.assign(SelectComponent, SelectMenu);
 
 const radioCardStyles = `
-  .j-radio-card:has(> input:checked) {
-    background: var(--juice-w12);
-    box-shadow: none;
-  }
   .j-radio-card > .j-radio-dot > .j-radio-dot-inner { visibility: hidden; }
-  .j-radio-card:has(> input:checked) > .j-radio-dot {
-    background: var(--fill-on);
-    box-shadow: none;
-  }
   .j-radio-card:has(> input:checked) .j-radio-dot-inner { visibility: visible; }
   .j-radio-card:has(> input:focus-visible) {
     outline: 2px solid var(--juice-signal);
@@ -1340,6 +1293,7 @@ export function Slider({ label, value, min = 0, max = 100, step = 1, unit, onCha
   onChange: (value: number) => void;
 }) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
   const labelId = useId();
   const valueText = unit ? `${value} ${unit}` : String(value);
   const scrub = useScrubDrag({
@@ -1364,7 +1318,11 @@ export function Slider({ label, value, min = 0, max = 100, step = 1, unit, onCha
         <div className="j-slider-rail" aria-hidden="true">
           <div className="j-slider-fill" style={{ width: `${scrub.percent}%` }} />
         </div>
-        <div className="j-slider-thumb" aria-hidden="true" style={{ left: `${scrub.percent}%` }} />
+        <div className="j-slider-thumb" aria-hidden="true" style={{ left: `${scrub.percent}%`, display: 'grid', placeItems: 'center' }}>
+          <jm.adapter.span initial={false} animate={{ scale: scrub.held && jm.active ? 1.08 : 1 }}
+            transition={jm.spring('snappy')}
+            style={{ width: '50%', height: '50%', borderRadius: '50%', background: 'var(--juice-control-active, var(--fill-on))' }} />
+        </div>
       </div>
     </div>
   );
@@ -1381,7 +1339,8 @@ const rowStyle = {
   fontSize: 12,
 } as const;
 
-const variants = ['primary', 'secondary', 'outline', 'ghost', 'danger'] as const;
+const variants = ['primary', 'signal', 'secondary', 'outline', 'ghost', 'danger'] as const;
+const variantOptions = variants.map((v) => ({ value: v, label: `${v[0]!.toUpperCase()}${v.slice(1)}` }));
 const sizeOptions = [
   { value: 'xs', label: 'XS' },
   { value: 'sm', label: 'SM' },
@@ -1420,13 +1379,13 @@ export function ButtonKit({ id = 'button-kit' }: ShowcaseProps = {}) {
         <div style={{ display: 'grid', placeItems: 'center', minHeight: 52 }}>
           <Button variant={variant} size={size} loading={loading} onClick={triggerPress}>Deploy</Button>
         </div>
-        <div role="group" aria-label="Button variant" style={{ display: 'grid', gridTemplateColumns: 'auto auto auto auto auto' }}>
-          {variants.map((item) => (
-            <Button key={item} variant={variant === item ? 'secondary' : 'ghost'} size="xs" style={{ paddingInline: 3 }} aria-pressed={variant === item} onClick={() => setVariant(item)}>
-              {item[0]?.toUpperCase()}{item.slice(1)}
-            </Button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={variantOptions}
+          value={variant}
+          onChange={setVariant}
+          aria-label="Button variant"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+        />
         <div className="j-field-label-row">
           <span>Button size</span>
           <SegmentedControl options={sizeOptions} value={size} onChange={setSize} />
@@ -1602,6 +1561,7 @@ export function ChoiceCards({ id = 'choice-cards' }: ShowcaseProps = {}) {
           <span>Select all add-ons <span className="j-field-hint">({enabledAddons.length}/{addons.length})</span></span>
           <Checkbox
             checked={allEnabled}
+            indeterminate={enabledAddons.length > 0 && !allEnabled}
             aria-label="Select all add-ons"
             onChange={(checked) => setEnabledAddons(checked ? addons.map(({ key }) => key) : [])}
           />
@@ -1759,7 +1719,7 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Calendar size={13} aria-hidden="true" /> {dates.pickingEnd ? 'Pick end date' : 'Date range'}</span>
           <output>{dateLabel}</output>
         </div>
-        <div role="group" aria-label="November date range" style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
+        <div role="group" aria-label="November date range" className="j-date-range">
           {days.map((day) => {
             const endpoint = day === dates.start || day === dates.end;
             const included = day >= dates.start && day <= dates.end;
@@ -1767,11 +1727,12 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
               <Button
                 key={day}
                 size="sm"
-                variant={endpoint ? 'primary' : included ? 'secondary' : 'ghost'}
+                variant={endpoint ? 'signal' : included ? 'secondary' : 'ghost'}
+                data-range-start={day === dates.start || undefined}
+                data-range-end={day === dates.end || undefined}
                 aria-label={`November ${day}`}
                 aria-pressed={included}
                 onClick={() => selectDate(day)}
-                style={{ padding: 0, borderRadius: included && !endpoint ? 0 : undefined, fontVariantNumeric: 'tabular-nums' }}
               >
                 {day}
               </Button>
@@ -1849,6 +1810,7 @@ function formatFileSize(bytes: number) {
 export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
   const { playSound } = useJuice();
   const fileInput = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
   const nextFileId = useRef(0);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -1933,7 +1895,7 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
         }}
       >
         <span style={{ fontSize: 13, fontWeight: 500 }}>{dragging ? 'Release to add files' : 'Drop assets here'}</span>
-        <Button variant="secondary" size="sm" leftIcon={<Upload size={14} aria-hidden="true" />} onClick={() => fileInput.current?.click()}>
+        <Button ref={chooseButton} variant="secondary" size="sm" leftIcon={<Upload size={14} aria-hidden="true" />} onClick={() => fileInput.current?.click()}>
           Choose files
         </Button>
       </div>
@@ -1963,7 +1925,10 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
             size="xs"
             variant="ghost"
             style={{ flexShrink: 0 }}
-            onClick={() => setFiles((current) => current.filter((item) => item.id !== file.id))}
+            onClick={() => {
+              setFiles((current) => current.filter((item) => item.id !== file.id));
+              chooseButton.current?.focus();
+            }}
           >
             <X size={13} aria-hidden="true" />
           </IconButton>
@@ -1971,7 +1936,10 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
       ))}
       <div className="j-field-label-row">
         <Button variant="ghost" size="xs" disabled={uploading} onClick={simulateUpload}>Simulate upload</Button>
-        {files.length > 0 && <Button variant="ghost" size="xs" onClick={clearFiles}>Clear files</Button>}
+        {files.length > 0 && <Button variant="ghost" size="xs" onClick={() => {
+          clearFiles();
+          chooseButton.current?.focus();
+        }}>Clear files</Button>}
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = resolve(pkgRoot, 'src');
 const distCssPath = resolve(pkgRoot, 'dist/styles.css');
 
-const CORE_FILES = ['sound.ts', 'bridge.ts', 'behaviors.tsx'];
+const CORE_FILES = ['sound.ts', 'bridge.ts', 'motion-runtime.tsx', 'behaviors.tsx'];
 
 const MODULES = [
   {
@@ -37,7 +37,7 @@ const MODULES = [
   },
   {
     id: 'foundation-forms',
-    aliases: ['forms'],
+    aliases: ['forms', 'juice-button', 'button'],
     file: 'components-foundation-forms.tsx',
     category: 'Everyday Foundation · Forms',
     description: 'Button, IconButton, TextField, Textarea, Select, RadioCard, NumberField, Slider + ButtonKit, InputFields, SelectCombobox, ChoiceCards, RangeNumberKit, TagCalendarKit, SettingsRows, FileDropzone',
@@ -51,7 +51,7 @@ const MODULES = [
   },
   {
     id: 'composable',
-    aliases: ['compound', 'dialog', 'sheet', 'popover', 'dropdown', 'radio-group', 'surface', 'card', 'tabs', 'toast', 'table', 'avatar', 'chart', 'otp', 'accordion'],
+    aliases: ['compound', 'dialog', 'sheet', 'popover', 'dropdown', 'radio-group', 'surface', 'card', 'tabs', 'toast', 'table', 'avatar', 'otp', 'accordion'],
     file: 'components-composable.tsx',
     category: 'Composable App & SaaS Primitives',
     description: 'Dialog, Sheet, Popover, DropdownMenu, RadioGroup, RadioGroupItem, Surface, Card, Tabs, Accordion, ToastProvider/ToastViewport/createToastManager, Table, Avatar, ChartTooltipContent, ChartLegendContent, OtpInput',
@@ -93,7 +93,7 @@ const MODULES = [
   },
   {
     id: 'media-workbench',
-    aliases: ['media', 'workbench', 'timeline'],
+    aliases: ['media', 'step-timeline'],
     file: 'components-media-workbench.tsx',
     category: 'Media, Timeline & Workbench Primitives',
     description: 'ProgressRing, CopySnippet, MediaTransport, StepTimeline, useIdleVisibility, IdleAutoHideBar, CornerSnapOrb, TaskProgressCard, MaskedSecretField, MaskedSecretInput + showcase blocks',
@@ -111,6 +111,34 @@ const MODULES = [
     file: 'components-ai-agents.tsx',
     category: 'Deep AI Agent Workflows',
     description: 'ToolApprovalGate, SubagentSwarmBoard, AgentPlanChecklist, ArtifactCanvas, AgentMemoryStore, TerminalStreamCard, RateLimitBanner, McpServerRoster',
+  },
+  {
+    id: 'web-blocks',
+    aliases: ['website', 'header', 'footer', 'calendar', 'multiselect', 'wizard', 'carousel'],
+    file: 'components-web-blocks.tsx',
+    category: 'Website Navigation, Layout & Forms',
+    description: 'SiteHeader, SiteFooter, CalendarRangePicker, MultiSelect, StepWizard, Carousel',
+  },
+  {
+    id: 'web-content',
+    aliases: ['content', 'richtext', 'comments', 'timeline', 'chart', 'notifications'],
+    file: 'components-web-content.tsx',
+    category: 'Website Content, Social & Data',
+    description: 'RichTextEditor, CommentThread, ActivityTimeline, AreaChart, NotificationCenter',
+  },
+  {
+    id: 'ambient-ai',
+    aliases: ['ambient'],
+    file: 'components-ambient-ai.tsx',
+    category: 'Ambient AI & Voice',
+    description: 'Beam, ThinkingOrb, VoiceGlow, VoiceWords, WorkingArc and their interactive showcases',
+  },
+  {
+    id: 'app-patterns',
+    aliases: ['input-button-group'],
+    file: 'components-app-patterns.tsx',
+    category: 'Application Patterns',
+    description: 'Rating, ButtonGroup, InputGroup, RatingCard, SortableList, AppSidebar, Questionnaire, InputButtonGroupKit, AgentTrace',
   },
 ];
 
@@ -165,14 +193,10 @@ function readBundledCss() {
   if (existsSync(distCssPath)) {
     return readFileSync(distCssPath, 'utf8');
   }
-  const mainCss = readFileSync(resolve(srcDir, 'styles.css'), 'utf8').replace(
-    /@import\s+['"]\.\/styles-(?:ai|foundation|studio)\.css['"];\s*/g,
-    '',
+  return readFileSync(resolve(srcDir, 'styles.css'), 'utf8').replace(
+    /^@import ['"]\.\/(styles-[\w-]+\.css)['"];/gm,
+    (_, name) => readFileSync(resolve(srcDir, name), 'utf8'),
   );
-  const subParts = ['styles-ai.css', 'styles-foundation.css', 'styles-studio.css']
-    .map((f) => `/* ── ${f} ── */\n${readFileSync(resolve(srcDir, f), 'utf8')}`)
-    .join('\n\n');
-  return `${mainCss.trim()}\n\n${subParts.trim()}\n`;
 }
 
 function transformSourceForConsumer(source) {
@@ -261,7 +285,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-Juice UI CLI (@tokenroll/juice)
+Juice UI CLI (@tokenroll/juice) · ${MODULES.length} source modules
 
 Usage:
   npx @tokenroll/juice list [--json]

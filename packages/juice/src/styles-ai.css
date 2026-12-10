@@ -7,7 +7,7 @@
 .j-ai-card {
   width: 320px;
   max-width: 100%;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -18,6 +18,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 24px;
   padding: 2px 4px;
 }
 
@@ -33,10 +34,11 @@
 .j-ai-sub {
   font-size: 11.5px;
   color: var(--juice-mute);
+  font-variant-numeric: tabular-nums;
 }
 
 .j-ai-surface {
-  border-radius: var(--juice-r-inner);
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   padding: 10px 12px;
   display: flex;
@@ -51,10 +53,10 @@
   gap: 8px;
   min-height: 34px;
   padding: 4px 10px;
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   background: var(--juice-w6);
   font-size: 12.5px;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms var(--juice-out);
 }
 
 .j-ai-row:hover {
@@ -76,7 +78,8 @@
   justify-content: center;
   gap: 5px;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, transform 130ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 130ms var(--juice-out);
 }
 
 .j-ai-pill-btn:hover {
@@ -88,20 +91,27 @@
 .j-ai-pill-btn[data-primary="true"] {
   background: var(--fill-on);
   color: var(--fill-slab);
+  box-shadow: var(--juice-keycap-shadow);
 }
 
 .j-ai-pill-btn[data-tone="ok"] {
-  background: color-mix(in srgb, var(--juice-ok) 16%, var(--fill-slab));
-  color: var(--juice-ok);
+  background: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
 }
 
 .j-ai-pill-btn[data-tone="danger"] {
-  background: color-mix(in srgb, var(--juice-danger) 16%, var(--fill-slab));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 
 .j-ai-pill-btn:active {
   transform: scale(0.95);
+}
+.j-ai-pill-btn:focus-visible,
+.j-cite-pill:focus-visible,
+.j-vision-box:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 2px;
 }
 
 /* Segmented Context / Progress Stack Bar */
@@ -137,9 +147,11 @@
   font-family: var(--juice-font-mono);
   font-size: 10.5px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   vertical-align: baseline;
-  transition: background-color 140ms ease, color 140ms ease, transform 130ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 130ms var(--juice-out);
 }
 
 .j-cite-pill[data-active="true"],
@@ -157,13 +169,13 @@
 }
 
 .j-ai-col {
-  border-radius: 13px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   padding: 9px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: box-shadow 150ms ease, background-color 150ms ease;
+  transition: box-shadow 150ms var(--juice-out), background-color 150ms var(--juice-out);
 }
 
 .j-ai-col[data-selected="true"] {
@@ -175,7 +187,7 @@
 .j-vision-stage {
   position: relative;
   height: 118px;
-  border-radius: 13px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   overflow: hidden;
   padding: 10px;
@@ -194,29 +206,34 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms var(--juice-out);
+  touch-action: manipulation;
+  transition: border-color 140ms var(--juice-out), background-color 140ms var(--juice-out), transform 140ms var(--juice-out);
 }
 
 .j-vision-box[data-active="true"],
 .j-vision-box:hover {
   border-style: solid;
   border-color: var(--juice-signal);
-  background: color-mix(in srgb, var(--juice-signal) 14%, transparent);
+  background: color-mix(in oklab, var(--juice-signal) 14%, transparent);
 }
 
 /* Terminal & Code Blocks */
 .j-ai-mono-box {
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   background: var(--juice-w6);
   padding: 8px 10px;
   font-family: var(--juice-font-mono);
   font-size: 11px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
   color: var(--juice-soft);
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-x: auto;
+}
+.j-ai-mono-box[role="log"] {
+  min-height: 92px;
 }
 
 /* ── Prompt-Kit Grade Composable AI Primitives (v0.4.0 · #23-#26) ──── */
@@ -271,8 +288,8 @@
   transition:
     opacity 160ms var(--juice-out),
     transform 160ms var(--juice-out),
-    background-color 140ms ease,
-    box-shadow 140ms ease;
+    background-color 140ms var(--juice-out),
+    box-shadow 140ms var(--juice-out);
 }
 
 .j-scroll-bottom--pill {
@@ -289,7 +306,7 @@
 }
 
 .j-scroll-bottom:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -399,7 +416,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  transition: opacity 150ms ease;
+  transition: opacity 150ms var(--juice-out);
 }
 
 .j-msg-actions[data-reveal="hover"] {
@@ -434,8 +451,8 @@
   font: inherit;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    color 120ms ease,
+    background-color 120ms var(--juice-out),
+    color 120ms var(--juice-out),
     transform 120ms var(--juice-out);
 }
 
@@ -449,7 +466,7 @@
 }
 
 .j-msg-action:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 
@@ -511,7 +528,8 @@
   font-size: 13px;
   text-align: start;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  touch-action: manipulation;
+  transition: background-color 120ms var(--juice-out), color 120ms var(--juice-out);
 }
 
 .j-cot-trigger[data-collapsible="false"] {
@@ -523,7 +541,7 @@
 }
 
 .j-cot-trigger:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 
@@ -542,12 +560,12 @@
 
 .j-cot-icon-ok,
 .j-tool-icon-ok {
-  color: var(--juice-ok);
+  color: var(--juice-ok-ink);
 }
 
 .j-cot-icon-error,
 .j-tool-icon-error {
-  color: var(--juice-danger);
+  color: var(--juice-danger-ink);
 }
 
 .j-cot-label {
@@ -618,7 +636,7 @@
 }
 
 .j-tool-card[data-status="error"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-danger) 32%, var(--juice-edge));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-danger) 32%, var(--juice-edge));
 }
 
 .j-tool-card-head {
@@ -647,7 +665,8 @@
 
 .j-tool-card-trigger {
   cursor: pointer;
-  transition: background-color 120ms ease;
+  touch-action: manipulation;
+  transition: background-color 120ms var(--juice-out);
 }
 
 .j-tool-card-trigger:hover {
@@ -655,7 +674,7 @@
 }
 
 .j-tool-card-trigger:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: -2px;
 }
 
@@ -724,7 +743,7 @@
 }
 
 .j-tool-section[data-tone="error"] .j-tool-section-label {
-  color: var(--juice-danger);
+  color: var(--juice-danger-ink);
 }
 
 .j-tool-section-content {
@@ -741,8 +760,8 @@
 }
 
 .j-tool-section[data-tone="error"] .j-tool-section-content {
-  background: color-mix(in srgb, var(--juice-danger) 10%, var(--juice-card));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 
 .j-tool-card-custom {
@@ -785,7 +804,7 @@
 }
 
 .j-thinking-bar-expand:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -824,12 +843,13 @@
   font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 120ms ease, transform 120ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 120ms var(--juice-out), transform 120ms var(--juice-out);
 }
 
 .j-thinking-bar-stop:hover {
-  background: color-mix(in srgb, var(--juice-danger) 16%, var(--juice-card));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 
 .j-thinking-bar-stop:active {
@@ -837,7 +857,7 @@
 }
 
 .j-thinking-bar-stop:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 
@@ -858,9 +878,10 @@
   line-height: 1.35;
   text-align: start;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
-    background-color 130ms ease,
-    box-shadow 130ms ease,
+    background-color 130ms var(--juice-out),
+    box-shadow 130ms var(--juice-out),
     transform 120ms var(--juice-out);
 }
 
@@ -873,7 +894,7 @@
 }
 
 .j-prompt-suggestion:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -915,7 +936,7 @@
 }
 
 .j-prompt-suggestion-mark {
-  background: color-mix(in srgb, var(--juice-signal) 18%, transparent);
+  background: color-mix(in oklab, var(--juice-signal) 18%, transparent);
   color: var(--juice-ink);
   border-radius: 3px;
   padding: 0 2px;
@@ -990,7 +1011,8 @@
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  touch-action: manipulation;
+  transition: background-color 120ms var(--juice-out), color 120ms var(--juice-out);
 }
 
 .j-code-copy-btn:hover {
@@ -999,11 +1021,11 @@
 }
 
 .j-code-copy-btn[data-copied="true"] {
-  color: var(--juice-ok);
+  color: var(--juice-ok-ink);
 }
 
 .j-code-copy-btn:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 
@@ -1072,7 +1094,8 @@
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease, box-shadow 120ms ease, transform 120ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 120ms var(--juice-out), box-shadow 120ms var(--juice-out), transform 120ms var(--juice-out);
 }
 
 .j-source-chip:hover {
@@ -1084,7 +1107,7 @@
 }
 
 .j-source-chip:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 

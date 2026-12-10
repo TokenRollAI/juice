@@ -1,6 +1,6 @@
 {
   "name": "juice-monorepo",
-  "version": "0.2.0",
+  "version": "0.5.0",
   "description": "Juice — Tactile, behavior-driven React & Vue 3 UI blocks, micro-interactions, and procedural sound for modern products and AI agents.",
   "private": true,
   "type": "module",
@@ -11,8 +11,9 @@
   "scripts": {
     "dev": "pnpm --filter @tokenroll/juice-site dev",
     "build:packages": "pnpm --filter @tokenroll/juice build && pnpm --filter @tokenroll/juice-vue build",
+    "build:registry": "node scripts/build-registry.mjs",
     "build:site": "pnpm --filter @tokenroll/juice-site build",
-    "build": "pnpm build:packages && pnpm build:site",
+    "build": "pnpm build:packages && pnpm build:registry && pnpm build:site",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

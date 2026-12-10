@@ -6,10 +6,9 @@ import {
 } from 'react';
 import { clsx } from 'clsx';
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, Check, ChevronDown, Copy, Grid, Italic,
+  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, Check, ChevronDown, Code, Copy, Grid, Italic,
   Maximize2, MousePointerClick, Pin, RefreshCw, ShieldAlert, Trash2, Underline,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import {
   chainEvent,
   composeRefs,
@@ -18,17 +17,18 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceAgentNode,
+  useJuiceMotion,
   useRovingFocus,
   type SlottableProps,
 } from './behaviors.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
-import { placeFloating } from './components-portal-floating.tsx';
+import { floatingEntrance, floatingRest, placeFloating } from './components-portal-floating.tsx';
 import { JuicePortal, useBodyScrollLock } from './components-composable.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const card = { padding: 10, maxWidth: '100%' } as const;
-const inset = { background: 'var(--juice-w6)', borderRadius: 14, padding: 10 } as const;
+const card = { padding: 8, maxWidth: '100%' } as const;
+const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
 const muted = { color: 'var(--juice-soft)', fontSize: 12 } as const;
 const caption = { fontSize: 14, fontWeight: 650, letterSpacing: '-0.025em', lineHeight: 1.25 } as const;
 const visuallyHidden = {
@@ -55,11 +55,13 @@ export function Separator({ orientation = 'horizontal', decorative = true, style
 export function AspectRatio({ ratio = 16 / 9, children, style }: {
   ratio?: number; children: ReactNode; style?: CSSProperties;
 }) {
+  const jm = useJuiceMotion();
   const aspectRatio = Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
   return (
-    <div style={{ position: 'relative', width: '100%', aspectRatio, overflow: 'hidden', ...style }}>
+    <jm.adapter.div layout={jm.active} layoutDependency={aspectRatio} transition={jm.spring('fluid')}
+      style={{ position: 'relative', width: '100%', aspectRatio, overflow: 'hidden', ...style }}>
       <div style={{ position: 'absolute', inset: 0 }}>{children}</div>
-    </div>
+    </jm.adapter.div>
   );
 }
 
@@ -155,6 +157,17 @@ export type CollapsibleContentProps = HTMLAttributes<HTMLDivElement> & {
   preview?: ReactNode;
 };
 
+function CollapsibleBody({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  return (
+    <jm.adapter.div id={id} initial={false} animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
+      transition={jm.spring('fluid')} style={{ overflow: 'hidden' }} data-state={open ? 'open' : 'closed'}
+      aria-hidden={!open} inert={!open || undefined}>
+      <div className="j-collapsible-inner">{children}</div>
+    </jm.adapter.div>
+  );
+}
+
 const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentProps>(function CollapsibleContent(
   { preview, className, children, ...rest },
   forwardedRef,
@@ -170,14 +183,7 @@ const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentProps>(f
       data-state={ctx.open ? 'open' : 'closed'}
     >
       {preview != null && !ctx.open && <div className="j-collapsible-preview">{preview}</div>}
-      <div
-        className="j-collapsible-grid"
-        data-state={ctx.open ? 'open' : 'closed'}
-        aria-hidden={!ctx.open}
-        inert={!ctx.open ? true : undefined}
-      >
-        <div className="j-collapsible-inner">{children}</div>
-      </div>
+      <CollapsibleBody open={ctx.open}>{children}</CollapsibleBody>
     </div>
   );
 });
@@ -201,11 +207,9 @@ function LegacyCollapsible({ open, defaultOpen = false, onOpenChange, trigger, c
         {trigger}
         <ChevronDown aria-hidden="true" size={14} style={{ rotate: expanded ? '180deg' : undefined }} />
       </button>
-      <div id={contentId} className="j-collapsible-grid" data-state={expanded ? 'open' : 'closed'} aria-hidden={!expanded} inert={!expanded ? true : undefined}>
-        <div className="j-collapsible-inner">
-          <div className="j-acc-body">{children}</div>
-        </div>
-      </div>
+      <CollapsibleBody open={expanded} id={contentId}>
+        <div className="j-acc-body">{children}</div>
+      </CollapsibleBody>
     </div>
   );
 }
@@ -242,12 +246,15 @@ export type MenuEntry = MenuItem | { label: string; items: readonly MenuItem[] }
 type MenuAnchor = { x: number; y: number } | (() => DOMRect | undefined);
 
 function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first',
-  onHorizontalArrow }: {
+  onHorizontalArrow, panelRef }: {
   id: string; label: string; entries: readonly MenuEntry[]; anchor: MenuAnchor;
   onClose: (restoreFocus: boolean) => void; initialFocus?: 'first' | 'last';
+  panelRef?: RefObject<HTMLDivElement | null>;
   onHorizontalArrow?: (key: 'ArrowLeft' | 'ArrowRight') => void;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
+  const jm = useJuiceMotion();
+  const localPanel = useRef<HTMLDivElement>(null);
+  const panel = panelRef ?? localPanel;
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const search = useRef({ value: '', at: 0 });
   const items = entries.flatMap((entry) => 'items' in entry ? entry.items : 'separator' in entry ? [] : [entry]);
@@ -275,22 +282,23 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
       ? Array.from(buttons.current.values()).findLast((button) => !button.disabled)
       : Array.from(buttons.current.values()).find((button) => !button.disabled);
     (firstItem ?? element).focus({ preventScroll: true });
-  }, [initialFocus]);
+  }, [initialFocus, panel]);
 
   useIsomorphicLayoutEffect(() => {
     const element = panel.current;
     if (!element) return;
     const position = () => {
-      const margin = 8;
       const viewport = element.ownerDocument.documentElement;
-      const bounds = typeof anchor === 'function' ? anchor() : undefined;
-      const x = typeof anchor === 'function' ? bounds?.left ?? margin : anchor.x;
-      const y = typeof anchor === 'function' ? (bounds?.bottom ?? margin) + 4 : anchor.y;
-      const height = element.offsetHeight;
-      const top = bounds && y + height > viewport.clientHeight - margin && bounds.top - height >= margin
-        ? bounds.top - height - 4 : y;
-      element.style.left = `${Math.max(margin, Math.min(x, viewport.clientWidth - element.offsetWidth - margin))}px`;
-      element.style.top = `${Math.max(margin, Math.min(top, viewport.clientHeight - height - margin))}px`;
+      const rect = typeof anchor === 'function' ? anchor() : {
+        left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y,
+      };
+      if (!rect) return;
+      const { x, y, side } = placeFloating(rect, { width: element.offsetWidth, height: element.offsetHeight },
+        { width: viewport.clientWidth, height: viewport.clientHeight }, 'bottom-start', typeof anchor === 'function' ? 4 : 0, 8);
+      element.style.left = `${x}px`;
+      element.style.top = `${y}px`;
+      element.dataset.side = side;
+      element.style.setProperty('--j-enter-y', side === 'top' ? '4px' : '-4px');
     };
     position();
     window.addEventListener('resize', position);
@@ -299,7 +307,7 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
     };
-  }, [anchor]);
+  }, [anchor, panel]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -355,11 +363,13 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
   }
 
   return (
-    <div ref={panel} id={id} role="menu" aria-label={label} popover="manual" tabIndex={-1}
+    <jm.adapter.div ref={panel} initial={jm.active && (onHorizontalArrow ? floatingEntrance : { opacity: 0, scale: 0.965 })}
+      animate={floatingRest} transition={jm.spring('sheet')}
+      exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }} id={id} role="menu" aria-label={label} popover="manual" tabIndex={-1}
       className="j-menu-list" onKeyDown={onKeyDown}
       style={{
-        position: 'fixed', zIndex: 40, inset: 'auto', margin: 0, border: 0, color: 'var(--fill-on)',
-        background: 'var(--fill-slab)', boxShadow: '0 0 0 1px var(--juice-edge), 0 14px 36px -8px rgba(0, 0, 0, 0.22)',
+        position: 'fixed', animation: 'none', zIndex: 1002, inset: 'auto', margin: 0, border: 0, color: 'var(--fill-on)',
+        background: 'var(--juice-raised, var(--fill-slab))', boxShadow: 'var(--juice-shadow-pop)',
         minWidth: 'min(174px, calc(100vw - 16px))', maxWidth: 'calc(100vw - 16px)',
         maxHeight: 'calc(100dvh - 16px)', overflow: 'auto', boxSizing: 'border-box',
       }}>
@@ -373,22 +383,23 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
           </div>
         );
       })}
-    </div>
+    </jm.adapter.div>
   );
 }
 
-function useOutsidePointer(ref: { current: HTMLElement | null }, enabled: boolean, onOutside: () => void) {
+function useOutsidePointer(ref: { current: HTMLElement | null }, enabled: boolean, onOutside: () => void, extra?: RefObject<HTMLElement | null>) {
   const handler = useRef(onOutside);
   handler.current = onOutside;
   useEffect(() => {
     if (!enabled) return;
     const document = ref.current?.ownerDocument;
     const dismiss = (event: globalThis.PointerEvent) => {
-      if (ref.current && !event.composedPath().includes(ref.current)) handler.current();
+      const path = event.composedPath();
+      if (ref.current && !path.includes(ref.current) && !(extra?.current && path.includes(extra.current))) handler.current();
     };
     document?.addEventListener('pointerdown', dismiss, true);
     return () => document?.removeEventListener('pointerdown', dismiss, true);
-  }, [ref, enabled]);
+  }, [ref, enabled, extra]);
 }
 
 type ComposableContextMenuValue = {
@@ -452,6 +463,10 @@ const ContextMenuTrigger = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> &
     useEffect(() => cancelPress, []);
 
     const triggerProps: HTMLAttributes<HTMLElement> = {
+      tabIndex: 0,
+      'aria-haspopup': 'menu',
+      'aria-expanded': ctx.open,
+      'aria-controls': ctx.open ? ctx.id : undefined,
       ...rest,
       onContextMenu: chainEvent(onContextMenu, (event) => {
         event.preventDefault();
@@ -489,16 +504,29 @@ const ContextMenuTrigger = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> &
   },
 );
 
+const InPresencePortal = createContext(false);
+
+function PresencePortal({ open, container, children }: { open: boolean; container?: Element | null; children?: ReactNode }) {
+  const jm = useJuiceMotion();
+  return (
+    <jm.adapter.AnimatePresence>
+      {open && <JuicePortal container={container}><InPresencePortal.Provider value>{children}</InPresencePortal.Provider></JuicePortal>}
+    </jm.adapter.AnimatePresence>
+  );
+}
+
 function ContextMenuPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   const ctx = useContext(ComposableContextMenuContext);
   if (!ctx) throw new Error('ContextMenu.Portal requires ContextMenu.Root');
-  return <JuicePortal open={ctx.open} container={container}>{children}</JuicePortal>;
+  return <PresencePortal open={ctx.open} container={container}>{children}</PresencePortal>;
 }
 
 const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { loop?: boolean }>(
   function ContextMenuContent({ loop = true, className, style, onKeyDown, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     if (!ctx) throw new Error('ContextMenu.Content requires ContextMenu.Root');
+    const jm = useJuiceMotion();
+    const inPortal = useContext(InPresencePortal);
     const typeahead = useRef({ value: '', at: 0 });
 
     useIsomorphicLayoutEffect(() => {
@@ -536,30 +564,42 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
         ctx.setOpen(false);
         ctx.triggerRef.current?.focus({ preventScroll: true });
       };
+      const observer = new ResizeObserver(position);
+      observer.observe(node);
+      win.addEventListener('scroll', position, true);
       win.addEventListener('resize', position);
       doc.addEventListener('pointerdown', onPointerDown, true);
       doc.addEventListener('keydown', onEscape);
       return () => {
+        observer.disconnect();
+        win.removeEventListener('scroll', position, true);
         win.removeEventListener('resize', position);
         doc.removeEventListener('pointerdown', onPointerDown, true);
         doc.removeEventListener('keydown', onEscape);
       };
     }, [ctx.open, ctx.point, ctx.contentRef, ctx.triggerRef, ctx.setOpen]);
 
-    if (!ctx.open) return null;
-    return (
-      <div
+    const content = (
+      <jm.adapter.div initial={jm.active && { opacity: 0, scale: 0.965, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }} transition={jm.spring('sheet')}
         role="menu"
         tabIndex={-1}
         {...rest}
         id={rest.id ?? ctx.id}
         ref={composeRefs(ctx.contentRef, forwardedRef)}
         className={clsx('j-floating-pop', 'j-menu-list', 'j-menu-content', className)}
-        style={style}
-        onKeyDown={chainEvent(onKeyDown, (event) => {
+        inert={!ctx.open || undefined}
+        style={{ position: 'fixed', maxWidth: 'calc(100vw - 16px)', minWidth: 'min(180px, calc(100vw - 16px))',
+          maxHeight: 'calc(100dvh - 16px)', overflow: 'auto', ...style, animation: 'none' }}
+        onKeyDown={chainEvent(onKeyDown, (event: KeyboardEvent<HTMLDivElement>) => {
           const items = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'),
           ).filter((el) => !el.matches(':disabled,[aria-disabled="true"]'));
+          if (event.key === 'Tab') {
+            ctx.triggerRef.current?.focus({ preventScroll: true });
+            ctx.setOpen(false);
+            return;
+          }
           if (items.length === 0) return;
           const idx = items.indexOf(event.target as HTMLElement);
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
@@ -570,10 +610,6 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
             else if (event.key === 'ArrowDown') target = loop ? items[(idx + 1) % items.length] : items[Math.min(items.length - 1, idx + 1)];
             else target = loop ? items[(idx - 1 + items.length) % items.length] : items[Math.max(0, idx - 1)];
             target?.focus();
-            return;
-          }
-          if (event.key === 'Tab') {
-            ctx.setOpen(false);
             return;
           }
           if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -593,6 +629,7 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
         })}
       />
     );
+    return inPortal ? content : <jm.adapter.AnimatePresence>{ctx.open && content}</jm.adapter.AnimatePresence>;
   },
 );
 
@@ -619,7 +656,10 @@ const ContextMenuItem = forwardRef<HTMLButtonElement, ContextMenuItemProps>(func
     onClick: chainEvent(onClick, (event: ReactMouseEvent<HTMLButtonElement>) => {
       if (disabled) return;
       onSelect?.(event);
-      if (!event.defaultPrevented) ctx.setOpen(false);
+      if (!event.defaultPrevented) {
+        ctx.setOpen(false);
+        ctx.triggerRef.current?.focus({ preventScroll: true });
+      }
     }),
   };
   if (typeof render === 'function') return render({ type: 'button', ...itemProps, children, ref: forwardedRef });
@@ -646,7 +686,10 @@ const ContextMenuCheckboxItem = forwardRef<HTMLButtonElement, ContextMenuItemPro
         if (disabled) return;
         onCheckedChange?.(checked === 'indeterminate' ? true : !checked);
         onSelect?.(event);
-        if (!event.defaultPrevented) ctx.setOpen(false);
+        if (!event.defaultPrevented) {
+          ctx.setOpen(false);
+          ctx.triggerRef.current?.focus({ preventScroll: true });
+        }
       }),
     };
     const inner = typeof render === 'function'
@@ -687,7 +730,10 @@ const ContextMenuRadioItem = forwardRef<HTMLButtonElement, ContextMenuItemProps 
         if (disabled) return;
         group.onValueChange(value);
         onSelect?.(event);
-        if (!event.defaultPrevented) ctx.setOpen(false);
+        if (!event.defaultPrevented) {
+          ctx.setOpen(false);
+          ctx.triggerRef.current?.focus({ preventScroll: true });
+        }
       }),
     };
     const inner = typeof render === 'function'
@@ -732,6 +778,7 @@ type LegacyContextMenuProps = {
 
 function LegacyContextMenu({ trigger, children, items, open, onOpenChange, label = 'Context menu' }: LegacyContextMenuProps) {
   const menuId = useId();
+  const panel = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; point: { x: number; y: number } } | null>(null);
@@ -752,12 +799,13 @@ function LegacyContextMenu({ trigger, children, items, open, onOpenChange, label
     press.current = null;
   };
   useEffect(() => cancelPress, []);
-  useOutsidePointer(root, expanded, () => close(false));
+  useOutsidePointer(root, expanded, () => close(false), panel);
+  useIsomorphicLayoutEffect(() => { if (panel.current) panel.current.inert = !expanded; }, [expanded]);
 
   return (
     <div ref={root}
       onBlur={(event) => {
-        if (expanded && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(false);
+        if (expanded && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !panel.current?.contains(event.relatedTarget)) close(false);
       }}>
       <div onContextMenu={(event) => {
         event.preventDefault();
@@ -784,7 +832,7 @@ function LegacyContextMenu({ trigger, children, items, open, onOpenChange, label
         }}>
         {trigger}
       </button>
-      {expanded && <MenuPanel id={menuId} label={label} entries={items} anchor={anchor} onClose={close} />}
+      <PresencePortal open={expanded}><MenuPanel id={menuId} panelRef={panel} label={label} entries={items} anchor={anchor} onClose={close} /></PresencePortal>
     </div>
   );
 }
@@ -905,8 +953,8 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
   const triggers = useRef(new Map<T, HTMLButtonElement>());
   const [selected, setSelected] = useControllableState({ value, defaultValue, onChange: onValueChange });
   const [focusContent, setFocusContent] = useState(false);
-  const { animate } = useJuice();
-  const reducedMotion = useReducedMotion();
+  const jm = useJuiceMotion();
+  const navIndicatorId = useId();
   const active = sections.find((section) => section.value === selected);
   const sectionValues = sections.map((section) => section.value);
 
@@ -941,8 +989,9 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                 if (element) triggers.current.set(section.value, element);
                 else triggers.current.delete(section.value);
               }} type="button" className="j-btn" data-size="sm" data-variant={expanded ? 'secondary' : 'ghost'}
+                data-motion-press="true"
                 aria-expanded={expanded} aria-controls={expanded ? viewportId : undefined}
-                style={{ boxShadow: expanded ? 'inset 0 -2px var(--fill-on)' : undefined }}
+                style={{ position: 'relative' }}
                 onClick={() => setSelected(expanded ? null : section.value)} onKeyDown={(event) => {
                   const left = event.key === 'ArrowLeft';
                   if (left || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
@@ -951,7 +1000,10 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                     const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
                       : (index + (left ? -direction : direction) + sections.length) % sections.length;
                     const next = sectionValues[nextIndex];
-                    if (next !== undefined) triggers.current.get(next)?.focus();
+                    if (next !== undefined) {
+                      triggers.current.get(next)?.focus();
+                      if (active) setSelected(next);
+                    }
                   } else if (event.key === 'ArrowDown') {
                     event.preventDefault();
                     setSelected(section.value);
@@ -963,35 +1015,57 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                     firstLink.focus();
                   }
                 }}>
-                {section.label}<ChevronDown aria-hidden="true" size={12} />
+                {expanded && (
+                  <jm.adapter.span
+                    aria-hidden="true"
+                    layoutId={jm.active ? `j-nav-line-${navIndicatorId}` : undefined}
+                    transition={jm.spring('tactile')}
+                    style={{
+                      position: 'absolute', left: 6, right: 6, bottom: 1, height: 2,
+                      borderRadius: 999, background: 'var(--fill-on)', pointerEvents: 'none',
+                    }}
+                  />
+                )}
+                {section.label}<ChevronDown aria-hidden="true" size={12} style={{ rotate: expanded ? '180deg' : undefined }} />
               </button>
             </li>
           );
         })}
       </ul>
-      {active && (
-        <div id={viewportId} ref={viewport} aria-labelledby={`${viewportId}-trigger-${sections.indexOf(active)}`}
-          style={{ ...inset, marginTop: 6, padding: 6 }} onKeyDown={(event) => {
-            const links = contentLinks();
-            const index = links.indexOf(event.target as HTMLElement);
-            if (index === -1) return;
-            if (event.key === 'Tab' && event.shiftKey && index === 0) {
-              event.preventDefault();
-              triggers.current.get(active.value)?.focus();
-              return;
-            }
-            const next = { Home: 0, End: links.length - 1, ArrowRight: index + 1, ArrowLeft: index - 1,
-              ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
-            if (next === undefined) return;
-            event.preventDefault();
-            links[(next + links.length) % links.length]?.focus();
-          }}>
-          <motion.div key={active.value} initial={animate && !reducedMotion ? { opacity: 0, y: 3 } : false}
-            animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>
-            {active.children}
-          </motion.div>
-        </div>
-      )}
+      <jm.adapter.AnimatePresence initial={false}>
+        {active && (
+          <jm.adapter.div
+            key="nav-viewport-wrap"
+            initial={jm.active ? { height: 0, opacity: 0 } : false}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={jm.active ? { height: 0, opacity: 0 } : undefined}
+            transition={jm.spring('fluid')}
+            style={{ overflow: 'hidden' }}
+          >
+            <div id={viewportId} ref={viewport} aria-labelledby={`${viewportId}-trigger-${sections.indexOf(active)}`}
+              style={{ ...inset, marginTop: 6, padding: 6 }} onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                const links = contentLinks();
+                const index = links.indexOf(event.target as HTMLElement);
+                if (index === -1) return;
+                if (event.key === 'Tab' && event.shiftKey && index === 0) {
+                  event.preventDefault();
+                  triggers.current.get(active.value)?.focus();
+                  return;
+                }
+                const next = { Home: 0, End: links.length - 1, ArrowRight: index + 1, ArrowLeft: index - 1,
+                  ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                links[(next + links.length) % links.length]?.focus();
+              }}>
+              <jm.adapter.div key={active.value} initial={jm.active && { y: 4, opacity: 0.7 }}
+                animate={{ y: 0, opacity: 1 }} transition={jm.spring('fluid')}>
+                {active.children}
+              </jm.adapter.div>
+            </div>
+          </jm.adapter.div>
+        )}
+      </jm.adapter.AnimatePresence>
     </nav>
   );
 }
@@ -1003,7 +1077,13 @@ type RovingButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { 'data-rovin
 
 function RovingButton({ tabIndex, ...props }: RovingButtonProps) {
   const roving = useContext(RovingButtonsContext);
-  return <button type="button" {...props} tabIndex={roving ? -1 : tabIndex} data-roving-button={roving ? '' : undefined} />;
+  const jm = useJuiceMotion();
+  return <jm.adapter.button type="button" {...props} data-motion-press="true"
+    initial={false} animate={{ scale: 1 }} whileTap={jm.active && !props.disabled ? { scale: 0.97 } : undefined}
+    transition={jm.spring('snappy')} transformTemplate={(_: unknown, transform: string) =>
+      [props.style?.transform, transform === 'none' ? '' : transform].filter(Boolean).join(' ') || 'none'}
+    style={{ ...props.style, transitionProperty: 'background-color, color, box-shadow' }}
+    tabIndex={roving ? -1 : tabIndex} data-roving-button={roving ? '' : undefined} />;
 }
 
 function RovingButtons({ role, label, orientation, children }: {
@@ -1025,13 +1105,14 @@ function RovingButtons({ role, label, orientation, children }: {
     if (!root.current) return;
     const sync = () => {
       const buttons = findButtons();
-      setTabStop(current.current && buttons.includes(current.current) ? current.current : buttons[0]);
+      const first = role === 'radiogroup' ? buttons.find((button) => button.getAttribute('aria-checked') === 'true') : undefined;
+      setTabStop(current.current && buttons.includes(current.current) ? current.current : first ?? buttons[0]);
     };
     sync();
     const observer = new MutationObserver(sync);
     observer.observe(root.current, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] });
     return () => observer.disconnect();
-  }, []);
+  }, [role]);
 
   return (
     <RovingButtonsContext.Provider value>
@@ -1051,7 +1132,9 @@ function RovingButtons({ role, label, orientation, children }: {
             : event.key === previous ? index - 1 : event.key === next ? index + 1 : undefined;
           if (destination === undefined) return;
           event.preventDefault();
-          buttons[(destination + buttons.length) % buttons.length]?.focus();
+          const button = buttons[(destination + buttons.length) % buttons.length];
+          button?.focus();
+          if (role === 'radiogroup' && button?.getAttribute('aria-checked') === 'false') button.click();
         }}>
         {children}
       </div>
@@ -1061,8 +1144,8 @@ function RovingButtons({ role, label, orientation, children }: {
 
 function toggleAppearance(pressed: boolean, disabled?: boolean): CSSProperties {
   return {
-    justifyContent: 'center', minWidth: 29, paddingInline: 6,
-    background: pressed ? 'var(--juice-w20)' : undefined, color: pressed ? 'var(--fill-on)' : undefined,
+    justifyContent: 'center', minWidth: 27, paddingInline: 5,
+    background: pressed ? 'var(--fill-on)' : undefined, color: pressed ? 'var(--fill-slab)' : undefined,
     opacity: disabled ? 0.5 : undefined,
   };
 }
@@ -1230,14 +1313,19 @@ const AlertDialogTrigger = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(f
 
 function AlertDialogPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   const ctx = useAlertDialogContext('Portal');
-  return <JuicePortal open={ctx.open} container={container}>{children}</JuicePortal>;
+  return <PresencePortal open={ctx.open} container={container}>{children}</PresencePortal>;
 }
 
 function AlertDialogOverlay({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   const ctx = useAlertDialogContext('Overlay');
-  if (!ctx.open) return null;
+  const jm = useJuiceMotion();
+  const inPortal = useContext(InPresencePortal);
   // Intentionally does NOT close on click: AlertDialog requires an explicit Cancel or Action.
-  return <div aria-hidden="true" {...rest} className={clsx('j-overlay', className)} />;
+  const backdrop = <jm.adapter.div aria-hidden="true" {...rest} className={clsx('j-overlay', className)}
+    initial={jm.active && { opacity: 0 }} animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }} transition={{ duration: jm.active ? 0.22 : 0, ease: [0.22, 1, 0.36, 1] }}
+    style={{ ...rest.style, animation: 'none', pointerEvents: ctx.open ? undefined : 'none' }} />;
+  return inPortal ? backdrop : <jm.adapter.AnimatePresence>{ctx.open && backdrop}</jm.adapter.AnimatePresence>;
 }
 
 const alertFocusableSelector =
@@ -1263,6 +1351,8 @@ const AlertDialogContent = forwardRef<
   }
 >(function AlertDialogContent({ className, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus, ...rest }, forwardedRef) {
   const ctx = useAlertDialogContext('Content');
+  const jm = useJuiceMotion();
+  const inPortal = useContext(InPresencePortal);
   const latest = useRef({ ctx, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus });
   useIsomorphicLayoutEffect(() => {
     latest.current = { ctx, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus };
@@ -1291,15 +1381,13 @@ const AlertDialogContent = forwardRef<
       target.focus({ preventScroll: true });
     }
 
-    let escapedOnce = false;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === 'Escape') {
         latest.current.onEscapeKeyDown?.(event);
         if (event.defaultPrevented) return;
         event.preventDefault();
-        if (latest.current.ctx.dismissOnEscape && !escapedOnce) {
-          escapedOnce = true;
+        if (latest.current.ctx.dismissOnEscape) {
           latest.current.ctx.setOpen(false);
         }
       } else if (event.key === 'Tab') {
@@ -1330,20 +1418,23 @@ const AlertDialogContent = forwardRef<
     };
   }, [ctx.open, ctx.contentRef, ctx.triggerRef, ctx.cancelRef]);
 
-  if (!ctx.open) return null;
-  return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
+  const dialog = (
+    <jm.adapter.div initial={jm.active && { y: 10, scale: 0.965, opacity: 0 }}
+      animate={{ y: 0, scale: 1, opacity: 1 }} transition={jm.spring('sheet')}
+      exit={{ y: 6, scale: 0.975, opacity: 0, transition: { duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] } }}
       tabIndex={-1}
       aria-labelledby={rest['aria-label'] ? undefined : ctx.titleId}
       aria-describedby={ctx.descriptionId}
       {...rest}
       id={rest.id ?? ctx.id}
       ref={composeRefs(ctx.contentRef, forwardedRef)}
+      role="alertdialog" aria-modal="true" inert={!ctx.open || undefined}
+      transformTemplate={(_: unknown, transform: string) => `translate(-50%, -50%) ${transform === 'none' ? '' : transform}`}
+      style={{ position: 'fixed', top: '50%', left: '50%', ...rest.style, animation: 'none' }}
       className={clsx('j-slab', 'j-dialog-content', 'j-alert-dialog', className)}
     />
   );
+  return inPortal ? dialog : <jm.adapter.AnimatePresence>{ctx.open && dialog}</jm.adapter.AnimatePresence>;
 });
 
 function AlertDialogHeader({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
@@ -1495,6 +1586,9 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const jm = useJuiceMotion();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const drag = useRef<{ pointer: number; offset: number } | null>(null);
   const [metrics, setMetrics] = useState({ progress: 0, ratio: 1, trackHeight: 0 });
   const progressListener = useRef(onScrollProgress);
@@ -1531,13 +1625,16 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
   };
 
   return (
-    <div style={{ ...inset, position: 'relative', height: 140, padding: 0, overflow: 'hidden', ...style }}>
+    <div onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      style={{ ...inset, position: 'relative', height: 140, padding: 0, overflow: 'hidden', ...style }}>
       <div ref={viewport} style={{ height: '100%', overflow: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'none' }}
         role="region" aria-label={label} tabIndex={0} onScroll={measure}>
         <div ref={content} style={{ padding: '4px 14px 4px 6px' }}>{children}</div>
       </div>
       <div ref={track} aria-hidden="true" style={{ position: 'absolute', inset: '5px 4px 5px auto', width: 8,
         background: 'var(--juice-w12)', borderRadius: 10, touchAction: 'none', cursor: 'default',
+        opacity: hovered || focused ? 1 : 0.45, transition: jm.active ? 'opacity 130ms ease-out' : 'none',
         visibility: metrics.ratio < 1 ? 'visible' : 'hidden' }} onPointerDown={(event) => {
           if (event.button !== 0 || drag.current) return;
           event.preventDefault();
@@ -1594,6 +1691,8 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
   const thumbs = useRef<[HTMLButtonElement | null, HTMLButtonElement | null]>([null, null]);
   const drag = useRef<{ thumb: ThumbIndex; pointer: number; offset: number; initial: RangeValue; current: RangeValue } | null>(null);
   const lastThumb = useRef<ThumbIndex>(0);
+  const [held, setHeld] = useState<ThumbIndex | null>(null);
+  const jm = useJuiceMotion();
 
   function change(thumb: ThumbIndex, index: number, current: RangeValue) {
     const low = thumb === 0 ? clamp(index, 0, current[1] - scale.gap) : current[0];
@@ -1619,6 +1718,7 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
     const activeDrag = drag.current;
     if (!activeDrag || activeDrag.pointer !== event.pointerId) return;
     drag.current = null;
+    setHeld(null);
     const [low, high] = activeDrag.current;
     if (!canceled && (low !== activeDrag.initial[0] || high !== activeDrag.initial[1])) {
       onValueCommit?.([scale.toValue(low), scale.toValue(high)]);
@@ -1651,6 +1751,7 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
           else if (lowerDistance !== upperDistance) thumb = lowerDistance < upperDistance ? 0 : 1;
           event.preventDefault();
           thumbs.current[thumb]?.focus({ preventScroll: true });
+          setHeld(thumb);
           const directThumb = target === thumbs.current[thumb];
           const bounds = event.currentTarget.getBoundingClientRect();
           const offset = directThumb ? event.clientX - bounds.left - bounds.width * scale.toPercent(values[thumb]) / 100 : 0;
@@ -1668,13 +1769,20 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
           const numericValue = scale.toValue(values[thumb]);
           return (
             <button key={thumb} ref={(element) => { thumbs.current[thumb] = element; }} id={thumbIds?.[thumb]}
-              type="button" role="slider" className="j-slider-thumb" disabled={disabled}
+              type="button" role="slider" disabled={disabled}
               aria-label={thumbLabelIds?.[thumb] ? undefined : thumbLabels[thumb]} aria-labelledby={thumbLabelIds?.[thumb]}
               aria-valuemin={scale.toValue(thumb === 0 ? 0 : values[0] + scale.gap)}
               aria-valuemax={scale.toValue(thumb === 0 ? values[1] - scale.gap : scale.steps)}
               aria-valuenow={numericValue} aria-valuetext={formatValue?.(numericValue)} aria-orientation="horizontal"
-              style={{ left: `${scale.toPercent(values[thumb])}%`, border: 0, padding: 0, pointerEvents: 'auto', cursor: 'inherit' }}
-              onFocus={() => { lastThumb.current = thumb; }} onKeyDown={(event) => moveThumb(event, thumb)} />
+              style={{ position: 'absolute', top: '50%', left: `${scale.toPercent(values[thumb])}%`, translate: '-50% -50%',
+                width: 28, height: 36, background: 'transparent', border: 0, padding: 0, cursor: 'inherit',
+                zIndex: (held ?? lastThumb.current) === thumb ? 1 : undefined }}
+              onFocus={() => { lastThumb.current = thumb; }} onKeyDown={(event) => moveThumb(event, thumb)}>
+              <jm.adapter.span aria-hidden="true" className="j-slider-thumb" initial={false}
+                animate={{ scale: held === thumb && jm.active ? 1.08 : 1 }} transition={jm.spring('snappy')}
+                transformTemplate={(_: unknown, transform: string) => `translate(-50%, -50%) ${transform === 'none' ? '' : transform}`}
+                style={{ left: '50%', transition: 'none' }} />
+            </button>
           );
         })}
       </div>
@@ -1775,7 +1883,8 @@ export function ContextMenuKit({ id = 'context-menu-kit' }: KitProps = {}) {
         if (!selected || !('id' in selected) || selected.disabled) return;
         event.preventDefault();
         // The menu handles focus restoration on selection, including shortcuts.
-        const button = event.currentTarget.querySelector<HTMLButtonElement>(`[data-menu-item="${command}"]`);
+        const menu = (event.target as HTMLElement).closest('[role="menu"]');
+        const button = menu?.querySelector<HTMLButtonElement>(`[data-menu-item="${command}"]`);
         button?.click();
       }}>
         <ContextMenu trigger={<><MousePointerClick size={13} aria-hidden="true" /> Open layer menu</>}
@@ -1815,7 +1924,7 @@ function downloadSampleSvg(preview: SVGSVGElement) {
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'juice-workspace.svg';
+  link.download = 'workspace.svg';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -1823,16 +1932,37 @@ function downloadSampleSvg(preview: SVGSVGElement) {
 export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
   const { playSound } = useJuice();
   const [menu, setMenu] = useState<MenuName | null>(null);
-  const [windows, setWindows] = useState(1);
+  const [history, setHistory] = useState({ counts: [1], index: 0 });
+  const windows = history.counts[history.index] ?? 1;
+  const recordCount = (count: number) => setHistory(({ counts, index }) =>
+    ({ counts: [...counts.slice(0, index + 1), count], index: index + 1 }));
+  const [grid, setGrid] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const preview = useRef<SVGSVGElement>(null);
   const [rulers, setRulers] = useState(true);
-  const [profile, setProfile] = useState<'Studio' | 'Minimal'>('Studio');
+  const profiles = ['Studio', 'Minimal', 'Review', 'Timeline'] as const;
+  const [profile, setProfile] = useState<(typeof profiles)[number]>('Studio');
   const [notice, setNotice] = useState('');
   const runCommand = (input: string) => {
     const command = commandId(input);
-    if (command === 'new-window') {
-      setWindows((count) => count + 1);
-      setNotice('Window added');
+    if (command === 'new-window' || command === 'duplicate-window') {
+      recordCount(windows + 1);
+      setNotice(command === 'new-window' ? 'Window added' : 'Window duplicated');
+    } else if (command === 'close-window' && windows > 1) {
+      recordCount(windows - 1);
+      setNotice('Window closed');
+    } else if (command === 'clear-extra' && windows > 1) {
+      recordCount(1);
+      setNotice('Extra windows closed');
+    } else if ((command === 'undo' && history.index > 0) || (command === 'redo' && history.index < history.counts.length - 1)) {
+      setHistory(({ counts, index }) => ({ counts, index: index + (command === 'undo' ? -1 : 1) }));
+      setNotice(command === 'undo' ? 'Window change undone' : 'Window change restored');
+    } else if (command === 'toggle-grid') {
+      setGrid(!grid);
+      setNotice(grid ? 'Grid hidden' : 'Grid visible');
+    } else if (command === 'zoom-in' || command === 'fit') {
+      setZoom(command === 'fit' ? 1 : 1.4);
+      setNotice(command === 'fit' ? 'Canvas fits the window' : 'Zoomed to 140%');
     } else if (command === 'export-svg') {
       if (!preview.current) return;
       downloadSampleSvg(preview.current);
@@ -1840,51 +1970,78 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
     } else if (command === 'toggle-rulers') {
       setRulers((previous) => !previous);
       setNotice(rulers ? 'Rulers hidden' : 'Rulers visible');
-    } else if (command === 'studio' || command === 'minimal') {
-      setProfile(command === 'studio' ? 'Studio' : 'Minimal');
+    } else if (command === 'reset-layout') {
+      setProfile('Studio');
+      setGrid(false);
+      setZoom(1);
+      setRulers(true);
+      setNotice('Default layout restored');
+    } else {
+      const nextProfile = profiles.find((name) => commandId(name) === command);
+      if (!nextProfile) return;
+      setProfile(nextProfile);
       setNotice('Profile applied');
-    } else return;
+    }
     playSound('tap');
   };
   useJuiceAgentNode(id, 'MenubarKit', { menu, windows, rulers, profile, notice }, {
     openMenu: (name: MenuName) => { if (menuNames.includes(name)) setMenu(name); }, runCommand,
   });
-  const newWindow = { id: 'new-window', label: 'New Window', shortcut: '⌘N', onSelect: () => runCommand('new-window') };
-  const exportSvg = { id: 'export-svg', label: 'Export SVG', shortcut: '⇧⌘E', onSelect: () => runCommand('export-svg') };
+  const item = (id: string, label: string, shortcut?: string, disabled?: boolean): MenuItem =>
+    ({ id, label, shortcut, disabled, onSelect: () => runCommand(id) });
   const menus: MenubarMenu<MenuName>[] = [
-    { value: 'File', label: 'File', items: [newWindow] },
-    { value: 'Edit', label: 'Edit', items: [exportSvg] },
-    { value: 'View', label: 'View', items: [{ id: 'toggle-rulers', label: 'Toggle Rulers', checked: rulers,
-      onSelect: () => runCommand('toggle-rulers') }] },
-    { value: 'Profiles', label: 'Profiles', items: [{ label: 'Profile', items: ['Studio', 'Minimal'].map((name) => ({
-      id: name, label: name, checked: name === profile, onSelect: () => runCommand(name),
-    })) }] },
+    { value: 'File', label: 'File', items: [
+      item('new-window', 'New Window', '⌘N'), item('duplicate-window', 'Duplicate Window'),
+      item('close-window', 'Close Window', undefined, windows <= 1), { separator: true }, item('export-svg', 'Export SVG', '⇧⌘E'),
+    ] },
+    { value: 'Edit', label: 'Edit', items: [
+      item('undo', 'Undo Window Change', '⌘Z', history.index === 0),
+      item('redo', 'Redo Window Change', '⇧⌘Z', history.index === history.counts.length - 1), { separator: true },
+      item('duplicate-window', 'Duplicate Window'), item('clear-extra', 'Remove Extra Windows', undefined, windows <= 1),
+    ] },
+    { value: 'View', label: 'View', items: [
+      { ...item('toggle-rulers', 'Show Rulers', '⇧R'), checked: rulers },
+      { ...item('toggle-grid', 'Show Grid', '⇧G'), checked: grid }, { separator: true },
+      item('zoom-in', 'Zoom to 140%', undefined, zoom > 1), item('fit', 'Fit to Window', undefined, zoom === 1),
+    ] },
+    { value: 'Profiles', label: 'Profiles', items: [
+      { label: 'Layout', items: profiles.map((name, index) => ({ ...item(name, name, `⌘${index + 1}`), checked: profile === name })) },
+      { separator: true }, item('reset-layout', 'Restore Default Layout', undefined, profile === 'Studio' && rulers && !grid && zoom === 1),
+    ] },
   ];
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={between}><strong style={caption}>Workspace</strong><Badge>{profile}</Badge></div>
       <div style={{ ...inset, padding: 5 }} onKeyDown={(event) => {
-        if (event.defaultPrevented || event.altKey || (!event.metaKey && !event.ctrlKey)) return;
+        if (event.defaultPrevented || event.altKey) return;
         const key = event.key.toLowerCase();
-        const command = key === 'n' && !event.shiftKey ? newWindow : key === 'e' && event.shiftKey ? exportSvg : undefined;
-        if (!command) return;
+        const bindings: Record<string, string> = event.metaKey || event.ctrlKey
+          ? event.shiftKey ? { e: 'export-svg', z: 'redo' } : { n: 'new-window', z: 'undo', 1: 'studio', 2: 'minimal', 3: 'review', 4: 'timeline' }
+          : event.shiftKey ? { r: 'toggle-rulers', g: 'toggle-grid' } : {};
+        const shortcut = bindings[key];
+        if (!shortcut) return;
         event.preventDefault();
         if (menu) event.currentTarget.querySelector<HTMLButtonElement>('[role="menubar"] [aria-expanded="true"]')?.focus();
         setMenu(null);
-        command.onSelect();
+        runCommand(shortcut);
       }}>
         <Menubar menus={menus} value={menu} onValueChange={setMenu} label="Workspace commands" />
-        <svg ref={preview} viewBox="0 0 280 82" width="100%" height="82" role="img"
+        <svg ref={preview} viewBox={zoom === 1 ? '0 0 280 82' : '40 12 200 59'} width="100%" height="82" role="img"
           aria-label={`${profile} workspace with ${windows} ${windows === 1 ? 'window' : 'windows'} and rulers ${rulers ? 'on' : 'off'}`}
           fill="var(--fill-slab)" style={{ display: 'block', borderRadius: 10, marginTop: 4,
             color: 'var(--fill-on)', background: 'var(--fill-slab)' }}>
           <rect width="280" height="82" />
+          {grid && Array.from({ length: 20 }, (_, i) => (
+            <path key={i} d={`M${i * 16} 0v82 M0 ${i * 16}h280`} stroke="currentColor" opacity=".12" />
+          ))}
           {rulers && <path d="M0 2H280" fill="none" stroke="currentColor" strokeOpacity=".35" strokeWidth="4" strokeDasharray="1 7" />}
           {Array.from({ length: Math.min(windows, 3) }, (_, i) => (
             <g key={i} transform={`translate(${84 + i * 8} ${17 + i * 4})`}>
               <rect width="108" height="45" rx="4" stroke="currentColor" strokeOpacity=".48" />
               <path d="M1 9H107" stroke="currentColor" strokeOpacity=".25" />
+              {profile === 'Review' && <rect x="84" y="10" width="23" height="34" fill="currentColor" opacity=".16" />}
+              {profile === 'Timeline' && <rect x="1" y="32" width="106" height="12" fill="currentColor" opacity=".16" />}
               {profile === 'Studio' && <rect x="1" y="10" width="24" height="34" fill="currentColor" opacity=".08" />}
             </g>
           ))}
@@ -1894,23 +2051,23 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
         <span>{windows} {windows === 1 ? 'window' : 'windows'}</span>
         <span>Rulers {rulers ? 'on' : 'off'}</span>
       </div>
-      <span role="status" style={visuallyHidden}>{notice}</span>
+      <span role="status" style={muted}>{notice}</span>
     </div>
   );
 }
 
 const navigationSections = [
-  { value: 'primitives', label: 'Primitives', links: [
+  { value: 'primitives', label: 'Controls', links: [
     { target: 'button-kit', name: 'Buttons', description: 'Sizes, variants, and loading states.' },
     { target: 'dialog-modal', name: 'Dialog', description: 'A focused confirmation flow.' },
   ] },
-  { value: 'behaviors', label: 'Behaviors', links: [
+  { value: 'behaviors', label: 'Editing', links: [
     { target: 'scrub-panel', name: 'Scrub', description: 'Drag to adjust a numerical value.' },
-    { target: 'morph-card', name: 'Morph', description: 'A card that expands in place.' },
+    { target: 'morph-card', name: 'Detail view', description: 'Expand a summary to read the details.' },
   ] },
-  { value: 'audio', label: 'Audio', links: [
+  { value: 'audio', label: 'Media', links: [
     { target: 'audio-wave-trim', name: 'Wave Trim', description: 'Set in and out points on a waveform.' },
-    { target: 'slide-confirm', name: 'Slide Confirm', description: 'Hear the confirmation cue on release.' },
+    { target: 'slide-confirm', name: 'Slide to confirm', description: 'Slide to the end to approve an action.' },
   ] },
 ] as const;
 type Section = (typeof navigationSections)[number]['value'];
@@ -1919,8 +2076,10 @@ export function NavigationMenuKit({ id = 'navigation-menu-kit' }: KitProps = {})
   const { playSound } = useJuice();
   const [section, setSection] = useState<Section | null>('primitives');
   const [selected, setSelected] = useState<string | null>(null);
-  const selectSection = (next: Section | null) => {
-    if (next !== null && !navigationSections.some(({ value }) => value === next)) return;
+  const selectSection = (input: string | null) => {
+    const name = commandId(input ?? '');
+    const next = navigationSections.find(({ value }) => value === (name === 'patterns' ? 'behaviors' : name))?.value ?? null;
+    if (input !== null && next === null) return;
     if (next !== section) playSound('tap');
     setSection(next);
   };
@@ -1928,11 +2087,11 @@ export function NavigationMenuKit({ id = 'navigation-menu-kit' }: KitProps = {})
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
-      <NavigationMenu label="Browse Juice examples" value={section} onValueChange={selectSection}
+      <NavigationMenu label="Browse editor tools" value={section} onValueChange={selectSection}
         sections={navigationSections.map(({ links, ...item }) => ({ ...item, children: (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 5 }}>
             {links.map((link) => (
-              <a key={link.target} href={`#${link.target}`} aria-current={selected === link.target ? 'location' : undefined}
+              <a key={link.target} href={`#/components/${link.target}`} aria-current={selected === link.target ? 'location' : undefined}
                 onClick={() => { setSelected(link.target); playSound('tap'); }}
                 style={{ display: 'grid', alignContent: 'start', gap: 4, padding: 8, background: 'var(--fill-slab)',
                   color: 'inherit', textDecoration: 'none', borderRadius: 10 }}>
@@ -1951,6 +2110,7 @@ const textStyles = [
   { value: 'bold', label: 'Bold', icon: Bold },
   { value: 'italic', label: 'Italic', icon: Italic },
   { value: 'underline', label: 'Underline', icon: Underline },
+  { value: 'code', label: 'Inline code', icon: Code },
 ] as const;
 const alignments = [
   { value: 'left', label: 'Align left', icon: AlignLeft },
@@ -1978,7 +2138,7 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}><strong style={caption}>Text formatting</strong>{pinned && <Badge tone="signal">Pinned</Badge>}</div>
+      <div style={between}><strong style={caption}>Text formatting</strong>{pinned && <Badge>Pinned</Badge>}</div>
       <div style={{ ...inset, padding: 5 }}>
         <Toolbar label="Text formatting">
           <ToggleGroup label="Text style" type="multiple" value={styles} onValueChange={setStyles}>
@@ -1997,7 +2157,8 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
         </Toolbar>
       </div>
       <div style={{ ...inset, padding: '16px 12px', textAlign: align, fontSize: 22, lineHeight: 1.15,
-        letterSpacing: '-0.04em', fontWeight: styles.includes('bold') ? 750 : 400,
+        letterSpacing: '-0.04em', fontFamily: styles.includes('code') ? 'var(--juice-font-mono)' : undefined,
+        fontWeight: styles.includes('bold') ? 750 : 400,
         fontStyle: styles.includes('italic') ? 'italic' : undefined, textDecoration: styles.includes('underline') ? 'underline' : undefined }}>
         Notes from the studio.
       </div>
@@ -2007,8 +2168,8 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
 
 const eventLog = [
   ['10:42:08', 'Workspace resumed'], ['10:42:09', 'Session authenticated'],
-  ['10:42:11', 'Loaded 24 layers'], ['10:42:15', 'Components indexed'],
-  ['10:42:16', 'Token checks passed'], ['10:42:18', 'Preview built in 82 ms'],
+  ['10:42:11', 'Opened campaign artwork'], ['10:42:15', 'Linked cover photo'],
+  ['10:42:16', 'Updated cover caption'], ['10:42:18', 'Thumbnail ready'],
   ['10:42:20', 'Canvas synced'], ['10:42:21', 'Snapshot saved'],
   ['10:42:25', 'Export queued'], ['10:42:26', 'Export ready'],
 ] as const;
@@ -2019,10 +2180,11 @@ const scrollStops = [
 type ScrollPosition = (typeof scrollStops)[number]['value'];
 
 export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
+  const jm = useJuiceMotion();
   const viewport = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
-  const scrollToPos = (position: ScrollPosition) => {
-    const stop = scrollStops.find(({ value }) => value === position);
+  const scrollToPos = (position: ScrollPosition | 'mid') => {
+    const stop = scrollStops.find(({ value }) => value === (position === 'mid' ? 'middle' : position));
     const element = viewport.current;
     if (stop && element) element.scrollTop = (element.scrollHeight - element.clientHeight) * stop.fraction;
   };
@@ -2032,8 +2194,9 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={between}>
         <strong style={caption}>Event log</strong>
-        <span style={{ ...muted, fontVariantNumeric: 'tabular-nums' }} aria-label={`Scroll progress ${progress}%`}>
-          <span aria-hidden="true"><RollingNumber value={progress} suffix="%" /></span>
+        <span style={{ ...muted, fontVariantNumeric: 'tabular-nums' }} role="meter" aria-label="Scroll position"
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${progress}%`}>
+          <span aria-hidden="true">{jm.active ? <RollingNumber value={progress} suffix="%" /> : `${progress}%`}</span>
         </span>
       </div>
       <ScrollArea label="Workspace events" viewportRef={viewport} onScrollProgress={(value) => setProgress(Math.round(value * 100))}>
@@ -2047,9 +2210,10 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
           ))}
         </ol>
       </ScrollArea>
-      <div style={row}>
+      <div role="group" aria-label="Jump to log position" style={{ ...row, gap: 3 }}>
         {scrollStops.map((stop) => (
-          <button key={stop.value} type="button" className="j-chip" onClick={() => scrollToPos(stop.value)}>{stop.label}</button>
+          <button key={stop.value} type="button" className="j-btn" data-size="sm" data-variant="ghost"
+            style={{ flex: 1 }} onClick={() => scrollToPos(stop.value)}>{stop.label}</button>
         ))}
       </div>
     </div>
@@ -2061,6 +2225,7 @@ const ratios = [
   { value: '4:3', label: '4:3', name: 'Classic', ratio: 4 / 3 },
   { value: '1:1', label: '1:1', name: 'Square', ratio: 1 },
   { value: '21:9', label: '21:9', name: 'Cinema', ratio: 21 / 9 },
+  { value: '9:16', label: '9:16', name: 'Portrait', ratio: 9 / 16 },
 ] as const;
 type Ratio = (typeof ratios)[number]['value'];
 
@@ -2075,7 +2240,8 @@ export function AspectRatioKit({ id = 'aspect-ratio-kit' }: KitProps = {}) {
     const element = preview.current;
     if (!element) return;
     const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
+      const width = element.offsetWidth;
+      const height = element.offsetHeight;
       const next = { width: Math.round(width), height: Math.round(height) };
       setSize((previous) => previous.width === next.width && previous.height === next.height ? previous : next);
     };
@@ -2085,29 +2251,36 @@ export function AspectRatioKit({ id = 'aspect-ratio-kit' }: KitProps = {}) {
     return () => observer.disconnect();
   }, []);
   useJuiceAgentNode(id, 'AspectRatioKit', { ratio, ...size }, { setRatio });
+  const jm = useJuiceMotion();
+  const stageH = 224;
+  const frameWidth = `min(100%, ${Math.round(stageH * current.ratio)}px)`;
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={between}>
         <strong style={{ ...row, ...caption }}><Maximize2 size={13} aria-hidden="true" /> Crop frame</strong>
-        <span style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>{size.width} × {size.height} px</span>
+        <span style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>{size.width > 0 ? `${size.width} × ${size.height} px` : '—'}</span>
       </div>
-      <SegmentedControl options={ratios} value={ratio} onChange={setRatio} />
-      <AspectRatio ratio={current.ratio} style={{ ...inset, padding: 0 }}>
-        <div ref={preview} style={{ width: '100%', height: '100%', position: 'relative', display: 'grid', placeItems: 'center' }}>
-          <div aria-hidden="true" style={{ position: 'absolute', left: '33.333%', top: '50%', translate: '-50% -50%',
-            width: '55%', aspectRatio: '1', borderRadius: '50%',
-            background: 'repeating-conic-gradient(var(--juice-soft) 0deg 10deg, var(--fill-slab) 10deg 20deg)' }} />
-          {[1, 2].map((line) => (
-            <div key={line} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-              <i style={{ position: 'absolute', top: 0, bottom: 0, left: `${line * 100 / 3}%`, width: 1, background: 'var(--juice-w20)' }} />
-              <i style={{ position: 'absolute', left: 0, right: 0, top: `${line * 100 / 3}%`, height: 1, background: 'var(--juice-w20)' }} />
+      <SegmentedControl role="group" aria-label="Crop aspect ratio" options={ratios} value={ratio} onChange={setRatio} />
+      <div style={{ height: stageH, width: '100%', display: 'grid', placeItems: 'center' }}>
+        <jm.adapter.div layout={jm.active} transition={jm.spring('fluid')} style={{ width: frameWidth, maxHeight: stageH }}>
+          <AspectRatio ratio={current.ratio} style={{ ...inset, padding: 0, width: '100%' }}>
+            <div ref={preview} style={{ width: '100%', height: '100%', position: 'relative', display: 'grid', placeItems: 'center' }}>
+              <div aria-hidden="true" style={{ position: 'absolute', left: '33.333%', top: '50%', translate: '-50% -50%',
+                width: '55%', aspectRatio: '1', borderRadius: '50%',
+                background: 'repeating-conic-gradient(var(--juice-soft) 0deg 10deg, var(--fill-slab) 10deg 20deg)' }} />
+              {[1, 2].map((line) => (
+                <div key={line} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+                  <i style={{ position: 'absolute', top: 0, bottom: 0, left: `${line * 100 / 3}%`, width: 1, background: 'var(--juice-w20)' }} />
+                  <i style={{ position: 'absolute', left: 0, right: 0, top: `${line * 100 / 3}%`, height: 1, background: 'var(--juice-w20)' }} />
+                </div>
+              ))}
+              <span style={{ ...muted, position: 'absolute', right: 8, bottom: 8, padding: '3px 6px',
+                borderRadius: 5, background: 'var(--fill-slab)' }}>{current.name}</span>
             </div>
-          ))}
-          <span style={{ ...muted, position: 'absolute', right: 8, bottom: 8, padding: '3px 6px',
-            borderRadius: 5, background: 'var(--fill-slab)' }}>{current.name}</span>
-        </div>
-      </AspectRatio>
+          </AspectRatio>
+        </jm.adapter.div>
+      </div>
     </div>
   );
 }
@@ -2140,9 +2313,9 @@ export function AlertDialogKit({ id = 'alert-dialog-kit' }: KitProps = {}) {
       <div style={{ ...inset, ...between }}>
         <code style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>sample_{String(sample).padStart(3, '0')}</code>
         <AlertDialog open={open} onOpenChange={(next) => next ? openAlert() : cancelAlert()}
-          trigger={revoked ? 'Try a new sample' : 'Revoke token'} dismissOnEscape={false}
+          trigger={revoked ? 'Try a new sample' : 'Revoke token'}
           title={<><ShieldAlert size={17} aria-hidden="true" style={{ color: 'var(--juice-danger)' }} /> Revoke Production API Token?</>}
-          description="Requests using this sample token will fail immediately. Revocation cannot be undone."
+          description={<>Requests using <strong>sample_{String(sample).padStart(3, '0')}</strong> will fail immediately. This token cannot be restored.</>}
           actionLabel="Revoke Token" action={confirmRevoke} />
       </div>
     </div>
@@ -2151,8 +2324,8 @@ export function AlertDialogKit({ id = 'alert-dialog-kit' }: KitProps = {}) {
 
 const rangeScale = sliderScale(0, 100, 5, 2);
 const thresholdRules = [
-  'Warn when latency crosses the upper bound',
-  'Flag readings below the lower bound',
+  'Warn above the upper limit',
+  'Flag readings below the lower limit',
   'Include both limits in exports',
 ];
 
@@ -2176,13 +2349,17 @@ export function CollapsibleRangeKit({ id = 'collapsible-range-kit' }: KitProps =
         <div style={between}>
           <Label id={labelId} htmlFor={lowerId} style={caption}>Latency band</Label>
           <output htmlFor={`${lowerId} ${upperId}`} style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>
-            {range[0]}ms – {range[1]}ms
+            {range[0]}–{range[1]} ms
           </output>
         </div>
         <Label id={`${lowerId}-label`} htmlFor={lowerId} style={visuallyHidden}>Minimum latency</Label>
         <Label id={`${upperId}-label`} htmlFor={upperId} style={visuallyHidden}>Maximum latency</Label>
         <RangeSlider value={range} onValueChange={setRange} step={5} minStepsBetweenThumbs={2}
           thumbIds={[lowerId, upperId]} thumbLabelIds={[`${lowerId}-label`, `${upperId}-label`]} formatValue={(value) => `${value} milliseconds`} />
+        <div aria-hidden="true" style={{ ...between, ...muted, marginInline: 9, fontSize: 10,
+          fontFamily: 'var(--juice-font-mono)', fontVariantNumeric: 'tabular-nums' }}>
+          <span>0</span><span>50</span><span>100 ms</span>
+        </div>
       </div>
       <Collapsible open={open} onOpenChange={setOpen} trigger="3 Advanced Threshold Rules">
         <div style={{ display: 'grid', gap: 7, paddingTop: 3 }}>

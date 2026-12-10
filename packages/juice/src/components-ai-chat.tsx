@@ -18,7 +18,8 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { useControllableState, useJuice, useJuiceAgentNode } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { clsx } from 'clsx';
 import { Badge, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
 
 // ---------------------------------------------------------------------------
@@ -30,17 +31,25 @@ const CONTEXT_FILES = ['@styles.css', '@behaviors.tsx'] as const;
 
 export function SlashMentionComposer({
   id = 'slash-mention-composer',
+  className, skills = SLASH_SKILLS, files = CONTEXT_FILES,
+  placeholder = 'Type / for skills or @ to ground files…',
   skill: controlledSkill,
-  defaultSkill = '/architect',
+  defaultSkill,
   mentions: controlledMentions,
-  defaultMentions = ['@styles.css'],
+  defaultMentions,
   value: controlledValue,
   defaultValue = 'Audit concentric surface contrast and bridge actions',
+  onValueChange,
   onSkillChange,
   onMentionsChange,
   onSubmit,
 }: {
   id?: string;
+  className?: string;
+  skills?: readonly string[];
+  files?: readonly string[];
+  placeholder?: string;
+  onValueChange?: (value: string) => void;
   skill?: string;
   defaultSkill?: string;
   mentions?: string[];
@@ -52,19 +61,24 @@ export function SlashMentionComposer({
   onSubmit?: (payload: { skill: string; mentions: string[]; prompt: string }) => void;
 }) {
   const { playSound } = useJuice();
+  const motion = useJuiceMotion();
+  const Feedback = motion.active && motion.adapter ? motion.adapter.span : 'span';
+  const skillOptions = skills.map(item => item.startsWith('/') ? item : `/${item}`);
+  const fileOptions = files.map(item => item.startsWith('@') ? item : `@${item}`);
   const [skill, setSkill] = useControllableState<string>({
     value: controlledSkill,
-    defaultValue: defaultSkill,
+    defaultValue: defaultSkill ?? skillOptions[0] ?? '',
     onChange: onSkillChange,
   });
   const [mentions, setMentions] = useControllableState<string[]>({
     value: controlledMentions,
-    defaultValue: defaultMentions,
+    defaultValue: defaultMentions ?? fileOptions.slice(0, 1),
     onChange: onMentionsChange,
   });
   const [prompt, setPrompt] = useControllableState<string>({
     value: controlledValue,
     defaultValue,
+    onChange: onValueChange,
   });
   const [schemaPinned, setSchemaPinned] = useState(true);
   const [sentCount, setSentCount] = useState(0);
@@ -102,20 +116,23 @@ export function SlashMentionComposer({
   );
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} className={clsx('j-slab j-ai-card', className)}>
       <div className="j-ai-header">
         <span className="j-ai-title">
           <span className="j-status-dot" data-tone="ok" />
           <span>Slash &amp; Context Composer</span>
         </span>
-        <Badge tone={sentCount > 0 ? 'ok' : 'neutral'}>
-          {sentCount > 0 ? `Dispatched #${sentCount}` : `${mentions.length + (schemaPinned ? 1 : 0)} ctx`}
-        </Badge>
+        <Feedback key={JSON.stringify([sentCount, schemaPinned, mentions])} style={{ display: 'inline-flex' }}
+          {...(motion.active && { initial: { scale: 0.96 }, animate: { scale: 1 }, transition: motion.spring('snappy') })}>
+          <Badge tone={sentCount > 0 ? 'ok' : 'neutral'}>
+            {sentCount > 0 ? `Dispatched #${sentCount}` : `${mentions.length + (schemaPinned ? 1 : 0)} ctx`}
+          </Badge>
+        </Feedback>
       </div>
 
       {/* Slash skill selector row */}
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} role="toolbar" aria-label="Slash skills">
-        {SLASH_SKILLS.map((item) => {
+        {skillOptions.map((item) => {
           const active = skill === item;
           return (
             <button
@@ -147,7 +164,7 @@ export function SlashMentionComposer({
           className="j-composer-textarea"
           style={{ minHeight: 40, padding: '2px 0' }}
           value={prompt}
-          placeholder="Type / for skills or @ to ground files…"
+          placeholder={placeholder}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -159,7 +176,7 @@ export function SlashMentionComposer({
 
         {/* @file context toggles */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-          {CONTEXT_FILES.map((file) => {
+          {fileOptions.map((file) => {
             const included = mentions.includes(file);
             return (
               <button
@@ -221,17 +238,25 @@ export function SlashMentionComposer({
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'max';
 
 type ModelProfile = {
-  name: 'Claude 4.6 Opus' | 'Gemini 4 Carbon' | 'GPT-6.2 Sol';
+  name: 'Frontier Reasoning' | 'Fast Vision' | 'Compact Edge';
+  legacyAlias: string;
   windowLabel: string;
   baseTokPerSec: number;
   baseLatencyMs: number;
 };
 
 const MODEL_PROFILES: readonly ModelProfile[] = [
-  { name: 'Claude 4.6 Opus', windowLabel: '200k ctx', baseTokPerSec: 68, baseLatencyMs: 920 },
-  { name: 'Gemini 4 Carbon', windowLabel: '1M ctx', baseTokPerSec: 124, baseLatencyMs: 540 },
-  { name: 'GPT-6.2 Sol', windowLabel: '256k ctx', baseTokPerSec: 108, baseLatencyMs: 640 },
+  { name: 'Frontier Reasoning', legacyAlias: 'opus', windowLabel: '200k ctx', baseTokPerSec: 68, baseLatencyMs: 920 },
+  { name: 'Fast Vision', legacyAlias: 'carbon', windowLabel: '1M ctx', baseTokPerSec: 124, baseLatencyMs: 540 },
+  { name: 'Compact Edge', legacyAlias: 'sol', windowLabel: '256k ctx', baseTokPerSec: 108, baseLatencyMs: 640 },
 ] as const;
+
+// Older saved selections and agent actions used the profile's former suffix.
+function findModelProfile(value: string) {
+  const query = value.trim().toLowerCase();
+  return MODEL_PROFILES.find(profile => profile.name.toLowerCase() === query ||
+    query.split(/\s+/).at(-1) === profile.legacyAlias);
+}
 
 const EFFORT_PROFILES: Record<
   ReasoningEffort,
@@ -246,7 +271,7 @@ const EFFORT_PROFILES: Record<
 export function ModelEffortPicker({
   id = 'model-effort-picker',
   model: controlledModel,
-  defaultModel = 'Claude 4.6 Opus',
+  defaultModel = 'Frontier Reasoning',
   effort: controlledEffort,
   defaultEffort = 'high',
   onModelChange,
@@ -273,9 +298,7 @@ export function ModelEffortPicker({
   });
 
   const activeProfile = useMemo(
-    () =>
-      MODEL_PROFILES.find((m) => m.name.toLowerCase() === model.toLowerCase()) ??
-      MODEL_PROFILES[0]!,
+    () => findModelProfile(model) ?? MODEL_PROFILES[0]!,
     [model],
   );
 
@@ -285,11 +308,8 @@ export function ModelEffortPicker({
   const latencySec = ((activeProfile.baseLatencyMs + effortSpec.latencyAddMs) / 1000).toFixed(1);
 
   const selectModel = (nextModel: string) => {
-    const matched = MODEL_PROFILES.find(
-      (m) =>
-        m.name.toLowerCase() === nextModel.toLowerCase() ||
-        m.name.toLowerCase().includes(nextModel.toLowerCase()),
-    );
+    const matched = findModelProfile(nextModel) ??
+      MODEL_PROFILES.find(profile => profile.name.toLowerCase().includes(nextModel.toLowerCase()));
     const resolved = matched ? matched.name : nextModel;
     if (resolved !== model) {
       playSound('tap');
@@ -897,7 +917,7 @@ export function MessageBranchThread({
 }
 
 // ---------------------------------------------------------------------------
-// 6. ModelArenaCompare (Side-by-Side Claude 4.6 vs GPT-6.2 Sol Evaluation)
+// 6. ModelArenaCompare (Side-by-Side Frontier Reasoning vs Compact Edge Evaluation)
 // ---------------------------------------------------------------------------
 
 export function ModelArenaCompare({
@@ -940,15 +960,15 @@ export function ModelArenaCompare({
           <span>Model Arena</span>
         </span>
         <Badge tone={winner ? 'ok' : 'neutral'}>
-          {winner === 'A' ? 'Claude 4.6 Wins' : winner === 'B' ? 'GPT-6.2 Sol Wins' : 'Side-by-Side'}
+          {winner === 'A' ? 'Frontier Reasoning Wins' : winner === 'B' ? 'Compact Edge Wins' : 'Side-by-Side'}
         </Badge>
       </div>
 
       <div className="j-ai-grid-2">
-        {/* Column A: Claude 4.6 */}
+        {/* Column A: Frontier Reasoning */}
         <div className="j-ai-col" data-selected={winner === 'A' ? 'true' : undefined}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Claude 4.6</span>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>Frontier Reasoning</span>
             <Badge tone="neutral" style={{ alignSelf: 'flex-start', height: 19, padding: '0 6px', fontSize: 10.5 }}>
               68 tok/s
             </Badge>
@@ -966,17 +986,17 @@ export function ModelArenaCompare({
             data-active={winner === 'A' ? 'true' : undefined}
             aria-pressed={winner === 'A'}
             onClick={() => pickWinner(winner === 'A' ? null : 'A')}
-            style={{ width: '100%', fontSize: 11.5 }}
+            style={{ width: '100%', fontSize: 11.5, marginTop: 'auto' }}
           >
             <ThumbsUp size={11} />
             <span>{winner === 'A' ? 'Voted A' : 'Vote Winner'}</span>
           </button>
         </div>
 
-        {/* Column B: GPT-6.2 Sol */}
+        {/* Column B: Compact Edge */}
         <div className="j-ai-col" data-selected={winner === 'B' ? 'true' : undefined}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>GPT-6.2 Sol</span>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>Compact Edge</span>
             <Badge tone="neutral" style={{ alignSelf: 'flex-start', height: 19, padding: '0 6px', fontSize: 10.5 }}>
               112 tok/s
             </Badge>
@@ -994,7 +1014,7 @@ export function ModelArenaCompare({
             data-active={winner === 'B' ? 'true' : undefined}
             aria-pressed={winner === 'B'}
             onClick={() => pickWinner(winner === 'B' ? null : 'B')}
-            style={{ width: '100%', fontSize: 11.5 }}
+            style={{ width: '100%', fontSize: 11.5, marginTop: 'auto' }}
           >
             <ThumbsUp size={11} />
             <span>{winner === 'B' ? 'Voted B' : 'Vote Winner'}</span>

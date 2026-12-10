@@ -1,552 +1,509 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Button,
-  CopySnippet,
+  AgentTrace,
+  BeamCard,
+  CalendarRangePicker,
   DynamicIsland,
-  GroundedAnswer,
-  JUICE_SOUND_CATALOG,
   JuiceProvider,
-  MediaTransportDock,
-  MetricRibbon,
-  playJuiceSound,
   ScrubPanel,
   SegmentedControl,
-  SlashMentionComposer,
   StateButton,
-  SwatchPreviewMatrix,
+  Switch,
+  ThinkingOrb,
+  ThinkingOrbShowcase,
   ToolApprovalGate,
+  useJuice,
   type JuiceFill,
-  type JuiceSoundName,
-  type JuiceTheme,
 } from '@tokenroll/juice';
-import { ArrowRight, ArrowUpRight, Check, Copy, Terminal, Volume2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Copy, X } from 'lucide-react';
+import { getAccentSpec, STUDIO_ACCENTS, type StudioAccentId } from './App.tsx';
+import { JuiceMark } from './brand-mark.tsx';
+import { HighlightedCode } from './code-highlight.tsx';
+import { COMPONENT_COUNT } from './component-meta.ts';
 
-export type AdoptionTrack = 'npm' | 'cli' | 'skill';
+type InstallMode = 'npm' | 'shadcn';
+type CopyState = 'idle' | 'copied' | 'failed';
 
-const HERO_INSTALL_MODES = [
-  { id: 'npm' as const, label: 'npm', cmd: 'pnpm add @tokenroll/juice' },
-  { id: 'cli' as const, label: 'CLI', cmd: 'npx @tokenroll/juice init' },
-];
+const INSTALL_COMMANDS: Record<InstallMode, { label: string; display: string; cmd: string }> = {
+  npm: {
+    label: 'npm',
+    display: 'pnpm add @tokenroll/juice motion',
+    cmd: 'pnpm add @tokenroll/juice motion',
+  },
+  shadcn: {
+    label: 'shadcn',
+    display: 'npx shadcn add @juice/button',
+    cmd: 'npx shadcn@latest add https://juice.tokenroll.ai/r/button.json',
+  },
+};
 
-const ADOPTION_OPTIONS = [
+const INSTALL_MODE_OPTIONS = [
   { value: 'npm' as const, label: 'npm' },
-  { value: 'cli' as const, label: 'CLI' },
-  { value: 'skill' as const, label: 'Skill' },
+  { value: 'shadcn' as const, label: 'shadcn' },
 ];
 
-const SIGNATURE_SOUNDS: JuiceSoundName[] = [
-  'tap',
-  'latch',
-  'pop',
-  'scrub',
-  'paid',
-  'landed',
-  'swipe',
-  'chime',
+const SURFACE_OPTIONS = [
+  { value: 'slab' as const, label: 'Slab' },
+  { value: 'solid' as const, label: 'Solid' },
 ];
 
-const RAMP_STEPS = [
-  { key: 'w4', token: '--juice-w4', mix: '4%', usage: 'Subtle well' },
-  { key: 'w6', token: '--juice-w6', mix: '6.5% / 8.5%', usage: 'Row & input track' },
-  { key: 'w12', token: '--juice-w12', mix: '12% / 17%', usage: 'Hover & chip fill' },
-  { key: 'w20', token: '--juice-w20', mix: '20% / 27%', usage: 'Active & pressed' },
-  { key: 'faint', token: '--juice-faint', mix: '34% / 38%', usage: 'Ticks & hints' },
-  { key: 'mute', token: '--juice-mute', mix: '52% / 60%', usage: 'Secondary ink' },
+const QUICK_USAGE_SNIPPET = `import '@tokenroll/juice/tailwind.css';
+import { CalendarRangePicker } from '@tokenroll/juice';
+
+export function BookingFilter() {
+  return <CalendarRangePicker />;
+}`;
+
+type ShowcaseCell = {
+  blockId: string;
+  label: string;
+  /** Renders on the opposite surface so the studio grid keeps light/dark tonal rhythm. */
+  contrast?: boolean;
+  /** Dropped below 640px so phone scrolling stays brisk. */
+  hideOnPhone?: boolean;
+  render: () => ReactNode;
+};
+
+const STUDIO_SPECIMENS: readonly ShowcaseCell[] = [
+  {
+    blockId: 'state-button',
+    label: 'State Button',
+    render: () => (
+      <StateButton
+        id="home-state-button"
+        title="Pay invoice #2041"
+        recipient="billing@acme.dev"
+        amount={1280}
+      />
+    ),
+  },
+  {
+    blockId: 'scrub-panel',
+    label: 'Scrub Panel',
+    contrast: true,
+    render: () => <ScrubPanel id="home-scrub-panel" />,
+  },
+  {
+    blockId: 'dynamic-island',
+    label: 'Dynamic Island',
+    render: () => <DynamicIsland id="home-dynamic-island" defaultMode="active" />,
+  },
+  {
+    blockId: 'thinking-orb',
+    label: 'Thinking Orb',
+    render: () => <ThinkingOrbShowcase id="home-thinking-orb" defaultState="working" />,
+  },
+  {
+    blockId: 'beam-card',
+    label: 'Beam Card',
+    hideOnPhone: true,
+    render: () => <BeamCard id="home-beam-card" />,
+  },
+  {
+    blockId: 'tool-approval-gate',
+    label: 'Tool Approval',
+    hideOnPhone: true,
+    render: () => (
+      <ToolApprovalGate
+        id="home-tool-approval-gate"
+        tool="db.migrate"
+        command="ALTER TABLE orders ADD COLUMN refunded_at timestamptz;"
+        risk="Schema change"
+      />
+    ),
+  },
+];
+
+const CLOSING_INDEX = [
+  {
+    index: '01',
+    title: 'Install in one line',
+    detail: 'Tailwind v4 layers, shadcn registry & npm setup — no provider required.',
+    href: '#/docs/installation',
+  },
+  {
+    index: '02',
+    title: `Explore all ${COMPONENT_COUNT} components`,
+    detail: 'Live interactive stages, keyboard contracts, and copy-ready React & Vue code.',
+    href: '#/components/overview',
+  },
+  {
+    index: '03',
+    title: 'Using Vue 3?',
+    detail: 'Same tokens, spring timings, and agent bridge via @tokenroll/juice-vue.',
+    href: '#/docs/vue-3',
+  },
 ] as const;
 
-function BentoCell({
-  label,
-  blockId,
-  onInspect,
-  children,
+function StudioBay({
+  cell,
+  index,
+  fill,
 }: {
-  label: string;
-  blockId: string;
-  onInspect: (blockId: string) => void;
-  children: React.ReactNode;
+  cell: ShowcaseCell;
+  index: number;
+  fill: JuiceFill;
 }) {
+  const { theme } = useJuice();
   return (
-    <div className="site-bento-cell">
-      <div className="site-bento-stage">{children}</div>
-      <button
-        type="button"
-        className="site-bento-corner"
-        onClick={() => {
-          playJuiceSound('tap');
-          onInspect(blockId);
-        }}
-        title={`Open ${label} component page`}
+    <div className="site-studio-bay" data-hide-phone={cell.hideOnPhone ? 'true' : undefined}>
+      <a
+        className="site-studio-bay-head"
+        href={`#/components/${cell.blockId}`}
+        aria-label={`Open ${cell.label} component page`}
       >
-        <span>{label}</span>
-        <ArrowUpRight size={11} />
-      </button>
+        <span className="site-studio-bay-meta">
+          <span className="site-studio-bay-idx">{String(index).padStart(2, '0')}</span>
+          <span className="site-studio-bay-name">{cell.label}</span>
+        </span>
+        <ArrowUpRight size={13} className="site-studio-bay-arrow" aria-hidden="true" />
+      </a>
+      <div className="site-studio-bay-stage">
+        <JuiceProvider theme={theme} fill={fill}>
+          {cell.render()}
+        </JuiceProvider>
+      </div>
     </div>
   );
 }
 
 export function HomePage({
+  accent,
+  onSelectAccent,
   onBrowseComponents,
-  onOpenDocs,
-  onOpenSounds,
-  onInspectBlock,
 }: {
+  accent: StudioAccentId;
+  onSelectAccent: (next: StudioAccentId) => void;
   onBrowseComponents: () => void;
-  onOpenDocs: (docId?: string) => void;
-  onOpenSounds: () => void;
   onInspectBlock: (blockId: string) => void;
 }) {
-  const [heroCmdMode, setHeroCmdMode] = useState<'npm' | 'cli'>('npm');
-  const [heroCopied, setHeroCopied] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
+  const { theme } = useJuice();
+  const [heroOn, setHeroOn] = useState(true);
+  const [installMode, setInstallMode] = useState<InstallMode>('npm');
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [snippetCopyState, setSnippetCopyState] = useState<CopyState>('idle');
+  const [surface, setSurface] = useState<JuiceFill>('slab');
+  const copyTimer = useRef<number | null>(null);
+  const snippetTimer = useRef<number | null>(null);
 
-  const [adoptionTab, setAdoptionTab] = useState<AdoptionTrack>('npm');
-  const [previewTheme, setPreviewTheme] = useState<JuiceTheme>('dark');
-  const [previewFill, setPreviewFill] = useState<JuiceFill>('slab');
-  const [activePad, setActivePad] = useState<JuiceSoundName>('paid');
+  useEffect(
+    () => () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+      if (snippetTimer.current) window.clearTimeout(snippetTimer.current);
+    },
+    [],
+  );
 
-  const activeHeroCommand =
-    HERO_INSTALL_MODES.find((m) => m.id === heroCmdMode)?.cmd ?? HERO_INSTALL_MODES[0]!.cmd;
+  const accentIndex = Math.max(
+    0,
+    STUDIO_ACCENTS.findIndex((a) => a.id === accent),
+  );
+  const nextAccent = STUDIO_ACCENTS[(accentIndex + 1) % STUDIO_ACCENTS.length]!;
+  const activeCommand = INSTALL_COMMANDS[installMode].cmd;
 
-  const handleCopyHeroCmd = async () => {
-    try {
-      await navigator.clipboard.writeText(activeHeroCommand);
-    } catch {
-      // Fallback noop if clipboard permission restricted
-    }
-    playJuiceSound('paid');
-    setHeroCopied(true);
-    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(() => setHeroCopied(false), 1800);
+  const handleHeroToggle = (checked: boolean) => {
+    setHeroOn(checked);
+    onSelectAccent(nextAccent.id);
   };
 
-  const activeSoundSpec = JUICE_SOUND_CATALOG[activePad];
-  const primaryLayer = activeSoundSpec.layers[0]!;
+  const handleCopy = async () => {
+    let next: CopyState = 'copied';
+    try {
+      await navigator.clipboard.writeText(activeCommand);
+    } catch {
+      next = 'failed';
+    }
+    setCopyState(next);
+    if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState('idle'), 1800);
+  };
+
+  const handleCopySnippet = async () => {
+    let next: CopyState = 'copied';
+    try {
+      await navigator.clipboard.writeText(QUICK_USAGE_SNIPPET);
+    } catch {
+      next = 'failed';
+    }
+    setSnippetCopyState(next);
+    if (snippetTimer.current) window.clearTimeout(snippetTimer.current);
+    snippetTimer.current = window.setTimeout(() => setSnippetCopyState('idle'), 1800);
+  };
+
+  const contrastFill: JuiceFill = surface === 'slab' ? 'solid' : 'slab';
 
   return (
     <div className="site-home">
-      {/* 1. Editorial Hero */}
-      <section className="site-hero" aria-label="Juice UI Overview">
-        <button
-          type="button"
-          className="site-release-pill"
-          onClick={() => {
-            playJuiceSound('tap');
-            onOpenDocs('cli-registry');
-          }}
-        >
-          <span className="site-release-dot" aria-hidden="true" />
-          <span>@tokenroll/juice v0.1 · React &amp; Vue 3 · CLI Registry</span>
-          <ArrowRight size={13} />
-        </button>
+      {/* 1. Left-Aligned Editorial Hero + Baseline Studio Controls (Cursor + Nominal DNA) */}
+      <section className="site-hero" aria-labelledby="hero-title">
+        <div className="site-hero-main">
+          <h1 id="hero-title" className="site-hero-h1">
+            UI that{' '}
+            <span className="site-hero-switch">
+              <Switch
+                checked={heroOn}
+                onChange={handleHeroToggle}
+                aria-label={`Change accent color. Current: ${getAccentSpec(accent).label}. Next: ${nextAccent.label}`}
+              />
+            </span>{' '}
+            feels alive.
+          </h1>
 
-        <h1 className="site-hero-h1">Tactile UI components with physics and sound.</h1>
+          <p className="site-hero-lead">
+            {COMPONENT_COUNT} tactile React &amp; Vue components with built-in spring physics —
+            install via npm or copy straight into Tailwind &amp; shadcn, zero providers needed.
+          </p>
 
-        <p className="site-hero-sub">
-          86 interactive blocks and 182 accessible primitives built on concentric color-mix tokens,
-          zero-asset Web Audio synthesis, and an Agent Bridge. Install via npm or copy the source
-          directly.
-        </p>
-
-        <div className="site-hero-actions">
-          <div className="site-hero-ctas">
-            <Button
-              variant="primary"
-              size="md"
-              className="site-pill-btn"
-              onClick={() => {
-                playJuiceSound('tap');
+          <div className="site-hero-actions">
+            <a
+              href="#/components/overview"
+              className="site-cta-primary"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
                 onBrowseComponents();
               }}
             >
-              Browse 86 Components
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              className="site-pill-btn site-pill-btn-outline"
-              onClick={() => {
-                playJuiceSound('tap');
-                onOpenDocs('introduction');
-              }}
-            >
-              Get Started
-            </Button>
-          </div>
+              <span>Explore {COMPONENT_COUNT} Components</span>
+              <ArrowRight size={15} className="site-arrow-nudge" aria-hidden="true" />
+            </a>
 
-          <div className="site-cmd-pill" role="group" aria-label="Quick install command">
-            <div className="site-cmd-pill-modes" role="tablist" aria-label="Install method">
-              {HERO_INSTALL_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={heroCmdMode === mode.id}
-                  className="site-cmd-pill-tab"
-                  data-active={heroCmdMode === mode.id ? 'true' : undefined}
-                  onClick={() => {
-                    playJuiceSound('tap');
-                    setHeroCmdMode(mode.id);
-                    setHeroCopied(false);
-                  }}
-                >
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="site-cmd-pill-copy"
-              onClick={handleCopyHeroCmd}
-              aria-label={`Copy command: ${activeHeroCommand}`}
-            >
-              <Terminal size={13} className="site-cmd-pill-icon" />
-              <code>{activeHeroCommand}</code>
-              <span className="site-cmd-pill-status" data-copied={heroCopied ? 'true' : undefined}>
-                {heroCopied ? <Check size={13} /> : <Copy size={13} />}
+            <div className="site-install-pill" role="group" aria-label="Quick install">
+              <SegmentedControl
+                options={INSTALL_MODE_OPTIONS}
+                value={installMode}
+                onChange={(mode) => {
+                  setInstallMode(mode);
+                  setCopyState('idle');
+                }}
+                aria-label="Install method"
+                className="site-install-seg"
+              />
+              <button
+                type="button"
+                className="site-install-copy"
+                onClick={handleCopy}
+                data-state={copyState}
+                aria-label={`Copy install command: ${activeCommand}`}
+              >
+                <code>{INSTALL_COMMANDS[installMode].display}</code>
+                <span className="site-install-status" aria-hidden="true">
+                  {copyState === 'copied' ? (
+                    <Check size={14} />
+                  ) : copyState === 'failed' ? (
+                    <X size={14} />
+                  ) : (
+                    <Copy size={14} />
+                  )}
+                </span>
+              </button>
+              <span className="site-install-feedback" role="status" data-state={copyState}>
+                {copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : ''}
               </span>
-            </button>
+            </div>
           </div>
         </div>
-      </section>
 
-      {/* 2. Curated Live Interactive 3-Column Bento Showcase */}
-      <section className="site-bento-wrap" aria-label="Live Interactive Component Showcase">
-        <div className="site-bento-grid">
-          {/* Column 1 */}
-          <div className="site-bento-col">
-            <BentoCell
-              label="SlashMentionComposer"
-              blockId="slash-mention-composer"
-              onInspect={onInspectBlock}
-            >
-              <SlashMentionComposer id="home-slash-mention-composer" />
-            </BentoCell>
-
-            <BentoCell label="StateButton" blockId="state-button" onInspect={onInspectBlock}>
-              <StateButton
-                id="home-state-button"
-                title="Wire Transfer"
-                recipient="studio@joplo.app"
-                amount={1280}
-              />
-            </BentoCell>
-
-            <BentoCell
-              label="MediaTransportDock"
-              blockId="media-transport-dock"
-              onInspect={onInspectBlock}
-            >
-              <MediaTransportDock id="home-media-transport-dock" />
-            </BentoCell>
-          </div>
-
-          {/* Column 2 */}
-          <div className="site-bento-col">
-            <BentoCell label="MetricRibbon" blockId="metric-ribbon" onInspect={onInspectBlock}>
-              <MetricRibbon id="home-metric-ribbon" defaultMonth="Nov" />
-            </BentoCell>
-
-            <BentoCell label="DynamicIsland" blockId="dynamic-island" onInspect={onInspectBlock}>
-              <DynamicIsland id="home-dynamic-island" defaultMode="active" />
-            </BentoCell>
-
-            <BentoCell
-              label="ToolApprovalGate"
-              blockId="tool-approval-gate"
-              onInspect={onInspectBlock}
-            >
-              <ToolApprovalGate id="home-tool-approval-gate" />
-            </BentoCell>
-          </div>
-
-          {/* Column 3 */}
-          <div className="site-bento-col">
-            <BentoCell label="ScrubPanel" blockId="scrub-panel" onInspect={onInspectBlock}>
-              <ScrubPanel id="home-scrub-panel" />
-            </BentoCell>
-
-            <BentoCell label="GroundedAnswer" blockId="grounded-answer" onInspect={onInspectBlock}>
-              <GroundedAnswer id="home-grounded-answer" />
-            </BentoCell>
-
-            <BentoCell
-              label="SwatchPreviewMatrix"
-              blockId="swatch-preview-matrix"
-              onInspect={onInspectBlock}
-            >
-              <SwatchPreviewMatrix id="home-swatch-preview-matrix" />
-            </BentoCell>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Three Focused Editorial Sections */}
-      <div className="site-editorial-stack">
-        {/* Editorial 1: Hybrid Adoption — Three Ways to Ship */}
-        <section className="site-editorial-split" aria-labelledby="heading-adoption">
-          <div className="site-editorial-copy">
-            <h2 id="heading-adoption" className="site-h2">
-              Three ways to ship. Zero lock-in.
-            </h2>
-            <p className="site-editorial-lead">
-              Consume versioned subpaths from npm, copy editable TypeScript directly into your
-              repository via the CLI registry, or equip coding agents with the official skill.
-            </p>
-
-            <dl className="site-feature-dl">
-              <div>
-                <dt>No &lt;JuiceProvider&gt; required</dt>
-                <dd>
-                  Every primitive and block works out of the box with module-level sound and{' '}
-                  <code>window.__juiceAgent</code> fallbacks. Add a provider only when scoping
-                  themes or freezing motion.
-                </dd>
-              </div>
-              <div>
-                <dt>Clean /primitives vs /blocks subpaths</dt>
-                <dd>
-                  Import pure WAI-ARIA controls from <code>@tokenroll/juice/primitives</code>,
-                  composed AI &amp; tactile workflows from <code>/blocks</code>, or headless Web
-                  Audio from <code>/core</code>.
-                </dd>
-              </div>
-              <div>
-                <dt>CLI source ownership &amp; Agent Skill</dt>
-                <dd>
-                  Run <code>npx @tokenroll/juice add</code> to vendor source files locally, or{' '}
-                  <code>npx skills add TokenRollAI/juice</code> so agents know every token and
-                  action contract.
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="site-editorial-panel">
-            <div className="site-panel-toolbar">
-              <span className="site-panel-caption">Adoption workflow</span>
-              <SegmentedControl<AdoptionTrack>
-                options={ADOPTION_OPTIONS}
-                value={adoptionTab}
-                onChange={setAdoptionTab}
-              />
-            </div>
-
-            {adoptionTab === 'npm' && (
-              <div className="site-snippet-stack">
-                <CopySnippet
-                  label="1. Install package"
-                  code="pnpm add @tokenroll/juice lucide-react"
-                />
-                <CopySnippet
-                  label="2. Import primitives or blocks (no provider required)"
-                  code={`import '@tokenroll/juice/styles.css';
-import { Button, TextField } from '@tokenroll/juice/primitives';
-import { ToolApprovalGate } from '@tokenroll/juice/blocks';
-
-export function DeployGate() {
-  return (
-    <ToolApprovalGate
-      id="prod-migration"
-      tool="db.migrate"
-      command="ALTER TABLE sessions ADD COLUMN trace_id text;"
-    />
-  );
-}`}
-                />
-              </div>
-            )}
-
-            {adoptionTab === 'cli' && (
-              <div className="site-snippet-stack">
-                <CopySnippet
-                  label="1. Bootstrap tokens, Web Audio synth & headless hooks"
-                  code="npx @tokenroll/juice init"
-                />
-                <CopySnippet
-                  label="2. Copy specific blocks into src/components/juice/"
-                  code={`npx @tokenroll/juice add slash-mention-composer tool-approval-gate
-
-# Inspect all 10 modules, 86 blocks, and 182 exports
-npx @tokenroll/juice list`}
-                />
-              </div>
-            )}
-
-            {adoptionTab === 'skill' && (
-              <div className="site-snippet-stack">
-                <CopySnippet
-                  label="1. Install official AI coding skill"
-                  code="npx skills add TokenRollAI/juice"
-                />
-                <CopySnippet
-                  label="2. Drive & verify live UI state via Agent Bridge"
-                  code={`// Every mounted Juice block registers deterministic actions
-const state = window.__juiceAgent.snapshot();
-window.__juiceAgent.act('prod-migration', 'approve');`}
-                />
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Editorial 2: Zero-Border Concentric color-mix System */}
-        <section className="site-editorial-split" aria-labelledby="heading-tokens">
-          <div className="site-editorial-copy">
-            <h2 id="heading-tokens" className="site-h2">
-              Concentric geometry &amp; two-variable tonal tokens.
-            </h2>
-            <p className="site-editorial-lead">
-              Hierarchy comes from proportional corner radii and a 6-step{' '}
-              <code>color-mix(in srgb)</code> tonal ramp derived from just two CSS variables —{' '}
-              <code>--fill-on</code> and <code>--fill-slab</code> — eliminating nested 1px border
-              clutter.
-            </p>
-
-            {/* Concentric 20px -> 14px -> 10px Visual Callout */}
-            <div className="site-concentric-diagram" aria-label="Concentric corner radius formula">
-              <div className="site-concentric-outer">
-                <span className="site-concentric-tag">Outer Slab · 20px (pad 6px)</span>
-                <div className="site-concentric-inner">
-                  <span className="site-concentric-tag">Inner Track · 14px (20 − 6)</span>
-                  <div className="site-concentric-control">
-                    <span>Control · 10px</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Live 6-Step Tonal Ramp */}
-            <div className="site-ramp-grid" aria-label="6-step color-mix tonal ramp">
-              {RAMP_STEPS.map((step) => (
-                <div key={step.key} className="site-ramp-card">
-                  <div
-                    className="site-ramp-swatch"
-                    style={{ background: `var(${step.token})` }}
+        <div className="site-hero-dock" aria-label="Live theme controls">
+          <div className="site-showcase-control">
+            <span className="site-showcase-label" id="accent-label">
+              Accent
+            </span>
+            <div className="site-accent-dots" role="radiogroup" aria-labelledby="accent-label">
+              {STUDIO_ACCENTS.map((item) => {
+                const selected = accent === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={item.label}
+                    title={item.label}
+                    className="site-accent-dot"
+                    data-active={selected ? 'true' : undefined}
+                    style={{ ['--dot' as string]: theme === 'dark' ? item.dark : item.light }}
+                    onClick={() => onSelectAccent(item.id)}
                   />
-                  <div className="site-ramp-meta">
-                    <code>{step.key}</code>
-                    <span>{step.mix}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
-          <div className="site-editorial-panel">
-            <div className="site-panel-toolbar">
-              <span className="site-panel-caption">Live surface calibration</span>
-              <div className="site-inline-controls">
-                <SegmentedControl<JuiceFill>
-                  options={[
-                    { value: 'slab', label: 'Slab' },
-                    { value: 'solid', label: 'Solid' },
-                  ]}
-                  value={previewFill}
-                  onChange={setPreviewFill}
-                />
-                <SegmentedControl<JuiceTheme>
-                  options={[
-                    { value: 'dark', label: 'Dark' },
-                    { value: 'light', label: 'Light' },
-                  ]}
-                  value={previewTheme}
-                  onChange={setPreviewTheme}
-                />
-              </div>
-            </div>
-
-            <JuiceProvider theme={previewTheme} fill={previewFill}>
-              <div className="site-token-stage">
-                <ScrubPanel
-                  id="home-token-scrub"
-                  defaultTension={76}
-                  defaultRadius={14}
-                  defaultSwatch="cobalt"
-                />
-                <div className="site-token-stage-ramp">
-                  {RAMP_STEPS.map((step) => (
-                    <div
-                      key={step.key}
-                      className="site-token-stage-chip"
-                      style={{
-                        background: `var(${step.token})`,
-                        color: step.key === 'mute' ? 'var(--fill-slab)' : 'var(--fill-on)',
-                      }}
-                    >
-                      {step.key}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </JuiceProvider>
+          <div className="site-showcase-control">
+            <span className="site-showcase-label" id="surface-label">
+              Surface
+            </span>
+            <SegmentedControl
+              options={SURFACE_OPTIONS}
+              value={surface}
+              onChange={setSurface}
+              aria-label="Card surface"
+            />
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Editorial 3: 3KB Procedural Web Audio Synth */}
-        <section className="site-sound-section" aria-labelledby="heading-sound">
-          <div className="site-sound-head">
-            <div>
-              <h2 id="heading-sound" className="site-h2">
-                3KB procedural Web Audio synth. Zero MP3 files.
-              </h2>
-              <p className="site-editorial-lead" style={{ maxWidth: 640 }}>
-                12 deterministic acoustic recipes synthesized in real time from sine, triangle, and
-                square oscillators plus biquad-filtered noise envelopes. Click any pad to audition.
-              </p>
+      {/* 2. Unified Architectural Studio Showcase Grid (3 × 2 Hairline Bays) */}
+      <section className="site-studio-frame" aria-label="Live component showcase">
+        <div className="site-studio-grid">
+          {STUDIO_SPECIMENS.map((cell, idx) => (
+            <StudioBay
+              key={cell.blockId}
+              cell={cell}
+              index={idx + 1}
+              fill={cell.contrast ? contrastFill : surface}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Kinetic Editorial Manifesto + Borderless Engineering Proof (Arcade + Blacksmith DNA) */}
+      <section className="site-manifesto" aria-label="Design philosophy">
+        <p className="site-manifesto-copy">
+          Juice{' '}
+          <span className="site-manifesto-inline site-manifesto-mark" aria-hidden="true">
+            <JuiceMark size={30} />
+          </span>{' '}
+          brings the tactile weight of physical hardware to every{' '}
+          <span className="site-manifesto-inline site-manifesto-orb" aria-hidden="true">
+            <ThinkingOrb state="working" size={24} />
+          </span>{' '}
+          interaction.{' '}
+          <span className="site-manifesto-muted">
+            Built-in spring physics, concentric surfaces, and shared tokens across React &amp; Vue
+            — zero wrappers.
+          </span>
+        </p>
+
+        <div className="site-proof-strip">
+          <div className="site-proof-item">
+            <h2 className="site-proof-heading">
+              <span className="site-proof-hl">{COMPONENT_COUNT} components</span> ready to ship
+            </h2>
+            <p className="site-proof-body">
+              Inputs, overlays, navigation, data, AI agents, and ambient voice built on one unified
+              concentric slab system.
+            </p>
+          </div>
+          <div className="site-proof-item">
+            <h2 className="site-proof-heading">
+              <span className="site-proof-hl">Zero providers</span> required
+            </h2>
+            <p className="site-proof-body">
+              Built-in lazy Motion runtime respects system reduced-motion preferences out of the
+              box with single-line Tailwind v4 layers.
+            </p>
+          </div>
+          <div className="site-proof-item">
+            <h2 className="site-proof-heading">
+              <span className="site-proof-hl">React &amp; Vue 3</span> parity
+            </h2>
+            <p className="site-proof-body">
+              Shared CSS tokens, keyboard roving focus, and agent-bridge hooks across both
+              frameworks and 32 shadcn registry items.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Alternating Editorial Story Panels (Cursor DNA) */}
+      <section className="site-stories" aria-label="Deep workflow highlights">
+        <article className="site-story-panel">
+          <div className="site-story-copy">
+            <h2 className="site-story-title">One import. Motion included.</h2>
+            <p className="site-story-desc">
+              Load Tailwind v4 layers once, then drop any component straight into your page.
+              Selection geometry, keyboard navigation, and fluid spring transitions stay coherent
+              across every control.
+            </p>
+            <div className="site-story-code">
+              <div className="site-story-code-bar">
+                <span className="site-story-code-file">BookingFilter.tsx</span>
+                <button
+                  type="button"
+                  className="site-copy-btn"
+                  data-state={snippetCopyState}
+                  onClick={handleCopySnippet}
+                  aria-label="Copy example code"
+                >
+                  {snippetCopyState === 'copied' ? <Check size={13} /> : <Copy size={13} />}
+                  <span>{snippetCopyState === 'copied' ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="site-story-code-pre">
+                <HighlightedCode code={QUICK_USAGE_SNIPPET} showLineNumbers={false} />
+              </pre>
             </div>
+            <a href="#/components/calendar-range-picker" className="site-text-link">
+              <span>Inspect Calendar &amp; Date Range</span>
+              <ArrowRight size={14} className="site-arrow-nudge" aria-hidden="true" />
+            </a>
+          </div>
 
-            <button
-              type="button"
-              className="site-text-cta"
-              onClick={() => {
-                playJuiceSound('tap');
-                onOpenSounds();
+          <div className="site-story-stage">
+            <div className="site-story-stage-inner">
+              <JuiceProvider theme={theme} fill={surface}>
+                <CalendarRangePicker id="home-calendar-range" />
+              </JuiceProvider>
+            </div>
+          </div>
+        </article>
+
+        <article className="site-story-panel site-story-panel-rev">
+          <div className="site-story-stage">
+            <div className="site-story-stage-inner">
+              <JuiceProvider theme={theme} fill={surface}>
+                <AgentTrace id="home-agent-trace" />
+              </JuiceProvider>
+            </div>
+          </div>
+
+          <div className="site-story-copy">
+            <h2 className="site-story-title">Built for AI agents &amp; live workflows.</h2>
+            <p className="site-story-desc">
+              Purpose-built blocks for execution waterfalls, tool approval gates, voice captions,
+              and ambient status — styled with the same calm restraint as your core inputs.
+            </p>
+            <div className="site-story-metrics">
+              <a href="#/components/agent-trace" className="site-story-metric-link">
+                <span className="site-story-metric-num">19</span>
+                <span className="site-story-metric-label">AI &amp; Agent blocks</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+              <a href="#/components/voice-glow" className="site-story-metric-link">
+                <span className="site-story-metric-num">06</span>
+                <span className="site-story-metric-label">Ambient &amp; Voice</span>
+                <ArrowUpRight size={13} aria-hidden="true" />
+              </a>
+            </div>
+            <a
+              href="#/components/overview"
+              className="site-text-link"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                onBrowseComponents();
               }}
             >
-              <span>Open Full Sound Studio</span>
-              <ArrowRight size={14} />
-            </button>
+              <span>Browse all {COMPONENT_COUNT} components</span>
+              <ArrowRight size={14} className="site-arrow-nudge" aria-hidden="true" />
+            </a>
           </div>
+        </article>
+      </section>
 
-          <div className="site-soundboard-strip" role="group" aria-label="8 signature sound pads">
-            {SIGNATURE_SOUNDS.map((name) => {
-              const spec = JUICE_SOUND_CATALOG[name];
-              const first = spec.layers[0]!;
-              const isSelected = activePad === name;
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  className="site-sound-pad"
-                  data-active={isSelected ? 'true' : undefined}
-                  onClick={() => {
-                    setActivePad(name);
-                    playJuiceSound(name, true);
-                  }}
-                >
-                  <div className="site-sound-pad-top">
-                    <Volume2 size={13} className="site-sound-pad-icon" />
-                    <span className="site-sound-pad-hz">{Math.round(first.hz)}Hz</span>
-                  </div>
-                  <div className="site-sound-pad-name">{spec.label}</div>
-                  <div className="site-sound-pad-meta">
-                    {spec.category} · {first.ms}ms
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="site-soundboard-readout">
-            <code>
-              {`playJuiceSound('${activePad}')`} · {activeSoundSpec.layers.length}{' '}
-              {activeSoundSpec.layers.length === 1 ? 'oscillator' : 'oscillators'} ·{' '}
-              {primaryLayer.wave ?? primaryLayer.noise ?? 'sine'} {Math.round(primaryLayer.hz)}Hz
-              {primaryLayer.to ? ` → ${Math.round(primaryLayer.to)}Hz` : ''} ({primaryLayer.ms}ms)
-            </code>
-          </div>
-        </section>
-      </div>
+      {/* 5. Quiet Hairline Closing Index (Nominal / Editorial DNA) */}
+      <section className="site-closing-index" aria-label="Next steps">
+        {CLOSING_INDEX.map((item) => (
+          <a key={item.index} href={item.href} className="site-closing-row">
+            <span className="site-closing-num">{item.index}</span>
+            <span className="site-closing-title">{item.title}</span>
+            <span className="site-closing-detail">{item.detail}</span>
+            <ArrowRight size={15} className="site-arrow-nudge site-closing-arrow" aria-hidden="true" />
+          </a>
+        ))}
+      </section>
     </div>
   );
 }

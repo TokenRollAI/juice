@@ -1,0 +1,20 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "metric-ribbon",
+  "type": "registry:component",
+  "title": "MetricRibbon",
+  "files": [
+    {
+      "path": "components/juice/metric-ribbon.tsx",
+      "target": "components/juice/metric-ribbon.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport { useControllableState, useJuice, useJuiceAgentNode } from './internal/behaviors';\nimport { Badge, RollingNumber } from './primitives';\n\nconst DEFAULT_SERIES = [\n  { key: 'Jun', value: 42800, delta: '+6.4%' },\n  { key: 'Jul', value: 48200, delta: '+12.6%' },\n  { key: 'Aug', value: 53900, delta: '+11.8%' },\n  { key: 'Sep', value: 61400, delta: '+13.9%' },\n  { key: 'Oct', value: 74200, delta: '+20.8%' },\n  { key: 'Nov', value: 89600, delta: '+20.7%' },\n] as const;\n\nexport function MetricRibbon({\n  id = 'metric-ribbon',\n  activeMonth: controlledMonth,\n  defaultMonth = 'Nov',\n  onMonthChange,\n}: {\n  id?: string;\n  activeMonth?: string;\n  defaultMonth?: string;\n  onMonthChange?: (month: string) => void;\n}) {\n  const { playSound } = useJuice();\n  const [month, setMonth] = useControllableState({\n    value: controlledMonth,\n    defaultValue: defaultMonth,\n    onChange: onMonthChange,\n  });\n\n  const current = DEFAULT_SERIES.find((d) => d.key === month) ?? DEFAULT_SERIES[DEFAULT_SERIES.length - 1]!;\n  const maxVal = Math.max(...DEFAULT_SERIES.map((d) => d.value));\n\n  const selectMonth = (m: string) => {\n    if (m !== month) {\n      playSound('tick');\n      setMonth(m);\n    }\n  };\n\n  useJuiceAgentNode(id, 'MetricRibbon', { month, value: current.value }, { selectMonth });\n\n  return (\n    <div id={id} className=\"j-slab j-metric-card\">\n      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>\n        <div>\n          <div style={{ fontSize: 12, color: 'var(--juice-mute)', marginBottom: 3 }}>\n            Net Recurring Volume · {current.key}\n          </div>\n          <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.03em' }}>\n            <RollingNumber value={current.value} prefix=\"$\" />\n          </div>\n        </div>\n        <Badge tone=\"ok\">{current.delta}</Badge>\n      </div>\n\n      <div className=\"j-metric-bars\" role=\"tablist\" aria-label=\"Monthly volume\">\n        {DEFAULT_SERIES.map((item) => {\n          const active = item.key === current.key;\n          const heightPct = Math.round((item.value / maxVal) * 100);\n          return (\n            <button\n              key={item.key}\n              type=\"button\"\n              role=\"tab\"\n              aria-selected={active}\n              data-active={active ? 'true' : undefined}\n              className=\"j-metric-bar-btn\"\n              onPointerEnter={() => selectMonth(item.key)}\n              onClick={() => selectMonth(item.key)}\n            >\n              <span className=\"j-metric-bar-fill\" style={{ height: `${heightPct}%` }} />\n              <span className=\"j-metric-bar-label\">{item.key}</span>\n            </button>\n          );\n        })}\n      </div>\n    </div>\n  );\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json",
+    "https://juice.tokenroll.ai/r/juice-core.json",
+    "https://juice.tokenroll.ai/r/juice-primitives.json"
+  ],
+  "dependencies": []
+}

@@ -1,4 +1,5 @@
 "use client";
+/** @deprecated Import sound utilities from @tokenroll/juice/sound. */
 export * from './sound.ts';
 export * from './behaviors.tsx';
 export * from './components.tsx';
@@ -14,3 +15,8 @@ export * from './components-media-workbench.tsx';
 export * from './components-composable.tsx';
 export * from './components-workbench.tsx';
 export * from './components-ai-kit.tsx';
+export * from './components-web-blocks.tsx';
+export * from './components-web-content.tsx';
+export * from './components-ambient-ai.tsx';
+export * from './components-app-patterns.tsx';
+export type { RatingCardProps } from './blocks.ts';

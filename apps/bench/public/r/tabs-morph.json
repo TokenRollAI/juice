@@ -1,0 +1,26 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "tabs-morph",
+  "type": "registry:component",
+  "title": "TabsMorph",
+  "files": [
+    {
+      "path": "components/juice/tabs-morph.tsx",
+      "target": "components/juice/tabs-morph.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport './styles/tabs-morph.css';\nimport { useState } from 'react';\nimport { useJuiceAgentNode, useJuiceMotion } from './internal/behaviors';\nimport { Badge, Kbd, RollingNumber, SegmentedControl } from './primitives';\n\nexport function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {\n  const [tab, setTab] = useState<'overview' | 'bindings' | 'logs'>('overview');\n\n  useJuiceAgentNode(id, 'TabsMorph', { tab }, { setTab: (t: 'overview' | 'bindings' | 'logs') => setTab(t) });\n\n  const jm = useJuiceMotion();\n  const MotionDiv = jm.adapter?.div;\n\n  const panelBody = (\n    <>\n      {tab === 'overview' && (\n        <>\n          <div style={{ display: 'flex', justifyContent: 'space-between' }}>\n            <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Global Edge Requests</span>\n            <Badge tone=\"ok\">99.98% SLA</Badge>\n          </div>\n          <div style={{ fontSize: 22, fontWeight: 650 }}>\n            <RollingNumber value={48290} suffix=\" req/s\" />\n          </div>\n        </>\n      )}\n      {tab === 'bindings' && (\n        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>\n          <div style={{ display: 'flex', justifyContent: 'space-between' }}>\n            <span>D1 · MAIN_DB</span>\n            <Kbd>Connected</Kbd>\n          </div>\n          <div style={{ display: 'flex', justifyContent: 'space-between' }}>\n            <span>KV · SESSION_STORE</span>\n            <Kbd>Connected</Kbd>\n          </div>\n        </div>\n      )}\n      {tab === 'logs' && (\n        <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11.5, color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>\n          <div>20:18:02 GET /api/bench 200 4ms</div>\n          <div>20:18:04 POST /api/act 200 7ms</div>\n        </div>\n      )}\n    </>\n  );\n\n  return (\n    <div id={id} className=\"j-slab j-tabs-card\">\n      <SegmentedControl\n        options={[\n          { value: 'overview', label: 'Overview' },\n          { value: 'bindings', label: 'Bindings (3)' },\n          { value: 'logs', label: 'Live Tail' },\n        ]}\n        value={tab}\n        onChange={setTab}\n      />\n\n      <div className=\"j-tabs-panel\">\n        {MotionDiv ? (\n          <MotionDiv\n            key={tab}\n            initial={jm.active ? { opacity: 0, y: 5 } : false}\n            animate={{ opacity: 1, y: 0 }}\n            transition={jm.spring('snappy')}\n            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}\n          >\n            {panelBody}\n          </MotionDiv>\n        ) : (\n          panelBody\n        )}\n      </div>\n    </div>\n  );\n}\n"
+    },
+    {
+      "path": "components/juice/styles/tabs-morph.css",
+      "target": "components/juice/styles/tabs-morph.css",
+      "type": "registry:style",
+      "content": "@layer components {\n/* ── 24. TabsMorph (Concentric 20px - 8px = 12px Workspace Tabs) ──── */\n\n.j-tabs-card {\n  width: 316px;\n  padding: 8px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n}\n.j-tabs-panel {\n  padding: 12px;\n  border-radius: var(--juice-r-inner-card);\n  background: var(--juice-w6);\n  min-height: 92px;\n  display: flex;\n  flex-direction: column;\n  justify-content: space-between;\n}\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json",
+    "https://juice.tokenroll.ai/r/juice-core.json",
+    "https://juice.tokenroll.ai/r/juice-primitives.json"
+  ],
+  "dependencies": []
+}

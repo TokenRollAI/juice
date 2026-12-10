@@ -1,0 +1,79 @@
+/**
+ * @tokenroll/juice/bridge.css
+ *
+ * Drop-in Tailwind v4 & shadcn/ui CSS variable bridge.
+ * Import AFTER `@tokenroll/juice/layered.css` (or `tokens.css`) so Juice's concentric
+ * `color-mix()` ramp inherits the host theme. Tailwind v4 apps can instead import the single
+ * `@tokenroll/juice/tailwind.css`, which already contains this bridge inside `@layer theme`.
+ *
+ * Host variables are only READ. When a host variable is missing, Juice falls back to its own
+ * Porcelain light or dark default for the active scheme (never a light constant inside `.dark`).
+ *
+ * Example (globals.css):
+ *   @import "tailwindcss";
+ *   @import "@tokenroll/juice/layered.css";
+ *   @import "@tokenroll/juice/bridge.css";
+ */
+
+/* Light defaults */
+:root,
+.juice-root {
+  --juice-bg: var(--background, #f6f6f4);
+  --juice-canvas: var(--muted, #eeeeeb);
+  --juice-card: var(--card, #ffffff);
+  --juice-raised: var(--popover, var(--card, #ffffff));
+  --juice-ink: var(--foreground, #0f0f0e);
+  --juice-signal: var(--primary, #ff5a1f);
+  --juice-on-signal: var(--primary-foreground, #0f0f0e);
+  --juice-danger: var(--destructive, #f0412f);
+}
+
+/* Dark defaults (declared separately so a missing host token never snaps back to light) */
+.dark,
+[data-theme="dark"],
+.juice-root[data-theme="dark"] {
+  --juice-bg: var(--background, #0c0c0b);
+  --juice-canvas: var(--muted, #141413);
+  --juice-card: var(--card, #1b1b1a);
+  --juice-raised: var(--popover, var(--card, #242423));
+  --juice-ink: var(--foreground, #f3f3f0);
+  --juice-signal: var(--primary, #ff6a2e);
+  --juice-on-signal: var(--primary-foreground, #0f0f0e);
+  --juice-danger: var(--destructive, #ff6b5e);
+}
+
+/* Derived tokens, recomputed per scheme from the bridged values above */
+:root,
+.juice-root,
+.dark,
+[data-theme="dark"],
+.juice-root[data-theme="dark"] {
+  --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 82%, var(--juice-ink));
+  --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 14%, var(--juice-card));
+  --juice-danger-ink: color-mix(in oklab, var(--juice-danger) 82%, var(--juice-ink));
+  --juice-danger-tint: color-mix(in oklab, var(--juice-danger) 14%, var(--juice-card));
+  --juice-control-active: var(--juice-signal);
+  --juice-on-control-active: var(--juice-on-signal);
+  --juice-ring: var(--ring, var(--juice-signal));
+  --juice-font-ui: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
+
+  /* shadcn --radius drives the concentric ladder: control = radius, outer = inner + 6px pad */
+  --juice-r-control: var(--radius, 10px);
+  --juice-r-sm: max(0px, calc(var(--radius, 10px) - 2px));
+  --juice-r-inner-card: calc(var(--radius, 10px) + 2px);
+  --juice-r-inner: calc(var(--radius, 10px) + 4px);
+  --juice-r-outer: calc(var(--radius, 10px) + 10px);
+
+  --fill-slab: var(--card, var(--juice-card));
+  --fill-on: var(--card-foreground, var(--foreground, var(--juice-ink)));
+
+  /* Recompute concentric tonal steps from bridged --fill-on / --fill-slab */
+  --juice-soft: color-mix(in oklab, var(--fill-on) var(--juice-soft-stop), var(--fill-slab));
+  --juice-mute: color-mix(in oklab, var(--fill-on) var(--juice-mute-stop), var(--fill-slab));
+  --juice-faint: color-mix(in oklab, var(--fill-on) var(--juice-faint-stop), var(--fill-slab));
+  --juice-w4: color-mix(in oklab, var(--fill-on) var(--juice-w4-stop), var(--fill-slab));
+  --juice-w6: color-mix(in oklab, var(--fill-on) var(--juice-w6-stop), var(--fill-slab));
+  --juice-w12: color-mix(in oklab, var(--fill-on) var(--juice-w12-stop), var(--fill-slab));
+  --juice-w20: color-mix(in oklab, var(--fill-on) var(--juice-w20-stop), var(--fill-slab));
+  --juice-edge: color-mix(in oklab, var(--fill-on) var(--juice-edge-stop), transparent);
+}

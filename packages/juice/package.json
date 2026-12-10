@@ -1,7 +1,7 @@
 {
   "name": "@tokenroll/juice",
-  "version": "0.4.0",
-  "description": "Tactile, behavior-complete React UI components, Radix & Base UI primitives, AI agent workflows, concentric color-mix tokens, and procedural Web Audio sounds.",
+  "version": "0.5.0",
+  "description": "Tactile React components with built-in Motion, accessible UI primitives, and interactive AI agent blocks.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://juice.tokenroll.ai",
@@ -65,10 +65,22 @@
       "import": "./dist/core.js",
       "default": "./dist/core.js"
     },
+    "./motion": {
+      "types": "./dist/motion.d.ts",
+      "import": "./dist/motion.js",
+      "default": "./dist/motion.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./scoped.css": "./dist/scoped.css",
-    "./layered.css": "./dist/layered.css"
+    "./layered.css": "./dist/layered.css",
+    "./bridge.css": "./dist/bridge.css",
+    "./tailwind.css": "./dist/tailwind.css",
+    "./sound": {
+      "types": "./dist/sound.d.ts",
+      "import": "./dist/sound.js",
+      "default": "./dist/sound.js"
+    }
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs",
@@ -76,14 +88,17 @@
   },
   "dependencies": {
     "clsx": "2.1.1",
-    "lucide-react": "1.66.0",
-    "motion": "14.9.1"
+    "lucide-react": "1.66.0"
   },
   "peerDependencies": {
+    "motion": "^11.18.2 || ^12.0.0 || ^14.0.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
+    "motion": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
@@ -94,6 +109,7 @@
   "devDependencies": {
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "motion": "14.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

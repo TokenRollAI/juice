@@ -42,6 +42,7 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceAgentNode,
+  useJuiceMotion,
   useRovingFocus,
   type SlottableProps,
 } from './behaviors.tsx';
@@ -114,10 +115,66 @@ export function placeFloating(
   };
 }
 
+// The layout effect sets these variables before paint, including when collision
+// detection flips the preferred side. Motion owns the transform throughout.
+export const floatingEntrance = {
+  opacity: 0, scale: 0.985,
+  x: 'var(--j-enter-x, 0px)', y: 'var(--j-enter-y, 0px)',
+};
+export const floatingRest = { opacity: 1, scale: 1, x: '0px', y: '0px' };
+
+function setFloatingSide(surface: HTMLElement, side: keyof typeof opposite) {
+  surface.dataset.side = side;
+  surface.style.setProperty('--j-enter-x', side === 'left' ? '4px' : side === 'right' ? '-4px' : '0px');
+  surface.style.setProperty('--j-enter-y', side === 'top' ? '4px' : side === 'bottom' ? '-4px' : '0px');
+}
+
+export function useFloatingPosition(
+  open: boolean,
+  anchorRef: RefObject<HTMLElement | null>,
+  surfaceRef: RefObject<HTMLDivElement | null>,
+  placement: FloatingPlacement,
+  gap: number,
+  matchWidth = false,
+  fallbackAnchor?: RefObject<HTMLElement | null>,
+) {
+  useIsomorphicLayoutEffect(() => {
+    const anchor = anchorRef.current ?? fallbackAnchor?.current;
+    const surface = surfaceRef.current;
+    const win = surface?.ownerDocument.defaultView;
+    if (!open || !anchor || !surface || !win) return;
+    const viewport = surface.ownerDocument.documentElement;
+    const position = () => {
+      const rect = anchor.getBoundingClientRect();
+      surface.style.position = 'fixed';
+      if (matchWidth) surface.style.minWidth = `${Math.max(rect.width, 140)}px`;
+      const { x, y, side } = placeFloating(rect,
+        { width: surface.offsetWidth, height: surface.offsetHeight },
+        { width: viewport.clientWidth, height: viewport.clientHeight }, placement, gap);
+      surface.style.left = `${x}px`;
+      surface.style.top = `${y}px`;
+      setFloatingSide(surface, side);
+    };
+    position();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
+    observer?.observe(anchor);
+    observer?.observe(surface);
+    win.addEventListener('scroll', position, true);
+    win.addEventListener('resize', position);
+    return () => {
+      observer?.disconnect();
+      win.removeEventListener('scroll', position, true);
+      win.removeEventListener('resize', position);
+    };
+  }, [open, anchorRef, surfaceRef, placement, gap, matchWidth, fallbackAnchor]);
+}
+
 const portalTokens = [
   '--fill-slab', '--fill-on', '--juice-font-ui', '--juice-font-mono', '--juice-signal', '--juice-ok',
   '--juice-warn', '--juice-danger', '--juice-soft', '--juice-mute', '--juice-faint', '--juice-w4',
-  '--juice-w6', '--juice-w12', '--juice-w20', '--juice-edge', '--juice-r-inner', '--juice-r-control', '--juice-out',
+  '--juice-w6', '--juice-w12', '--juice-w20', '--juice-edge', '--juice-r-inner', '--juice-r-inner-card',
+  '--juice-r-control', '--juice-r-sm', '--juice-out', '--juice-in-out', '--juice-pop',
+  '--juice-well-inset', '--juice-keycap-shadow',
 ];
 
 const focusableSelector =
@@ -169,6 +226,7 @@ function AnchoredLayer({
   children: ReactNode;
 }) {
   const { theme, fill, animate } = useJuice();
+  const jm = useJuiceMotion();
   const localRef = useRef<HTMLDivElement>(null);
   const ref = surfaceRef ?? localRef;
   const doc = anchor.ownerDocument;
@@ -187,13 +245,6 @@ function AnchoredLayer({
     const win = doc.defaultView;
     if (!surface || !win) return;
     copyPortalTokens(anchor, surface, win);
-    const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => {
-      surface.style.animation = animate && !reducedMotion.matches ? '' : 'none';
-    };
-    syncMotion();
-    reducedMotion.addEventListener('change', syncMotion);
-
     const update = () => {
       const viewport = { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight };
       const bounds = anchor.getBoundingClientRect();
@@ -206,7 +257,7 @@ function AnchoredLayer({
       );
       surface.style.left = `${x}px`;
       surface.style.top = `${y}px`;
-      surface.dataset.side = side;
+      setFloatingSide(surface, side);
       const anchorWidth = bounds.width || (bounds.right - bounds.left);
       const anchorHeight = bounds.height || (bounds.bottom - bounds.top);
       const originX = Math.max(0, Math.min(surface.offsetWidth, bounds.left + anchorWidth / 2 - x));
@@ -224,7 +275,6 @@ function AnchoredLayer({
     win.addEventListener('scroll', update, { capture: true, passive: true });
     return () => {
       observer?.disconnect();
-      reducedMotion.removeEventListener('change', syncMotion);
       win.removeEventListener('resize', update);
       win.removeEventListener('scroll', update, true);
     };
@@ -239,14 +289,22 @@ function AnchoredLayer({
     ...restSurfaceProps
   } = surfaceProps ?? {};
 
+  const LayerEl = jm.adapter ? jm.adapter.div : 'div';
   return createPortal(
-    <div
+    <LayerEl
       {...restSurfaceProps}
       ref={ref}
       id={id ?? extraId}
       role={extraRole ?? (tooltip ? 'tooltip' : undefined)}
       className={clsx(tooltip ? 'j-tooltip-pill' : 'j-floating-pop', extraClassName)}
       data-floating-popover={interactive ? '' : undefined}
+      {...(jm.adapter
+        ? {
+            initial: jm.active ? floatingEntrance : false,
+            animate: floatingRest,
+            transition: jm.spring('sheet'),
+          }
+        : {})}
       style={{
         position: 'fixed',
         boxSizing: 'border-box',
@@ -258,11 +316,12 @@ function AnchoredLayer({
         maxHeight: `calc(100vh - ${inset}px)`,
         overflow: tooltip ? undefined : 'auto',
         pointerEvents: interactive ? undefined : 'none',
+        ...(jm.adapter ? { animation: 'none' } : {}),
         ...extraStyle,
       }}
     >
       {children}
-    </div>,
+    </LayerEl>,
     host,
   );
 }
@@ -976,7 +1035,7 @@ const title = { fontSize: 14, lineHeight: 1.3, letterSpacing: '-.025em', fontWei
 const muted = { fontSize: 12, lineHeight: 1.45, color: 'var(--juice-soft)' } as const;
 const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: 11, fontVariantNumeric: 'tabular-nums' } as const;
 const header = { ...between, padding: '2px 4px' } as const;
-const well = { borderRadius: 'var(--juice-r-inner)', background: 'var(--juice-w6)' } as const;
+const well = { borderRadius: 'var(--juice-r-control)', background: 'var(--juice-w6)', boxShadow: 'var(--juice-well-inset)' } as const;
 const stack = { display: 'grid', gap: 6 } as const;
 
 const demoPlacements = [
@@ -1037,7 +1096,7 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
               {...props}
               ref={setAnchor}
               className="j-chip"
-              style={{ height: 32, borderRadius: 10, paddingInline: 12, background: 'var(--fill-on)', color: 'var(--fill-slab)' }}
+              style={{ height: 32, borderRadius: 'var(--juice-r-control)', paddingInline: 12, background: 'var(--fill-on)', color: 'var(--fill-slab)' }}
               type="button"
               aria-haspopup="dialog"
               aria-expanded={open}
@@ -1431,7 +1490,7 @@ export function BreadcrumbSelect<T extends string = string>({
   );
 }
 
-const organizations = ['Acme Org', 'Field Labs'] as const;
+const organizations = ['Northstar Lab', 'Field Labs'] as const;
 const projects = ['Core UI', 'Pattern Library', 'Design System'] as const;
 
 export function BreadcrumbDropdownBar({ id = 'breadcrumb-dropdown-bar' }: { id?: string } = {}) {

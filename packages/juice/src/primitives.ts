@@ -6,6 +6,7 @@
  * synthesizer, and runtime Agent Bridge — with zero demo/showcase *Kit fixtures.
  */
 
+/** @deprecated Import sound utilities from @tokenroll/juice/sound. */
 export * from './sound.ts';
 export * from './behaviors.tsx';
 
@@ -286,3 +287,58 @@ export {
   type SourceChipProps,
   type SourceListProps,
 } from './components-ai-kit.tsx';
+
+// Website navigation, layout, calendar, rich content, social & data primitives
+export {
+  SiteHeader,
+  SiteFooter,
+  CalendarRangePicker,
+  MultiSelect,
+  StepWizard,
+  Carousel,
+  type SiteHeaderLink,
+  type SiteHeaderProps,
+  type SiteFooterLink,
+  type SiteFooterColumn,
+  type SiteFooterProps,
+  type DateRange,
+  type CalendarRangePickerProps,
+  type MultiSelectOption,
+  type MultiSelectProps,
+  type StepWizardData,
+  type StepWizardProps,
+  type CarouselSlide,
+  type CarouselProps,
+} from './components-web-blocks.tsx';
+
+export {
+  RichTextEditor,
+  CommentThread,
+  ActivityTimeline,
+  AreaChart,
+  NotificationCenter,
+  type MarkdownFormat,
+  type RichTextEditorProps,
+  type ThreadComment,
+  type CommentThreadProps,
+  type ActivityKind,
+  type TimelineEvent,
+  type ActivityTimelineProps,
+  type ChartPeriod,
+  type AreaChartPoint,
+  type AreaChartSeries,
+  type AreaChartProps,
+  type InboxNotification,
+  type NotificationCenterProps,
+} from './components-web-content.tsx';
+
+export {
+  Beam, ThinkingOrb, VoiceGlow, VoiceWords, WorkingArc,
+  type BeamProps, type ThinkingOrbProps, type VoiceGlowProps, type VoiceWordsProps, type WorkingArcProps,
+  type AmbientPaint, type ThinkingOrbState, type VoiceGlowState, type VoiceWordsMode,
+} from './components-ambient-ai.tsx';
+
+export {
+  Rating, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput,
+  type RatingProps, type ButtonGroupProps,
+} from './components-app-patterns.tsx';

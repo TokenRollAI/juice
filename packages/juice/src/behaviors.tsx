@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -32,6 +33,7 @@ import {
   type Ref,
   type SyntheticEvent,
 } from 'react';
+import { BUILT_IN_MOTION_ADAPTER, useHostMotionReduced } from './motion-runtime.tsx';
 import { clsx } from 'clsx';
 import {
   isJuiceSoundEnabled,
@@ -91,7 +93,7 @@ export function JuiceProvider({
   defaultTheme = 'light',
   defaultFill = 'slab',
   defaultSound,
-  defaultAnimate = true,
+  defaultAnimate,
   theme: controlledTheme,
   fill: controlledFill,
   sound: controlledSound,
@@ -108,14 +110,14 @@ export function JuiceProvider({
         ? defaultSound
         : parentCtx !== null
           ? parentCtx.sound
-          : isJuiceSoundEnabled(),
+          : false,
   );
-  const [internalAnimate, setInternalAnimate] = useState<boolean>(defaultAnimate);
+  const [internalAnimate, setInternalAnimate] = useState(defaultAnimate);
 
   const theme = controlledTheme ?? internalTheme;
   const fill = controlledFill ?? internalFill;
   const sound = controlledSound ?? internalSound;
-  const animate = controlledAnimate ?? internalAnimate;
+  const animate = controlledAnimate ?? internalAnimate ?? parentCtx?.animate ?? true;
 
   useEffect(() => {
     if (parentCtx === null || controlledSound !== undefined || defaultSound !== undefined) {
@@ -509,22 +511,29 @@ export function useJuiceAgentNode(
 
 export const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
+let motionMedia: MediaQueryList | undefined;
+const reducedListeners = new Set<() => void>();
+const notifyMotionChange = () => reducedListeners.forEach(listener => listener());
+
+function getMotionMedia() {
+  return motionMedia ??= typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce)');
+}
+
+function subscribeReduced(listener: () => void) {
+  const media = getMotionMedia();
+  if (!reducedListeners.size) media?.addEventListener('change', notifyMotionChange);
+  reducedListeners.add(listener);
+  return () => {
+    reducedListeners.delete(listener);
+    if (!reducedListeners.size) media?.removeEventListener('change', notifyMotionChange);
+  };
+}
+
+const reducedSnapshot = () => getMotionMedia()?.matches ?? false;
+const serverReducedSnapshot = () => false;
+
 export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReduced(media.matches);
-    sync();
-    media.addEventListener?.('change', sync);
-    return () => media.removeEventListener?.('change', sync);
-  }, []);
-
-  return reduced;
+  return useSyncExternalStore(subscribeReduced, reducedSnapshot, serverReducedSnapshot);
 }
 
 export type RenderProp<P = Record<string, unknown>> = ReactElement | ((props: P) => ReactElement);
@@ -640,4 +649,132 @@ export function renderSlottedElement<E extends HTMLElement = HTMLElement>(
   merged.ref = composeRefs(childRef, ref);
 
   return cloneElement(element, merged);
+}
+
+// ---------------------------------------------------------------------------
+// 6. Calibrated Spring Physics, Optional Motion Adapter & Tactile Press Hook
+// ---------------------------------------------------------------------------
+
+/** Silky deceleration curve used for smooth opacity/fade/exit tweens. */
+export const JUICE_EASE = [0.22, 1, 0.36, 1] as const;
+
+/**
+ * Calibrated Juice tactile spring presets (plain objects — zero runtime
+ * dependency on `motion`, directly consumable by `motion/react` or custom engines).
+ * Tuned for smooth, organic, Apple/Family-grade deceleration without stiffness or buzz.
+ */
+export const JUICE_SPRINGS = {
+  /** Responsive button release, chip toggle, icon swap */
+  snappy: { type: 'spring' as const, stiffness: 320, damping: 27, mass: 0.9 },
+  /** Buttery magnetic pill `layoutId` glide, segmented control, tabs, switch thumb */
+  tactile: { type: 'spring' as const, stiffness: 260, damping: 25, mass: 0.95 },
+  /** Cushioned organic bounce for rating stars, orbs, playful micro-detents */
+  bouncy: { type: 'spring' as const, stiffness: 280, damping: 20, mass: 0.9 },
+  /** Gentle, breathable drawers, dialogs, and floating popovers with zero overshoot */
+  sheet: { type: 'spring' as const, stiffness: 220, damping: 27, mass: 0.96 },
+  /** Liquid morph cards, layout height shifts, accordion reveals, step slides */
+  fluid: { type: 'spring' as const, stiffness: 190, damping: 25, mass: 1.0 },
+  /** Deterministic 0ms settle for `animate={false}` and `prefers-reduced-motion` */
+  instant: { duration: 0 as const },
+} as const;
+
+export type JuiceSpringPreset = keyof typeof JUICE_SPRINGS;
+
+export type JuiceMotionAdapter = {
+  div: ComponentType<any>;
+  span: ComponentType<any>;
+  button: ComponentType<any>;
+  path?: ComponentType<any>;
+  AnimatePresence: ComponentType<any>;
+  LayoutGroup: ComponentType<any>;
+};
+
+export const JuiceMotionAdapterContext = createContext<JuiceMotionAdapter | null>(null);
+
+export type JuiceMotionRuntime = {
+  enabled: boolean;
+  active: boolean;
+  adapter: JuiceMotionAdapter;
+  /** Returns a calibrated spring preset, automatically collapsing to `{ duration: 0 }` when motion is off. */
+  spring: (preset?: JuiceSpringPreset) => Record<string, unknown>;
+};
+
+export function useJuiceMotion(): JuiceMotionRuntime {
+  const adapter = useContext(JuiceMotionAdapterContext) ?? BUILT_IN_MOTION_ADAPTER;
+  const { animate } = useJuice();
+  const reducedMotion = usePrefersReducedMotion();
+  const hostReduced = useHostMotionReduced();
+  const shouldAnimate = animate && hostReduced !== 'always' && (hostReduced === 'never' || !reducedMotion);
+
+  return useMemo(
+    () => ({
+      enabled: true,
+      active: shouldAnimate,
+      adapter,
+      spring: (preset: JuiceSpringPreset = 'tactile') =>
+        shouldAnimate ? JUICE_SPRINGS[preset] : JUICE_SPRINGS.instant,
+    }),
+    [adapter, shouldAnimate],
+  );
+}
+
+export type UseJuicePressOptions = {
+  /** Procedural Web Audio voice fired on pointer down / keyboard press, or `false` to silence. */
+  sound?: JuiceSoundName | false;
+  disabled?: boolean;
+  onPressStart?: () => void;
+  onPressEnd?: () => void;
+};
+
+/**
+ * Framework-friendly tactile enhancer hook: injects instant pointer-down
+ * depression (`data-pressed="true"`), keyboard Space/Enter feedback, and
+ * frame-aligned procedural sound onto ANY `<button>`, shadcn/Radix trigger, or `motion.button`.
+ */
+export function useJuicePress({
+  sound = false,
+  disabled = false,
+  onPressStart,
+  onPressEnd,
+}: UseJuicePressOptions = {}) {
+  const { playSound } = useJuice();
+  const [pressed, setPressed] = useState(false);
+
+  const start = useCallback(() => {
+    if (disabled) return;
+    setPressed(true);
+    if (sound !== false) playSound(sound);
+    onPressStart?.();
+  }, [disabled, sound, playSound, onPressStart]);
+
+  const end = useCallback(() => {
+    setPressed((prev) => {
+      if (prev) onPressEnd?.();
+      return false;
+    });
+  }, [onPressEnd]);
+
+  const pressProps = useMemo(
+    () => ({
+      'data-pressed': pressed ? ('true' as const) : undefined,
+      onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+        if (event.button !== 0 || disabled) return;
+        start();
+      },
+      onPointerUp: end,
+      onPointerLeave: end,
+      onPointerCancel: end,
+      onBlur: end,
+      onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (disabled || event.repeat) return;
+        if (event.key === ' ' || event.key === 'Enter') start();
+      },
+      onKeyUp: (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (event.key === ' ' || event.key === 'Enter') end();
+      },
+    }),
+    [pressed, disabled, start, end],
+  );
+
+  return { pressed, pressProps };
 }

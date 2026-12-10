@@ -4,11 +4,15 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
   type CSSProperties,
   type HTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
+  type FocusEvent,
   type InputHTMLAttributes,
   type PointerEvent,
   type ReactNode,
@@ -38,17 +42,19 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { useControllableState, useJuice, useJuiceAgentNode } from './behaviors.tsx';
+import { composeRefs, useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { JuicePortal } from './components-composable.tsx';
+import { useFloatingPosition } from './components-portal-floating.tsx';
 import { Badge, SegmentedControl, Switch } from './components.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const inset = { background: 'var(--juice-w6)', borderRadius: 14, padding: 10 } as const;
+const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
 const muted = { color: 'var(--juice-soft)', fontSize: 12 } as const;
 const heading = { fontSize: 14, fontWeight: 650, letterSpacing: '-0.025em', lineHeight: 1.25 } as const;
 const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: 11, fontVariantNumeric: 'tabular-nums' } as const;
 const header = { ...between, minHeight: 28, paddingInline: 3 } as const;
-const card = { padding: 10, maxWidth: '100%' } as const;
+const card = { padding: 8, maxWidth: '100%' } as const;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -57,6 +63,23 @@ function clamp(value: number, min: number, max: number) {
 type DataAttributes = {
   [key: `data-${string}`]: string | number | boolean | undefined;
 };
+
+function IconSwap({ state, children }: { state: string; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  return (
+    <span aria-hidden="true" style={{ position: 'relative', display: 'inline-grid', width: 16, height: 16, flexShrink: 0 }}>
+      <jm.adapter.AnimatePresence initial={false}>
+        <jm.adapter.span key={state}
+          initial={jm.active ? { scale: 0.7, opacity: 0 } : false}
+          animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.7, opacity: 0 }}
+          transition={{ ...jm.spring('snappy'), opacity: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
+          style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+          {children}
+        </jm.adapter.span>
+      </jm.adapter.AnimatePresence>
+    </span>
+  );
+}
 
 function IconButton({
   label, children, onClick, disabled, primary, pressed, buttonRef, extraProps,
@@ -70,6 +93,7 @@ function IconButton({
   buttonRef?: Ref<HTMLButtonElement>;
   extraProps?: HTMLAttributes<HTMLButtonElement> & DataAttributes;
 }) {
+  const jm = useJuiceMotion();
   const {
     className: extraClassName,
     style: extraStyle,
@@ -81,9 +105,12 @@ function IconButton({
   const resolvedLabel = extraAriaLabel ?? label;
 
   return (
-    <button
+    <jm.adapter.button
       {...restExtra}
       ref={buttonRef}
+      data-motion-press="true"
+      whileTap={jm.active && !disabled ? { scale: 0.94 } : undefined}
+      transition={jm.spring('snappy')}
       type="button"
       className={clsx('j-btn', extraClassName)}
       data-size="xs"
@@ -93,27 +120,30 @@ function IconButton({
       title={extraTitle ?? (restExtra['aria-describedby'] ? undefined : resolvedLabel)}
       style={{ width: 28, height: 28, padding: 0, flexShrink: 0, ...extraStyle }}
       disabled={disabled}
-      onClick={(event) => {
+      onClick={(event: MouseEvent<HTMLButtonElement>) => {
         extraOnClick?.(event);
         if (!event.defaultPrevented) onClick();
       }}
     >
       {children}
-    </button>
+    </jm.adapter.button>
   );
 }
 
 export function ProgressRing({ value, size = 16 }: { value: number; size?: number }) {
+  const jm = useJuiceMotion();
   const percent = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   return (
-    <svg className="j-ring-svg" width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2" opacity=".22" />
-      {percent > 0 && (
-        <circle
-          cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="2"
-          pathLength="100" strokeDasharray={`${percent} 100`} strokeLinecap="round"
-        />
-      )}
+    <svg className="j-ring-svg" width={size} height={size} viewBox="0 0 32 32"
+      role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+      aria-valuetext={`${percent}%`} style={{ transform: 'none' }}>
+      <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".22" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="2.5"
+        transform="rotate(-90 16 16)" pathLength="100" strokeDasharray="100 100"
+        strokeLinecap={percent === 0 ? 'butt' : 'round'}
+        style={{ strokeDashoffset: 100 - percent, transition: jm.active ? 'stroke-dashoffset 220ms ease-out' : 'none' }} />
+      <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fill="currentColor"
+        aria-hidden="true" style={{ ...mono, fontSize: 10, fontWeight: 600 }}>{Math.round(percent)}</text>
     </svg>
   );
 }
@@ -213,13 +243,15 @@ export function CopySnippet({
       onClick={copy}
       style={{ width: 28, padding: 0, flexShrink: 0 }}
     >
-      {status?.copied ? (
-        <Check size={14} aria-hidden="true" />
-      ) : status?.copied === false ? (
-        <AlertCircle size={14} aria-hidden="true" style={{ color: 'var(--juice-danger)' }} />
-      ) : (
-        <Copy size={14} aria-hidden="true" />
-      )}
+      <IconSwap state={status ? (status.copied ? 'copied' : 'error') : 'copy'}>
+        {status?.copied ? (
+          <Check size={14} aria-hidden="true" />
+        ) : status?.copied === false ? (
+          <AlertCircle size={14} aria-hidden="true" style={{ color: 'var(--juice-danger)' }} />
+        ) : (
+          <Copy size={14} aria-hidden="true" />
+        )}
+      </IconSwap>
     </button>
   );
 
@@ -232,7 +264,7 @@ export function CopySnippet({
       data-status={status ? (status.copied ? 'copied' : 'error') : undefined}
       style={{
         position: 'relative',
-        borderRadius: 14,
+        borderRadius: 'var(--juice-r-inner-card)',
         padding: label !== undefined ? '6px 10px 10px' : '7px 8px 7px 11px',
         display: 'grid',
         justifyContent: 'stretch',
@@ -327,6 +359,8 @@ export function MediaTransport({
   style?: CSSProperties;
   children?: ReactNode;
 }) {
+  const jm = useJuiceMotion();
+  const icon = <IconSwap state={playing ? 'pause' : 'play'}>{playing ? <Pause size={13} /> : <Play size={13} />}</IconSwap>;
   const copy = { ...defaultMediaTransportLabels, ...labels };
   const playProps = getButtonProps?.('play');
   const {
@@ -354,8 +388,10 @@ export function MediaTransport({
           <ChevronLeft size={15} aria-hidden="true" />
         </IconButton>
         {primaryLabel !== undefined ? (
-          <button
+          <jm.adapter.button
             {...restPlayProps}
+            data-motion-press="true" whileTap={jm.active ? { scale: 0.94 } : undefined}
+            transition={jm.spring('snappy')}
             ref={primaryButtonRef}
             type="button"
             className={clsx('j-btn', playClassName)}
@@ -364,14 +400,14 @@ export function MediaTransport({
             aria-label={resolvedPlayLabel}
             title={playTitle ?? (restPlayProps['aria-describedby'] ? undefined : resolvedPlayLabel)}
             style={{ height: 28, paddingInline: 10, gap: 5, flexShrink: 0, ...playStyle }}
-            onClick={(event) => {
+            onClick={(event: MouseEvent<HTMLButtonElement>) => {
               playOnClick?.(event);
               if (!event.defaultPrevented) onTogglePlay();
             }}
           >
-            {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+            {icon}
             <span>{primaryLabel}</span>
-          </button>
+          </jm.adapter.button>
         ) : (
           <IconButton
             label={resolvedPlayLabel}
@@ -380,7 +416,7 @@ export function MediaTransport({
             buttonRef={primaryButtonRef}
             extraProps={playProps}
           >
-            {playing ? <Pause size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}
+            {icon}
           </IconButton>
         )}
         <IconButton label={copy.next} disabled={!canGoNext} onClick={onNext} extraProps={getButtonProps?.('next')}>
@@ -448,6 +484,8 @@ export function StepTimeline({
   className?: string;
   style?: CSSProperties;
 }) {
+  const jm = useJuiceMotion();
+  const dotId = useId();
   const copy = { ...defaultStepTimelineLabels, ...labels };
   const track = useRef<HTMLDivElement>(null);
   const active = useRef<HTMLButtonElement>(null);
@@ -487,6 +525,11 @@ export function StepTimeline({
         const plainStepText =
           typeof stepLabel === 'string' || typeof stepLabel === 'number' ? String(stepLabel) : undefined;
 
+        const activeDot = isActive && (
+          <jm.adapter.span aria-hidden="true" layoutId={jm.active ? dotId : undefined}
+            transition={jm.spring('tactile')}
+            style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }} />
+        );
         if (compactInactive) {
           return (
             <button
@@ -524,6 +567,7 @@ export function StepTimeline({
                 />
               )}
               <span style={{ ...row, gap: 5, position: 'relative', zIndex: 1 }}>
+                {activeDot}
                 {numberText !== '' && <span style={mono}>{numberText}</span>}
                 {isDone && <Check size={10} aria-label={copy.completed} />}
                 {isActive && <span>{stepLabel}</span>}
@@ -567,6 +611,7 @@ export function StepTimeline({
             )}
             <span style={{ ...row, ...mono, width: '100%', justifyContent: 'space-between', position: 'relative', zIndex: 1 }}>
               <span style={{ ...row, gap: 4 }}>
+                {activeDot}
                 {numberText}
                 {rich?.badge}
               </span>
@@ -697,7 +742,7 @@ export function useIdleVisibility(
 
     scheduleFade();
     const events = activityRef
-      ? (['pointerenter', 'pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const)
+      ? (['focusin', 'pointerenter', 'pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const)
       : (['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'] as const);
     for (const eventName of events) {
       target.addEventListener(eventName, onActivity, { passive: true });
@@ -721,7 +766,7 @@ export function IdleAutoHideBar({
   activityRef,
   className,
   style,
-  inactiveOpacity = 0.18,
+  inactiveOpacity = 0,
   onVisibilityChange,
   pointerEventsWhenHidden,
 }: {
@@ -735,10 +780,11 @@ export function IdleAutoHideBar({
   onVisibilityChange?: (visible: boolean) => void;
   pointerEventsWhenHidden?: boolean;
 }) {
-  const { animate } = useJuice();
+  const jm = useJuiceMotion();
   const bar = useRef<HTMLDivElement>(null);
   const [focusedWithin, setFocusedWithin] = useState(false);
-  const { visible, poke } = useIdleVisibility(idle && !focusedWithin, delay, activityRef ?? bar);
+  const wakeTarget = activityRef ?? (pointerEventsWhenHidden === false ? undefined : bar);
+  const { visible, poke } = useIdleVisibility(idle && !focusedWithin, delay, wakeTarget);
   const onVisibilityChangeRef = useRef(onVisibilityChange);
   onVisibilityChangeRef.current = onVisibilityChange;
   const previousVisible = useRef<boolean | undefined>(undefined);
@@ -750,46 +796,30 @@ export function IdleAutoHideBar({
     }
   }, [visible]);
 
-  const resolvedInactiveOpacity = Number.isFinite(inactiveOpacity) ? clamp(inactiveOpacity, 0, 1) : 0.18;
-  const disablePointerEvents =
-    !visible &&
-    (pointerEventsWhenHidden !== undefined
-      ? !pointerEventsWhenHidden
-      : resolvedInactiveOpacity === 0 && Boolean(activityRef));
+  const hiddenOpacity = Number.isFinite(inactiveOpacity) ? clamp(inactiveOpacity, 0, 1) : 0;
+  const { position = 'absolute', bottom = 10, left = '50%', right, top, translate = '-50% 0', zIndex, ...barStyle } = style ?? {};
 
   return (
-    <div
-      ref={bar}
-      className={clsx('j-transport-bar', className)}
-      data-idle={!visible}
-      onPointerEnter={() => {
-        if (idle) poke();
+    <div ref={bar}
+      role="group" aria-label="Playback controls" tabIndex={visible ? -1 : 0}
+      onPointerEnter={poke} onPointerMove={poke}
+      onFocusCapture={() => { setFocusedWithin(true); poke(); }}
+      onBlurCapture={(event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocusedWithin(false);
       }}
-      onPointerMove={() => {
-        if (idle) poke();
-      }}
-      onFocusCapture={() => setFocusedWithin(true)}
-      onBlurCapture={(event) => {
-        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
-          setFocusedWithin(false);
-        }
-      }}
-      style={{
-        position: 'absolute',
-        bottom: 10,
-        left: '50%',
-        translate: '-50% 0',
-        borderRadius: 999,
-        whiteSpace: 'nowrap',
-        background: 'var(--fill-slab)',
-        boxShadow: '0 0 0 1px var(--juice-edge)',
-        opacity: visible ? 1 : resolvedInactiveOpacity,
-        pointerEvents: disablePointerEvents ? 'none' : undefined,
-        transition: animate ? 'opacity 180ms ease' : undefined,
-        ...style,
-      }}
-    >
-      {children}
+      style={{ position, bottom, left, right, top, translate, zIndex,
+        pointerEvents: !visible && (pointerEventsWhenHidden === false || (activityRef && !pointerEventsWhenHidden)) ? 'none' : undefined }}>
+      <jm.adapter.div className={clsx('j-transport-bar', className)}
+        data-idle={!visible} inert={!visible} initial={false}
+        animate={{ y: visible ? 0 : 8, opacity: visible ? 1 : hiddenOpacity }}
+        transition={jm.spring('snappy')}
+        style={{
+          borderRadius: 999, whiteSpace: 'nowrap', background: 'var(--fill-slab)',
+          boxShadow: '0 0 0 1px var(--juice-edge)', ...barStyle,
+          pointerEvents: visible ? barStyle.pointerEvents : 'none',
+        }}>
+        {children}
+      </jm.adapter.div>
     </div>
   );
 }
@@ -939,6 +969,23 @@ export function CornerSnapOrb({
   onLostPointerCapture,
   ...rest
 }: CornerSnapOrbProps) {
+  const jm = useJuiceMotion();
+  const orbRef = useRef<HTMLButtonElement>(null);
+  const mergedRef = useMemo(() => composeRefs(orbRef, buttonRef ?? ref), [buttonRef, ref]);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    const button = orbRef.current;
+    if (!button) return;
+    const { stage } = getStageMetrics(button);
+    const measure = () => {
+      const { width, height } = getStageMetrics(button);
+      setStageSize(previous => previous?.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    if (stage) observer?.observe(stage);
+    return () => observer?.disconnect();
+  }, []);
   const resolvedOrbWidth = Number.isFinite(orbWidthProp) ? Math.max(24, orbWidthProp) : defaultOrbWidth;
   const resolvedOrbHeight = Number.isFinite(orbHeightProp) ? Math.max(24, orbHeightProp) : defaultOrbHeight;
   const resolvedCornerInset = insetProp !== undefined && Number.isFinite(insetProp) ? Math.max(0, insetProp) : cornerInset;
@@ -962,28 +1009,12 @@ export function CornerSnapOrb({
     if (event.defaultPrevented || !event.isPrimary || event.button !== 0) return;
     skipClick.current = false;
     const orb = event.currentTarget;
-    const { width: stageW, height: stageH } = getStageMetrics(orb);
-    const spanX = Math.max(0, stageW - resolvedOrbWidth - resolvedFreeInset * 2);
-    const spanY = Math.max(0, stageH - resolvedOrbHeight - resolvedFreeInset * 2);
-    const fallbackLeft =
-      mode === 'free'
-        ? resolvedFreeInset + clampedFree.x * spanX
-        : horizontal === 'left'
-          ? resolvedCornerInset
-          : Math.max(0, stageW - resolvedOrbWidth - resolvedCornerInset);
-    const fallbackTop =
-      mode === 'free'
-        ? resolvedFreeInset + clampedFree.y * spanY
-        : vertical === 'top'
-          ? resolvedCornerInset
-          : Math.max(0, stageH - resolvedOrbHeight - resolvedCornerInset);
-
     drag.current = {
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      left: orb.offsetLeft || fallbackLeft,
-      top: orb.offsetTop || fallbackTop,
+      left: orb.offsetLeft,
+      top: orb.offsetTop,
       moved: false,
     };
     orb.setPointerCapture?.(event.pointerId);
@@ -1049,28 +1080,23 @@ export function CornerSnapOrb({
   const resolvedTitle =
     title ?? (mode === 'free' ? 'Drag to reposition or use the arrow keys' : 'Drag to a corner or use the arrow keys');
 
-  const computedLeft =
-    dragPixels?.left ??
-    (mode === 'free'
-      ? `calc(${resolvedFreeInset}px + ${clampedFree.x} * (100% - ${resolvedOrbWidth + resolvedFreeInset * 2}px))`
-      : horizontal === 'left'
-        ? resolvedCornerInset
-        : `calc(100% - ${resolvedOrbWidth + resolvedCornerInset}px)`);
-
-  const computedTop =
-    dragPixels?.top ??
-    (mode === 'free'
-      ? `calc(${resolvedFreeInset}px + ${clampedFree.y} * (100% - ${resolvedOrbHeight + resolvedFreeInset * 2}px))`
-      : vertical === 'top'
-        ? resolvedCornerInset
-        : `calc(100% - ${resolvedOrbHeight + resolvedCornerInset}px)`);
+  const pad = mode === 'free' ? resolvedFreeInset : resolvedCornerInset;
+  const x = mode === 'free' ? clampedFree.x : horizontal === 'left' ? 0 : 1;
+  const y = mode === 'free' ? clampedFree.y : vertical === 'top' ? 0 : 1;
+  const left = stageSize ? pad + x * Math.max(0, stageSize.width - resolvedOrbWidth - pad * 2)
+    : `calc(${pad}px + ${x} * (100% - ${resolvedOrbWidth + pad * 2}px))`;
+  const top = stageSize ? pad + y * Math.max(0, stageSize.height - resolvedOrbHeight - pad * 2)
+    : `calc(${pad}px + ${y} * (100% - ${resolvedOrbHeight + pad * 2}px))`;
 
   return (
-    <button
+    <jm.adapter.button
       {...rest}
       type="button"
       className={clsx('j-drag-orb', className)}
-      ref={buttonRef ?? ref}
+      ref={mergedRef}
+      initial={false}
+      animate={{ left: dragPixels?.left ?? style?.left ?? left, top: dragPixels?.top ?? style?.top ?? top }}
+      transition={jm.spring(dragPixels ? 'instant' : mode === 'corners' ? 'bouncy' : 'tactile')}
       title={resolvedTitle}
       aria-label={ariaLabel}
       aria-expanded={expanded}
@@ -1083,22 +1109,22 @@ export function CornerSnapOrb({
         height: resolvedOrbHeight,
         justifyContent: 'center',
         touchAction: 'none',
-        left: computedLeft,
-        top: computedTop,
+        transform: jm.active ? undefined : 'none',
         ...style,
+        transition: 'none',
       }}
       onPointerDown={startDrag}
       onPointerMove={moveDrag}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       onLostPointerCapture={finishDrag}
-      onClick={(event) => {
+      onClick={(event: MouseEvent<HTMLButtonElement>) => {
         onClick?.(event);
         if (event.defaultPrevented) return;
         if (event.detail === 0 || !skipClick.current) onActivate();
         skipClick.current = false;
       }}
-      onKeyDown={(event) => {
+      onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
         onKeyDown?.(event);
         if (event.defaultPrevented) return;
         if (mode === 'free') {
@@ -1133,7 +1159,7 @@ export function CornerSnapOrb({
       }}
     >
       {children}
-    </button>
+    </jm.adapter.button>
   );
 }
 
@@ -1256,6 +1282,7 @@ export function TaskProgressCard({
   cancelButtonProps?: HTMLAttributes<HTMLButtonElement> & DataAttributes;
   children?: ReactNode;
 }) {
+  const jm = useJuiceMotion();
   const percent = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   const {
     className: cancelClassName,
@@ -1264,9 +1291,9 @@ export function TaskProgressCard({
   } = cancelButtonProps ?? {};
 
   return (
-    <div style={{ ...inset, display: 'grid', gap: 8 }}>
+    <jm.adapter.div layout={jm.active ? 'position' : false} transition={jm.spring('fluid')} style={{ ...inset, display: 'grid', gap: 8 }}>
       <div style={between}>
-        <span role="status" style={heading}>{step} · {percent}%</span>
+        <span role="status" style={{ ...heading, fontVariantNumeric: 'tabular-nums' }}>{step} · {percent}%</span>
         {(onCancel || onRetry) && (
           <div style={row}>
             {onCancel && (
@@ -1306,18 +1333,55 @@ export function TaskProgressCard({
         aria-valuenow={percent}
         style={{ height: 5, borderRadius: 999, background: 'var(--juice-w12)' }}
       >
-        <div style={{ width: `${percent}%`, height: '100%', borderRadius: 'inherit', background: 'var(--fill-on)', transition: 'width 160ms ease' }} />
+        <jm.adapter.div initial={false} animate={{ width: `${percent}%` }} transition={jm.spring('fluid')} style={{ height: '100%', borderRadius: 'inherit', background: 'var(--fill-on)' }} />
       </div>
       {children}
-    </div>
+    </jm.adapter.div>
   );
 }
 
 const frameTotal = 5;
 type Job = { status: 'idle' | 'running' | 'complete' | 'canceled'; frame: number };
 
+function TaskMenuPopover({ id, trigger, onDismiss, children }: {
+  id: string;
+  trigger: RefObject<HTMLButtonElement | null>;
+  onDismiss: (restoreFocus: boolean) => void;
+  children: ReactNode;
+}) {
+  const jm = useJuiceMotion();
+  const panel = useRef<HTMLDivElement>(null);
+  useFloatingPosition(true, trigger, panel, 'bottom-end', 6);
+  useIsomorphicLayoutEffect(() => { panel.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const doc = panel.current?.ownerDocument;
+    const outside = (event: globalThis.PointerEvent) => {
+      const target = event.target as Node;
+      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onDismiss(false);
+    };
+    doc?.addEventListener('pointerdown', outside, true);
+    return () => doc?.removeEventListener('pointerdown', outside, true);
+  }, [onDismiss, trigger]);
+
+  return (
+    <jm.adapter.div ref={panel} id={id} role="region" aria-label="Export details" tabIndex={-1}
+      initial={jm.active ? { y: -4, opacity: 0, scale: 0.985 } : false}
+      animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -3, opacity: 0 }}
+      transition={jm.spring('snappy')}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'Escape') { event.preventDefault(); onDismiss(true); }
+      }}
+      style={{ position: 'fixed', zIndex: 1002, width: 'min(310px, calc(100vw - 16px))',
+        maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto', borderRadius: 'var(--juice-r-inner-card)',
+        background: 'var(--fill-slab)', boxShadow: 'var(--juice-shadow-pop)' }}>
+      {children}
+    </jm.adapter.div>
+  );
+}
+
 export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: string } = {}) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -1354,10 +1418,10 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
 
   const triggerLabel = { idle: 'Start export', running: 'Exporting', complete: 'Export complete', canceled: 'Export canceled' }[status];
   const progressLabel = status === 'complete' ? 'All frames recorded' : status === 'canceled' ? 'Export canceled' : frame === 0 ? 'Preparing frames' : `Recording frame ${frame} / ${frameTotal}`;
-  const closeDetails = () => {
+  const closeDetails = useCallback((restoreFocus = true) => {
     setOpen(false);
-    trigger.current?.focus();
-  };
+    if (restoreFocus) trigger.current?.focus();
+  }, []);
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
@@ -1365,10 +1429,11 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
         <strong style={heading}>Frame export</strong>
         <button
           ref={trigger} type="button" className="j-btn" data-size="sm" data-variant={status === 'idle' ? 'primary' : 'secondary'}
+          aria-label={running ? `${triggerLabel} · ${percent}%` : triggerLabel}
           aria-expanded={open} aria-controls={open ? panelId : undefined}
           onClick={() => status === 'idle' ? startJob() : setOpen((value) => !value)}
         >
-          <ProgressRing value={percent} /> {triggerLabel}{running && ` · ${percent}%`}
+          <ProgressRing value={percent} size={28} /> {triggerLabel}{running && ` · ${percent}%`}
         </button>
       </div>
       <div role="img" aria-label={`Frame sequence, ${frame} of ${frameTotal} recorded`} style={{ ...inset, display: 'flex', gap: 3, padding: 6 }}>
@@ -1388,21 +1453,25 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
           );
         })}
       </div>
-      {open && (
-        <div id={panelId} role="region" aria-label="Export details" onKeyDown={(event) => { if (event.key === 'Escape') closeDetails(); }}>
-          <TaskProgressCard
-            step={progressLabel} value={percent}
-            onCancel={running ? cancelJob : undefined}
-            onRetry={running ? undefined : startJob}
-            retryLabel={status === 'complete' ? 'Run again' : 'Retry'}
-          >
-            <div style={between}>
-              <span style={muted}>{running && 'You can close this panel during export.'}</span>
-              <IconButton label="Close export details" onClick={closeDetails}><X size={14} /></IconButton>
-            </div>
-          </TaskProgressCard>
+      <JuicePortal>
+        <div inert={!open} style={{ display: 'contents' }}>
+          <jm.adapter.AnimatePresence initial={false}>
+            {open && <TaskMenuPopover key="details" id={panelId} trigger={trigger} onDismiss={closeDetails}>
+              <TaskProgressCard
+                step={progressLabel} value={percent}
+                onCancel={running ? cancelJob : undefined}
+                onRetry={running ? undefined : startJob}
+                retryLabel={status === 'complete' ? 'Run again' : 'Retry'}
+              >
+                <div style={between}>
+                  <span style={muted}>{running && 'You can close this panel during export.'}</span>
+                  <IconButton label="Close export details" onClick={closeDetails}><X size={14} /></IconButton>
+                </div>
+              </TaskProgressCard>
+            </TaskMenuPopover>}
+          </jm.adapter.AnimatePresence>
         </div>
-      )}
+      </JuicePortal>
     </div>
   );
 }
@@ -1411,6 +1480,7 @@ const command = 'npx create-juice-app@latest --template studio';
 const shareUrl = 'https://juice-ui.dev/share/v03';
 
 export function CopySnippetFlash({ id = 'copy-snippet-flash' }: { id?: string } = {}) {
+  const jm = useJuiceMotion();
   const [flash, setFlash] = useState<{ code: string }>();
   const copyCommand = useRef<HTMLButtonElement>(null);
   const copyShareUrl = useRef<HTMLButtonElement>(null);
@@ -1433,11 +1503,19 @@ export function CopySnippetFlash({ id = 'copy-snippet-flash' }: { id?: string } 
       <div style={header}>
         <strong style={heading}>Setup snippets</strong>
         <span aria-hidden="true">
-          {flash && <Badge tone="ok"><Check size={12} /> {flash.code === command ? 'Command copied' : 'URL copied'}</Badge>}
+          <jm.adapter.AnimatePresence initial={false}>
+            {flash && (
+              <jm.adapter.span key={flash.code} initial={jm.active ? { opacity: 0, y: 3 } : false}
+                animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                transition={jm.spring('snappy')} style={{ display: 'inline-flex' }}>
+                <Badge tone="ok"><Check size={12} /> {flash.code === command ? 'Command copied' : 'URL copied'}</Badge>
+              </jm.adapter.span>
+            )}
+          </jm.adapter.AnimatePresence>
         </span>
       </div>
-      <CopySnippet code={command} label="command" onCopied={onCopied} copyButtonRef={copyCommand} />
-      <CopySnippet code={shareUrl} label="share URL" onCopied={onCopied} copyButtonRef={copyShareUrl} />
+      <CopySnippet code={command} label="command" onCopied={onCopied} onCopyError={() => setFlash(undefined)} copyButtonRef={copyCommand} />
+      <CopySnippet code={shareUrl} label="share URL" onCopied={onCopied} onCopyError={() => setFlash(undefined)} copyButtonRef={copyShareUrl} />
     </div>
   );
 }
@@ -1449,6 +1527,8 @@ export type MaskedSecretFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>,
   error?: string;
   revealLabel?: string;
   hideLabel?: string;
+  /** Show an explicit copy action for the current input value. */
+  copyLabel?: string;
   revealed?: boolean;
   defaultRevealed?: boolean;
   onRevealedChange?: (revealed: boolean) => void;
@@ -1462,6 +1542,7 @@ export function MaskedSecretField({
   error,
   revealLabel = 'Show secret',
   hideLabel = 'Hide secret',
+  copyLabel,
   revealed: controlledRevealed,
   defaultRevealed = false,
   onRevealedChange,
@@ -1471,6 +1552,22 @@ export function MaskedSecretField({
   autoComplete = 'off',
   ...rest
 }: MaskedSecretFieldProps) {
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const mergedRef = useMemo(() => composeRefs(fieldRef, ref), [ref]);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const attempt = useRef(0);
+  useEffect(() => {
+    if (copyState === 'idle') return;
+    const timer = window.setTimeout(() => setCopyState('idle'), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copyState]);
+  const copyValue = async () => {
+    const value = fieldRef.current?.value;
+    if (!value) return;
+    const request = ++attempt.current;
+    const result = await writeClipboard(value);
+    if (request === attempt.current && fieldRef.current?.value === value) setCopyState(result.ok ? 'copied' : 'error');
+  };
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const [revealed, setRevealed] = useControllableState({
@@ -1502,8 +1599,13 @@ export function MaskedSecretField({
         <KeyRound size={14} aria-hidden="true" style={{ color: 'var(--juice-mute)', flexShrink: 0 }} />
         <input
           {...rest}
-          ref={ref}
+          ref={mergedRef}
           id={inputId}
+          onInput={(event) => {
+            attempt.current++;
+            setCopyState('idle');
+            rest.onInput?.(event);
+          }}
           type={revealed ? 'text' : 'password'}
           className={clsx('j-input-el', className)}
           disabled={disabled}
@@ -1525,9 +1627,15 @@ export function MaskedSecretField({
           style={{ width: 24, height: 24, padding: 0, flexShrink: 0 }}
           onClick={() => setRevealed(!revealed)}
         >
-          {revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+          <IconSwap state={revealed ? 'revealed' : 'masked'}>{revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}</IconSwap>
         </button>
+        {copyLabel && <IconButton label={copyLabel} disabled={disabled} onClick={copyValue}>
+          <IconSwap state={copyState}>{copyState === 'copied' ? <Check size={14} /> : copyState === 'error' ? <AlertCircle size={14} /> : <Copy size={14} />}</IconSwap>
+        </IconButton>}
       </div>
+      {copyLabel && <span role="status" style={copyState === 'error' ? muted : { position: 'absolute', clipPath: 'inset(50%)', width: 1, height: 1, overflow: 'hidden' }}>
+        {copyState === 'copied' ? 'Key copied.' : copyState === 'error' ? 'Could not copy. Select the key and copy it manually.' : ''}
+      </span>}
       {hint !== undefined && (
         <div id={`${inputId}-hint`} className="j-field-hint">
           {hint}
@@ -1571,21 +1679,9 @@ export function MaskedSecretInput({
         onSave(secret);
       }}
     >
-      <div className="j-input-box" style={{ background: 'var(--fill-slab)' }}>
-        <KeyRound size={14} aria-hidden="true" />
-        <input
-          className="j-input-el"
-          ref={input}
-          autoFocus
-          aria-label={label}
-          type="password"
-          autoComplete="new-password"
-          placeholder={label}
-          minLength={5}
-          onInput={(event) => event.currentTarget.setCustomValidity('')}
-          required
-        />
-      </div>
+      <MaskedSecretField ref={input} autoFocus aria-label={label} autoComplete="new-password"
+        placeholder={label} copyLabel="Copy key" minLength={5} required
+        onInput={(event) => event.currentTarget.setCustomValidity('')} />
       <div style={{ ...row, justifyContent: 'flex-end' }}>
         {onCancel && <button type="button" className="j-btn" data-size="xs" data-variant="ghost" onClick={onCancel}>Cancel</button>}
         <button type="submit" className="j-btn" data-size="xs">Save key</button>
@@ -1597,7 +1693,7 @@ export function MaskedSecretInput({
 const providers = ['OpenAI', 'ElevenLabs'] as const;
 type Provider = (typeof providers)[number];
 type SaveKeyPayload = { provider: string; rawKey?: string };
-type SecretEntry = { suffix?: string; message?: string };
+type SecretEntry = { suffix?: string; message?: string; status?: 'idle' | 'ok' | 'saved' | 'removed' | 'error' };
 
 function isProvider(value: string): value is Provider {
   return providers.some((provider) => provider === value);
@@ -1605,6 +1701,7 @@ function isProvider(value: string): value is Provider {
 
 export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: string } = {}) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
   const [entries, setEntries] = useState<Record<Provider, SecretEntry>>({
     OpenAI: { suffix: '8f2a' },
     ElevenLabs: { suffix: '4c91' },
@@ -1620,11 +1717,11 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
     }
     const characters = Array.from(rawKey.trim());
     if (characters.length < 5) {
-      setEntries((current) => ({ ...current, [provider]: { ...current[provider], message: 'Enter at least 5 characters.' } }));
+      setEntries((current) => ({ ...current, [provider]: { ...current[provider], status: 'error', message: 'Enter at least 5 characters.' } }));
       return;
     }
     const suffix = characters.slice(-4).join('');
-    setEntries((current) => ({ ...current, [provider]: { suffix, message: 'Key saved.' } }));
+    setEntries((current) => ({ ...current, [provider]: { suffix, status: 'saved', message: 'Key saved.' } }));
     setEditing((current) => current === provider ? null : current);
     if (editing === provider) editButtons.current[provider]?.focus();
     playSound('paid');
@@ -1633,12 +1730,12 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
     if (!isProvider(provider)) return;
     setEntries((current) => {
       if (!current[provider].suffix) return current;
-      return { ...current, [provider]: { ...current[provider], message: '200 OK · 38ms (simulated)' } };
+      return { ...current, [provider]: { ...current[provider], status: 'ok', message: '200 OK · 38ms' } };
     });
   };
   const removeKey = (provider: string) => {
     if (!isProvider(provider)) return;
-    setEntries((current) => ({ ...current, [provider]: { message: 'Key removed.' } }));
+    setEntries((current) => ({ ...current, [provider]: { status: 'removed', message: 'Key removed.' } }));
     setEditing((current) => current === provider ? null : current);
     editButtons.current[provider]?.focus();
   };
@@ -1666,6 +1763,7 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
           setEditing(null);
           editButtons.current[provider]?.focus();
         };
+        const testedOk = entry.status === 'ok';
         return (
           <div key={provider} role="group" aria-label={provider} style={{
             display: 'grid', gap: 7, paddingBlock: 10,
@@ -1675,26 +1773,73 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
               <span style={{ display: 'grid', gap: 3 }}>
                 <strong style={heading}>{provider}</strong>
                 {entry.suffix
-                  ? <code aria-label={`Key ending in ${entry.suffix}`} style={{ ...muted, ...mono, letterSpacing: '0.08em' }}>••••{entry.suffix}</code>
-                  : <span style={muted}>No key saved</span>}
+                  ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <code aria-label={`Key ending in ${entry.suffix}`} style={{ ...muted, ...mono, letterSpacing: '0.08em' }}>••••{entry.suffix}</code>
+                      {entry.status === 'saved' && (
+                        <span role="status" style={{ fontSize: 11, fontWeight: 550, color: 'var(--juice-ok-ink, var(--juice-ok))' }}>
+                          Saved
+                        </span>
+                      )}
+                    </span>
+                  )
+                  : (
+                    <span role={entry.status === 'removed' ? 'status' : undefined} style={muted}>
+                      {entry.status === 'removed' ? 'Key removed' : 'No key saved'}
+                    </span>
+                  )}
               </span>
               <div style={row}>
                 <button type="button" ref={(node) => { editButtons.current[provider] = node; }}
                   className="j-btn" data-size="xs" data-variant="secondary"
                   aria-expanded={editing === provider}
                   onClick={() => editing === provider ? closeEditor() : saveKey(provider)}
-                >{editLabel}</button>
+                ><jm.adapter.span aria-hidden="true" initial={false} animate={{ rotate: editing === provider ? -90 : 0 }}
+                    transition={jm.spring('snappy')} style={{ display: 'inline-flex' }}><RotateCcw size={12} /></jm.adapter.span>{editLabel}</button>
                 {entry.suffix && <IconButton label={`Remove ${provider} key`} onClick={() => removeKey(provider)}><Trash2 size={13} /></IconButton>}
               </div>
             </div>
             {editing === provider ? (
-              <MaskedSecretInput label={`New ${provider} key`} onSave={(secret) => saveKey(provider, secret)} onCancel={closeEditor} />
+              <>
+                <MaskedSecretInput label={`New ${provider} key`} onSave={(secret) => saveKey(provider, secret)} onCancel={closeEditor} />
+                {entry.status === 'error' && entry.message && (
+                  <span role="alert" style={{ fontSize: 11.5, color: 'var(--juice-danger-ink, var(--juice-danger))' }}>
+                    {entry.message}
+                  </span>
+                )}
+              </>
             ) : (
-              entry.suffix && <button type="button" className="j-chip" style={{ justifySelf: 'start' }} onClick={() => testConnection(provider)}>
-                <ShieldCheck size={13} /> Test connection
-              </button>
+              entry.suffix && (
+                <button
+                  type="button"
+                  className="j-chip"
+                  data-motion-press={jm.active ? 'true' : undefined}
+                  aria-live="polite"
+                  style={{
+                    justifySelf: 'start',
+                    ...(testedOk
+                      ? {
+                          background: 'var(--juice-ok-tint)',
+                          color: 'var(--juice-ok-ink, var(--juice-ok))',
+                          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--juice-ok) 22%, transparent)',
+                        }
+                      : {}),
+                  }}
+                  onClick={() => testConnection(provider)}
+                >
+                  <jm.adapter.span
+                    key={testedOk ? 'ok' : 'idle'}
+                    initial={jm.active ? { opacity: 0, scale: 0.85 } : false}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={jm.spring('snappy')}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  >
+                    {testedOk ? <Check size={13} aria-hidden="true" /> : <ShieldCheck size={13} aria-hidden="true" />}
+                    <span>{testedOk ? entry.message : 'Test connection'}</span>
+                  </jm.adapter.span>
+                </button>
+              )
             )}
-            {entry.message && <div role="status" style={{ ...muted, lineHeight: 1.4 }}>{entry.message}</div>}
           </div>
         );
       })}

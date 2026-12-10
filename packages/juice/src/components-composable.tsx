@@ -1,9 +1,9 @@
 "use client";
 import {
   createContext, createElement, forwardRef, useCallback, useContext,
-  useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+  version as reactVersion, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
   type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type Context, type CSSProperties,
-  type HTMLAttributes, type KeyboardEvent, type MouseEvent as ReactMouseEvent,
+  type ComponentType, type RefAttributes, type HTMLAttributes, type KeyboardEvent, type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type Ref,
   type RefObject,
 } from 'react';
@@ -18,9 +18,10 @@ import {
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
+  useJuiceMotion,
   type SlottableProps,
 } from './behaviors.tsx';
-import { placeFloating, type FloatingPlacement } from './components-portal-floating.tsx';
+import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 
 type DivProps = HTMLAttributes<HTMLDivElement>;
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
@@ -239,9 +240,34 @@ function LayerRoot({ kind, side, open, defaultOpen = false, onOpenChange, pendin
   );
 }
 
+const PresentLayerContext = createContext<string | null>(null);
+
+function LayerPresence({ children }: { children: ReactNode }) {
+  const layer = useSlot(LayerContext, 'LayerPresence');
+  const owner = useContext(PresentLayerContext);
+  const jm = useJuiceMotion();
+  if (owner === layer.id) return <>{children}</>;
+  const entry = (layer.open || !jm.active) && (
+    <PresentLayerContext.Provider key={layer.id} value={layer.id}>
+      {layer.open && children}
+    </PresentLayerContext.Provider>
+  );
+  return <jm.adapter.AnimatePresence>{entry}</jm.adapter.AnimatePresence>;
+}
+
+// Mount the component that reads layer state inside Presence. Retained exit
+// nodes still observe close/reopen, including when Content is used inline.
+function presentSurface<P extends object>(Surface: ComponentType<P & RefAttributes<HTMLDivElement>>) {
+  return forwardRef<HTMLDivElement, P>(function LayerSurface(props, ref) {
+    return <LayerPresence><Surface {...props as P} ref={ref} /></LayerPresence>;
+  });
+}
+
+// React 18 forwards inert as a custom attribute. React 19 treats it as boolean.
+const inertValue = Number.parseInt(reactVersion, 10) >= 19 ? true : '';
+
 function LayerPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
-  const layer = useSlot(LayerContext, 'Portal');
-  return <JuicePortal open={layer.open} container={container}>{children}</JuicePortal>;
+  return <LayerPresence><JuicePortal container={container}>{children}</JuicePortal></LayerPresence>;
 }
 
 type TriggerProps = ButtonProps & SlottableProps<ButtonProps & { ref?: Ref<HTMLButtonElement> }>;
@@ -403,16 +429,23 @@ function SheetRoot({ side = 'right', ...props }: OpenProps & { side?: Side }) {
   return <LayerRoot kind="sheet" side={side} {...props} />;
 }
 
-function Overlay({ className, style, ...props }: DivProps) {
+function Overlay(props: DivProps) {
+  return <LayerPresence><LayerOverlay {...props} /></LayerPresence>;
+}
+
+function LayerOverlay({ className, style, ...props }: DivProps) {
   const layer = useSlot(LayerContext, 'Overlay');
-  if (!layer.open) return null;
-  const dynamicStyle = layer.depth > 0 ? { zIndex: 1000 + layer.depth * 2, ...style } : style;
+  const jm = useJuiceMotion();
   return (
-    <div
+    <jm.adapter.div
       aria-hidden={props.children == null || undefined}
       {...props}
       className={clsx('j-overlay', className)}
-      style={dynamicStyle}
+      initial={jm.active ? { opacity: 0 } : false}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: jm.active ? 0.22 : 0, ease: [0.22, 1, 0.36, 1] }}
+      style={{ zIndex: 1000 + layer.depth * 2, ...style, animation: 'none', pointerEvents: layer.open ? style?.pointerEvents : 'none' }}
     />
   );
 }
@@ -421,7 +454,7 @@ type ModalContentProps = DivProps & LayerCallbacks & {
   side?: Side;
 };
 
-const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>(function ModalContent(
+const ModalContent = presentSurface<ModalContentProps>(forwardRef<HTMLDivElement, ModalContentProps>(function ModalContent(
   { className, style, side, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props },
   forwardedRef,
 ) {
@@ -429,12 +462,21 @@ const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>(function Moda
   useLayerInteraction(layer, { onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown });
   const [title, setTitle] = useState<string>();
   const [description, setDescription] = useState<string>();
-  if (!layer.open) return null;
+  const jm = useJuiceMotion();
   const edge = side ?? (layer.kind === 'sheet' ? (layer.side ?? 'right') : undefined);
-  const dynamicStyle = layer.depth > 0 ? { zIndex: 1001 + layer.depth * 2, ...style } : style;
+  const offset = edge === 'left' || edge === 'right'
+    ? { x: edge === 'left' ? '-100%' : '100%' }
+    : { y: edge === 'top' ? '-100%' : '100%' };
+  const enter = edge ? offset : { opacity: 0, y: 10, scale: 0.965 };
+  const rest = edge ? { x: '0%', y: '0%' } : { opacity: 1, y: 0, scale: 1 };
+  const leave = edge ? offset : { opacity: 0, y: 6, scale: 0.975 };
   return (
     <LabelContext.Provider value={{ setTitle, setDescription }}>
-      <div
+      <jm.adapter.div
+        initial={jm.active ? enter : false}
+        animate={rest}
+        exit={{ ...leave, transition: { duration: jm.active ? (edge ? 0.24 : 0.18) : 0, ease: edge ? [0.32, 0.72, 0, 1] : [0.22, 1, 0.36, 1] } }}
+        transition={jm.spring('sheet')}
         tabIndex={-1}
         aria-labelledby={props['aria-label'] ? undefined : title}
         aria-describedby={description}
@@ -446,11 +488,18 @@ const ModalContent = forwardRef<HTMLDivElement, ModalContentProps>(function Moda
         data-side={edge}
         aria-busy={layer.pending || undefined}
         className={clsx('j-slab', edge ? 'j-sheet-content' : 'j-dialog-content', className)}
-        style={dynamicStyle}
+        inert={layer.open ? undefined : inertValue}
+        aria-hidden={!layer.open || undefined}
+        style={{
+          zIndex: 1001 + layer.depth * 2,
+          ...(!edge && { translate: '-50% -50%', transform: 'none' }),
+          ...style,
+          animation: 'none',
+        }}
       />
     </LabelContext.Provider>
   );
-});
+}));
 
 function ModalTitle({ id, className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   const { setTitle } = useSlot(LabelContext, 'Title');
@@ -602,7 +651,7 @@ export type PopoverContentProps = DivProps & LayerCallbacks & {
   placement?: FloatingPlacement;
 };
 
-const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
+const PopoverContent = presentSurface<PopoverContentProps>(forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
   { side = 'bottom', align = 'center', sideOffset = 8, placement, className, style,
     onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props },
   forwardedRef,
@@ -613,45 +662,14 @@ const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function 
   const preferred = placement ?? ((align === 'center' ? side : `${side}-${align}`) as FloatingPlacement);
   const { surface, trigger, anchor, open } = layer;
 
-  useIsomorphicLayoutEffect(() => {
-    const target = anchor.current ?? trigger.current;
-    const node = surface.current;
-    if (!open || !node || !target) return;
-    const doc = node.ownerDocument;
-    const win = doc.defaultView;
-    if (!win) return;
-    const position = () => {
-      const { x, y, side: resolvedSide } = placeFloating(
-        target.getBoundingClientRect(),
-        { width: node.offsetWidth, height: node.offsetHeight },
-        { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight },
-        preferred,
-        sideOffset,
-      );
-      node.style.top = `${y}px`;
-      node.style.left = `${x}px`;
-      node.dataset.side = resolvedSide;
-    };
-    position();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
-    observer?.observe(target);
-    observer?.observe(node);
-    win.addEventListener('resize', position);
-    win.addEventListener('scroll', position, true);
-    return () => {
-      observer?.disconnect();
-      win.removeEventListener('resize', position);
-      win.removeEventListener('scroll', position, true);
-    };
-  }, [open, preferred, sideOffset, surface, trigger, anchor]);
-
+  useFloatingPosition(open, anchor, surface, preferred, sideOffset, false, trigger);
+  const jm = useJuiceMotion();
   useLayerInteraction(layer, { onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown });
-  if (!open) return null;
   const dynamicStyle = layer.depth > 0 ? { zIndex: 1001 + layer.depth * 2, ...style } : style;
 
   return (
     <LabelContext.Provider value={{ setTitle, setDescription }}>
-      <div
+      <jm.adapter.div
         role="dialog"
         tabIndex={-1}
         aria-labelledby={props['aria-label'] ? undefined : title}
@@ -660,11 +678,17 @@ const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(function 
         ref={composeRefs(surface, forwardedRef)}
         id={layer.id}
         className={clsx('j-floating-pop', 'j-popover-content', className)}
-        style={dynamicStyle}
+        inert={open ? undefined : inertValue}
+        aria-hidden={!open || undefined}
+        initial={jm.active ? floatingEntrance : false}
+        animate={floatingRest}
+        exit={{ ...floatingEntrance, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
+        transition={jm.spring('sheet')}
+        style={{ ...dynamicStyle, animation: 'none' }}
       />
     </LabelContext.Provider>
   );
-});
+}));
 
 export const Popover = {
   Root: PopoverRoot,
@@ -701,7 +725,7 @@ type MenuContentProps = DivProps & LayerCallbacks & {
   loop?: boolean;
 };
 
-const MenuContent = forwardRef<HTMLDivElement, MenuContentProps>(function MenuContent(
+const MenuContent = presentSurface<MenuContentProps>(forwardRef<HTMLDivElement, MenuContentProps>(function MenuContent(
   { placement, sideOffset = 6, loop = true, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown,
     className, style, ...props },
   forwardedRef,
@@ -712,44 +736,13 @@ const MenuContent = forwardRef<HTMLDivElement, MenuContentProps>(function MenuCo
   const { surface, trigger, open } = layer;
   const typeahead = useRef({ value: '', at: 0 });
 
-  useIsomorphicLayoutEffect(() => {
-    const anchor = trigger.current;
-    const node = surface.current;
-    if (!open || !node || !anchor) return;
-    const doc = node.ownerDocument;
-    const win = doc.defaultView;
-    if (!win) return;
-    const position = () => {
-      const { x, y, side } = placeFloating(
-        anchor.getBoundingClientRect(),
-        { width: node.offsetWidth, height: node.offsetHeight },
-        { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight },
-        preferred,
-        sideOffset,
-      );
-      node.style.top = `${y}px`;
-      node.style.left = `${x}px`;
-      node.dataset.side = side;
-    };
-    position();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
-    observer?.observe(anchor);
-    observer?.observe(node);
-    win.addEventListener('resize', position);
-    win.addEventListener('scroll', position, true);
-    return () => {
-      observer?.disconnect();
-      win.removeEventListener('resize', position);
-      win.removeEventListener('scroll', position, true);
-    };
-  }, [open, preferred, sideOffset, surface, trigger]);
-
+  useFloatingPosition(open, trigger, surface, preferred, sideOffset);
+  const jm = useJuiceMotion();
   useLayerInteraction(layer, { onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown });
-  if (!open) return null;
   const dynamicStyle = layer.depth > 0 ? { zIndex: 1001 + layer.depth * 2, ...style } : style;
 
   return (
-    <div
+    <jm.adapter.div
       aria-labelledby={props['aria-label'] ? undefined : trigger.current?.id || layer.id + '-trigger'}
       {...props}
       ref={composeRefs(surface, forwardedRef)}
@@ -757,8 +750,14 @@ const MenuContent = forwardRef<HTMLDivElement, MenuContentProps>(function MenuCo
       role="menu"
       tabIndex={-1}
       className={clsx('j-floating-pop', 'j-menu-list', 'j-menu-content', className)}
-      style={dynamicStyle}
-      onKeyDown={chainEvent(onKeyDown, event => {
+      inert={open ? undefined : inertValue}
+      aria-hidden={!open || undefined}
+      initial={jm.active ? floatingEntrance : false}
+      animate={floatingRest}
+      exit={{ ...floatingEntrance, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
+      transition={jm.spring('sheet')}
+      style={{ ...dynamicStyle, animation: 'none' }}
+      onKeyDown={chainEvent(onKeyDown, (event: KeyboardEvent<HTMLDivElement>) => {
         if ((event.target as HTMLElement).closest('[role="menu"]') !== event.currentTarget) return;
         if (event.key === 'ArrowLeft' && submenu) {
           event.preventDefault();
@@ -804,7 +803,7 @@ const MenuContent = forwardRef<HTMLDivElement, MenuContentProps>(function MenuCo
       })}
     />
   );
-});
+}));
 
 type MenuItemProps = Omit<ButtonProps, 'onSelect'> &
   SlottableProps<ButtonProps & { ref?: Ref<HTMLButtonElement> }> & {
@@ -1104,6 +1103,7 @@ export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>
   forwardedRef,
 ) {
   const group = useSlot(RadioGroupContext, 'RadioGroupItem');
+  const jm = useJuiceMotion();
   const isDisabled = group.disabled || disabled;
   const checked = group.value === value;
   const resolvedVariant = variant ?? group.variant;
@@ -1133,7 +1133,9 @@ export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>
     >
       {resolvedVariant !== 'chip' && (
         <span className="j-radio-dot" data-checked={checked ? 'true' : undefined} aria-hidden="true">
-          {checked && <span className="j-radio-dot-inner" />}
+          <jm.adapter.span className="j-radio-dot-inner" initial={false}
+            animate={{ scale: checked ? 1 : 0.55, opacity: checked ? 1 : 0 }}
+            transition={jm.spring('snappy')} />
         </span>
       )}
       {children != null && <span className="j-radio-item-content">{children}</span>}
@@ -1218,6 +1220,7 @@ type TabsRootProps = DivProps & {
 };
 function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, orientation = 'horizontal', id, ...props }: TabsRootProps) {
   const generated = useId();
+  const jm = useJuiceMotion();
   const [current, setCurrent] = useControllableState<string | undefined>({
     value,
     defaultValue,
@@ -1225,7 +1228,7 @@ function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, ori
   });
   return (
     <TabsContext.Provider value={{ id: id ?? generated, value: current, select: setCurrent, keepMounted, orientation }}>
-      <div {...props} id={id ?? generated} />
+      <div {...props} data-motion={jm.active || undefined} id={id ?? generated} />
     </TabsContext.Provider>
   );
 }
@@ -1264,8 +1267,10 @@ const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTr
   forwardedRef,
 ) {
   const tabs = useSlot(TabsContext, 'Tabs.Trigger');
+  const jm = useJuiceMotion();
   const id = tabs.id + '-' + encodeURIComponent(value);
   const active = tabs.value === value;
+  const useMotionPill = Boolean(jm.adapter && !asChild && !render);
   const triggerProps: ButtonProps & Record<string, unknown> = {
     ...props,
     role: 'tab',
@@ -1275,9 +1280,28 @@ const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTr
     tabIndex: active ? 0 : -1,
     'data-value': value,
     'data-active': active,
+    'data-motion': useMotionPill ? 'true' : undefined,
     className: clsx('j-seg-btn', className),
     onClick: chainEvent(onClick, () => { if (!active) tabs.select(value); }),
   };
+  if (useMotionPill && jm.adapter) {
+    const MotionSpan = jm.adapter.span;
+    return (
+      <button type="button" {...triggerProps} ref={forwardedRef}>
+        {active && (
+          <MotionSpan
+            aria-hidden="true"
+            initial={false}
+            layoutId={jm.active ? `j-tabs-${tabs.id}` : undefined}
+            transition={jm.spring('tactile')}
+            className="j-morph-pill"
+            style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none' }}
+          />
+        )}
+        <span className="j-seg-label">{children}</span>
+      </button>
+    );
+  }
   return triggerElement({ ...triggerProps, asChild, render, children }, forwardedRef);
 });
 
@@ -1362,6 +1386,8 @@ export function ToastViewport({ placement = 'bottom-right', closeLabel = 'Dismis
   const manager = useToastManager();
   const records = useSyncExternalStore(manager.subscribe, manager.getSnapshot, manager.getSnapshot);
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
+  const offset = placement.startsWith('top') ? -6 : 6;
   const previous = useRef(records);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1391,18 +1417,26 @@ export function ToastViewport({ placement = 'bottom-right', closeLabel = 'Dismis
       className={clsx('j-toast-viewport', className)}
       style={style}
     >
-      {records.map(({ id, title, description, tone = 'neutral', action, closeLabel: label }) => (
-        <div key={id} data-toast-id={id} data-tone={tone} className="j-toast-item j-toast-card">
-          <div className="j-toast-body">
-            <strong className="j-toast-title" data-tone={tone}>{title}</strong>
-            {description != null && <div className="j-toast-desc">{description}</div>}
-          </div>
-          {isToastAction(action) ? <button type="button" className="j-chip" onClick={action.onClick}>{action.label}</button> : action}
-          <button type="button" className="j-chip" aria-label={label ?? closeLabel} onClick={() => manager.dismiss(id)}>
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      ))}
+      <jm.adapter.AnimatePresence initial={false} mode="popLayout">
+        {records.map(({ id, title, description, tone = 'neutral', action, closeLabel: label }) => (
+          <jm.adapter.div key={id}
+            layout={jm.active ? 'position' : false}
+            initial={jm.active ? { opacity: 0, y: offset } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: offset, transition: { duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] } }}
+            transition={jm.spring('fluid')}
+            data-toast-id={id} data-tone={tone} className="j-toast-item j-toast-card">
+            <div className="j-toast-body">
+              <strong className="j-toast-title" data-tone={tone}>{title}</strong>
+              {description != null && <div className="j-toast-desc">{description}</div>}
+            </div>
+            {isToastAction(action) ? <button type="button" className="j-chip" onClick={action.onClick}>{action.label}</button> : action}
+            <button type="button" className="j-chip" aria-label={label ?? closeLabel} onClick={() => manager.dismiss(id)}>
+              <X size={14} aria-hidden="true" />
+            </button>
+          </jm.adapter.div>
+        ))}
+      </jm.adapter.AnimatePresence>
     </div>
   );
 }
@@ -1740,27 +1774,24 @@ function AccordionTrigger({ onClick, className, disabled, ...props }: ButtonProp
     />
   );
 }
-function AccordionPanel({ className, ...props }: DivProps) {
+function AccordionPanel({ className, children, style, ...props }: DivProps) {
   const item = useSlot(AccordionItemContext, 'Accordion.Panel');
-  const ref = useRef<HTMLDivElement>(null);
-  const { animate } = useJuice();
-  useIsomorphicLayoutEffect(() => {
-    const node = ref.current;
-    if (!node || !item.expanded || !animate || node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const animation = node.animate?.([{ opacity: 0, transform: 'translateY(-3px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 150, easing: 'ease-out' });
-    return () => animation?.cancel();
-  }, [item.expanded, animate]);
+  const jm = useJuiceMotion();
   return (
-    <div
+    <jm.adapter.div
       {...props}
-      ref={ref}
       id={item.id + '-panel'}
       role="region"
       aria-labelledby={item.id + '-trigger'}
-      hidden={!item.expanded}
-      className={clsx('j-acc-body', className)}
-    />
+      aria-hidden={!item.expanded}
+      inert={item.expanded ? undefined : inertValue}
+      initial={false}
+      animate={{ height: item.expanded ? 'auto' : 0, opacity: item.expanded ? 1 : 0 }}
+      transition={jm.spring('fluid')}
+      style={{ overflow: 'hidden', ...style }}
+    >
+      <div className={clsx('j-acc-body', className)}>{children}</div>
+    </jm.adapter.div>
   );
 }
 export const Accordion = { Root: AccordionRoot, Item: AccordionItem, Header: AccordionHeader, Trigger: AccordionTrigger, Panel: AccordionPanel };

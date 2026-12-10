@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "toast-stack",
+  "type": "registry:component",
+  "title": "ToastStack",
+  "files": [
+    {
+      "path": "components/juice/toast-stack.tsx",
+      "target": "components/juice/toast-stack.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport './styles/toast-stack.css';\nimport { useJuice, useJuiceAgentNode, useJuiceMotion } from './internal/behaviors';\nimport { useRef, useState } from 'react';\nimport { Undo2 } from 'lucide-react';\n\ntype ToastEntry = { id: string; title: string; detail: string };\n\nconst INITIAL_TOASTS: ToastEntry[] = [\n  { id: 't1', title: 'Theme tokens synced', detail: '6 color-mix steps active' },\n  { id: 't2', title: 'Voice synthesis cached', detail: '12 procedural cues ready' },\n  { id: 't3', title: 'Branch archived', detail: 'feat/concentric-slab' },\n];\n\nexport function ToastStack({ id = 'toast-stack' }: { id?: string }) {\n  const { playSound } = useJuice();\n  const [toasts, setToasts] = useState<ToastEntry[]>(INITIAL_TOASTS);\n  const [expanded, setExpanded] = useState(false);\n  const counterRef = useRef(4);\n\n  const pushToast = () => {\n    const n = counterRef.current++;\n    playSound('pop');\n    setToasts((prev) => [\n      ...prev.slice(-2),\n      {\n        id: `t${n}`,\n        title: `Snapshot #${n} exported`,\n        detail: 'Deterministic frame verified',\n      },\n    ]);\n  };\n\n  const undoTop = () => {\n    playSound('tap');\n    if (toasts.length <= 1) {\n      setToasts(INITIAL_TOASTS);\n    } else {\n      setToasts((prev) => prev.slice(0, -1));\n    }\n  };\n\n  useJuiceAgentNode(id, 'ToastStack', { count: toasts.length, expanded }, { pushToast, undoTop, setExpanded });\n\n  const jm = useJuiceMotion();\n  const ToastPresence = jm.adapter?.AnimatePresence;\n  const ToastMotionDiv = jm.adapter?.div;\n\n  const toastNodes = toasts.map((t, idx) => {\n    const depth = toasts.length - 1 - idx; // 0 = front\n    const yOffset = expanded ? depth * -46 : depth * -10;\n    const scale = expanded ? 1 : 1 - depth * 0.045;\n    const opacity = depth > 2 ? 0 : 1 - depth * 0.18;\n    const content = (\n      <>\n        <div>\n          <div style={{ fontSize: 13, fontWeight: 600 }}>{t.title}</div>\n          <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>{t.detail}</div>\n        </div>\n        {depth === 0 && (\n          <button type=\"button\" className=\"j-chip\" onClick={undoTop}>\n            <Undo2 size={12} />\n            <span>Undo</span>\n          </button>\n        )}\n      </>\n    );\n\n    if (ToastMotionDiv) {\n      return (\n        <ToastMotionDiv\n          key={t.id}\n          className=\"j-toast-item\"\n          initial={jm.active ? { opacity: 0, y: 18, scale: 0.94 } : false}\n          animate={{ opacity, y: yOffset, scale }}\n          exit={jm.active ? { opacity: 0, y: -12, scale: 0.94 } : undefined}\n          transition={jm.spring('bouncy')}\n          style={{ zIndex: idx + 1, transition: 'box-shadow 180ms var(--juice-out)' }}\n        >\n          {content}\n        </ToastMotionDiv>\n      );\n    }\n\n    return (\n      <div\n        key={t.id}\n        className=\"j-toast-item\"\n        style={{\n          zIndex: idx + 1,\n          transform: `translateY(${yOffset}px) scale(${scale})`,\n          opacity,\n        }}\n      >\n        {content}\n      </div>\n    );\n  });\n\n  return (\n    <div id={id} className=\"j-toast-stage\">\n      <div\n        className=\"j-toast-stack\"\n        onPointerEnter={() => setExpanded(true)}\n        onPointerLeave={() => setExpanded(false)}\n      >\n        {ToastPresence ? <ToastPresence initial={false}>{toastNodes}</ToastPresence> : toastNodes}\n      </div>\n\n      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>\n        <button type=\"button\" className=\"j-chip\" onClick={pushToast}>\n          + Trigger Event Toast\n        </button>\n        <button\n          type=\"button\"\n          className=\"j-chip\"\n          onClick={() => {\n            playSound('tap');\n            setExpanded((e) => !e);\n          }}\n        >\n          {expanded ? 'Collapse Stack' : 'Fan Out (Hover)'}\n        </button>\n      </div>\n    </div>\n  );\n}\n"
+    },
+    {
+      "path": "components/juice/styles/toast-stack.css",
+      "target": "components/juice/styles/toast-stack.css",
+      "type": "registry:style",
+      "content": "@layer components {\n/* ── 11. ToastStack (Sonner-style Z-Axis Layered Stack) ──────────── */\n\n.j-toast-stage {\n  width: 312px;\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n}\n.j-toast-stack {\n  position: relative;\n  height: 118px;\n  display: flex;\n  flex-direction: column;\n  justify-content: flex-end;\n}\n.j-toast-item {\n  position: absolute;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  padding: 11px 13px;\n  border-radius: var(--juice-r-inner);\n  background: var(--fill-slab);\n  color: var(--fill-on);\n  box-shadow: var(--juice-shadow-slab);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  transition: transform 240ms var(--juice-out), opacity 220ms var(--juice-out);\n}\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json",
+    "https://juice.tokenroll.ai/r/juice-core.json"
+  ],
+  "dependencies": [
+    "lucide-react"
+  ]
+}

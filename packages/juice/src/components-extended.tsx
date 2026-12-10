@@ -28,9 +28,11 @@ import {
   useControllableState,
   useJuice,
   useJuiceAgentNode,
+  useJuiceMotion,
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
+import { Sheet } from './components-composable.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
 
 // ---------------------------------------------------------------------------
@@ -470,7 +472,7 @@ export function RadialDial({
             strokeDashoffset={dashOffset}
             strokeLinecap="round"
             transform="rotate(135 48 48)"
-            style={{ transition: 'stroke-dashoffset 140ms var(--juice-out), stroke 180ms ease' }}
+            style={{ transition: 'stroke-dashoffset 140ms var(--juice-out), stroke 180ms var(--juice-out)' }}
           />
           <text
             x="48"
@@ -483,18 +485,20 @@ export function RadialDial({
           </text>
         </svg>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-          <div style={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.02em' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-end', textAlign: 'right' }}>
+          <div style={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
             <RollingNumber value={Math.round(val * 1.28)} suffix="k" />
           </div>
-          <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>of 128k tokens · Drag to scrub</div>
+          <div style={{ fontSize: 11.5, color: 'var(--juice-mute)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            of 128k · Drag dial
+          </div>
           <div style={{ display: 'flex', gap: 4 }}>
             {[32, 68, 92].map((preset) => (
               <button
                 key={preset}
                 type="button"
                 className="j-chip"
-                style={{ height: 22, padding: '0 7px', fontSize: 11 }}
+                style={{ height: 22, padding: '0 7px', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => {
                   playSound('tick');
@@ -525,6 +529,8 @@ type SwipeItem = {
 
 export function SwipeCard({ id = 'swipe-card' }: { id?: string }) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
+  const MotionDiv = jm.adapter?.div;
   const [items, setItems] = useState<SwipeItem[]>([
     { id: 'pr-1', title: 'feat(tokens): concentric 14px row ramp', meta: 'PR #412 · +84 -12', offset: 0, status: 'pending' },
     { id: 'pr-2', title: 'fix(sound): Web Audio lowpass envelope', meta: 'PR #415 · +29 -4', offset: 0, status: 'pending' },
@@ -599,61 +605,94 @@ export function SwipeCard({ id = 'swipe-card' }: { id?: string }) {
             </button>
           </div>
 
-          <div
-            className="j-swipe-surface"
-            style={{ transform: `translateX(${item.offset}px)` }}
-          >
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {item.title}
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--juice-mute)' }}>{item.meta}</div>
-            </div>
+          {(() => {
+            const surfaceBody = (
+              <>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.title}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--juice-mute)' }}>{item.meta}</div>
+                </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-              {item.status === 'pending' ? (
-                <>
-                  <button
-                    type="button"
-                    className="j-chip"
-                    style={{ height: 24, padding: '0 7px' }}
-                    aria-label="Reveal approve action"
-                    onClick={() => {
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                  {item.status === 'pending' ? (
+                    <>
+                      <button
+                        type="button"
+                        className="j-chip"
+                        style={{ height: 24, padding: '0 7px' }}
+                        aria-label="Reveal approve action"
+                        onClick={() => {
+                          playSound('swipe');
+                          setItemState(item.id, { offset: item.offset === 76 ? 0 : 76 });
+                        }}
+                      >
+                        <Check size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="j-chip"
+                        style={{ height: 24, padding: '0 7px' }}
+                        aria-label="Reveal archive action"
+                        onClick={() => {
+                          playSound('swipe');
+                          setItemState(item.id, { offset: item.offset === -76 ? 0 : -76 });
+                        }}
+                      >
+                        <Archive size={12} />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="j-chip"
+                      style={{ height: 24, padding: '0 8px' }}
+                      onClick={() => {
+                        playSound('tap');
+                        setItemState(item.id, { status: 'pending', offset: 0 });
+                      }}
+                    >
+                      <Undo2 size={11} />
+                      <span>{item.status === 'approved' ? 'Merged · Undo' : 'Archived · Undo'}</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            );
+            if (MotionDiv) {
+              return (
+                <MotionDiv
+                  className="j-swipe-surface"
+                  drag={item.status === 'pending' && jm.active ? 'x' : false}
+                  dragConstraints={{ left: -84, right: 84 }}
+                  dragElastic={0.25}
+                  animate={{ x: item.offset }}
+                  transition={jm.spring('tactile')}
+                  onDragEnd={(_: unknown, info: { offset: { x: number }; velocity: { x: number } }) => {
+                    const projected = info.offset.x + info.velocity.x * 0.12;
+                    if (projected > 40) {
                       playSound('swipe');
-                      setItemState(item.id, { offset: item.offset === 76 ? 0 : 76 });
-                    }}
-                  >
-                    <Check size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    className="j-chip"
-                    style={{ height: 24, padding: '0 7px' }}
-                    aria-label="Reveal archive action"
-                    onClick={() => {
+                      setItemState(item.id, { offset: 76 });
+                    } else if (projected < -40) {
                       playSound('swipe');
-                      setItemState(item.id, { offset: item.offset === -76 ? 0 : -76 });
-                    }}
-                  >
-                    <Archive size={12} />
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="j-chip"
-                  style={{ height: 24, padding: '0 8px' }}
-                  onClick={() => {
-                    playSound('tap');
-                    setItemState(item.id, { status: 'pending', offset: 0 });
+                      setItemState(item.id, { offset: -76 });
+                    } else {
+                      setItemState(item.id, { offset: 0 });
+                    }
                   }}
+                  style={{ cursor: item.status === 'pending' ? 'grab' : 'default', transition: 'background-color 140ms var(--juice-out)' }}
                 >
-                  <Undo2 size={11} />
-                  <span>{item.status === 'approved' ? 'Merged · Undo' : 'Archived · Undo'}</span>
-                </button>
-              )}
-            </div>
-          </div>
+                  {surfaceBody}
+                </MotionDiv>
+              );
+            }
+            return (
+              <div className="j-swipe-surface" style={{ transform: `translateX(${item.offset}px)` }}>
+                {surfaceBody}
+              </div>
+            );
+          })()}
         </div>
       ))}
     </div>
@@ -777,8 +816,9 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
       <div
         style={{
           padding: '10px 12px',
-          borderRadius: 12,
+          borderRadius: 'var(--juice-r-inner-card)',
           background: 'var(--juice-w6)',
+          boxShadow: 'var(--juice-well-inset)',
           fontSize: 13,
           lineHeight: 1.5,
           fontWeight: formats.includes('bold') ? 600 : 400,
@@ -837,12 +877,12 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
   return (
     <div id={id} className="j-slab j-grid-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 6px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Worker Quotas (Click cell to edit)</span>
+        <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.015em' }}>Worker Quotas</span>
         {selectedCount > 0 ? (
           <button
             type="button"
             className="j-chip"
-            style={{ height: 22, padding: '0 8px', fontSize: 11 }}
+            style={{ height: 22, padding: '0 8px', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
             onClick={() => {
               playSound('paid');
               setRows((prev) => prev.map((r) => (r.selected ? { ...r, quota: r.quota + 200 } : r)));
@@ -899,7 +939,14 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
                   <button
                     type="button"
                     className="j-chip"
-                    style={{ height: 23, padding: '0 7px', marginLeft: 'auto' }}
+                    style={{
+                      height: 23,
+                      padding: '0 7px',
+                      marginLeft: 'auto',
+                      background: row.selected ? 'var(--fill-slab)' : undefined,
+                      boxShadow: row.selected ? '0 0 0 1px var(--juice-edge)' : undefined,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
                     onClick={() => {
                       playSound('tap');
                       setEditingId(row.id);
@@ -924,6 +971,7 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
 
 export function TreeExplorer({ id = 'tree-explorer' }: { id?: string }) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({ src: true, tokens: true });
   const [activeFile, setActiveFile] = useState<string>('styles.css');
 
@@ -965,32 +1013,43 @@ export function TreeExplorer({ id = 'tree-explorer' }: { id?: string }) {
         <span style={{ fontSize: 11, color: 'var(--juice-mute)' }}>4 files</span>
       </button>
 
-      {openFolders.src && (
-        <div style={{ paddingLeft: 14, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {[
-            { name: 'styles.css', diff: '+96', tone: 'ok' as const },
-            { name: 'behaviors.tsx', diff: 'M', tone: 'signal' as const },
-            { name: 'sound.ts', diff: '3KB', tone: 'neutral' as const },
-            { name: 'components.tsx', diff: '+46', tone: 'ok' as const },
-          ].map((file) => (
-            <button
-              key={file.name}
-              type="button"
-              role="treeitem"
-              aria-selected={activeFile === file.name}
-              data-active={activeFile === file.name ? 'true' : undefined}
-              className="j-tree-row"
-              onClick={() => selectFile(file.name)}
-            >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <FileCode2 size={13} />
-                <span>{file.name}</span>
-              </span>
-              <Badge tone={file.tone}>{file.diff}</Badge>
-            </button>
-          ))}
-        </div>
-      )}
+      <jm.adapter.AnimatePresence initial={false}>
+        {openFolders.src && (
+          <jm.adapter.div
+            key="tree-src-files"
+            initial={jm.active ? { height: 0, opacity: 0 } : false}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={jm.active ? { height: 0, opacity: 0 } : undefined}
+            transition={jm.spring('fluid')}
+            style={{ overflow: 'hidden' }}
+          >
+            <div style={{ paddingLeft: 14, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {[
+                { name: 'styles.css', diff: '+96', tone: 'ok' as const },
+                { name: 'behaviors.tsx', diff: 'M', tone: 'signal' as const },
+                { name: 'sound.ts', diff: '3KB', tone: 'neutral' as const },
+                { name: 'components.tsx', diff: '+46', tone: 'ok' as const },
+              ].map((file) => (
+                <button
+                  key={file.name}
+                  type="button"
+                  role="treeitem"
+                  aria-selected={activeFile === file.name}
+                  data-active={activeFile === file.name ? 'true' : undefined}
+                  className="j-tree-row"
+                  onClick={() => selectFile(file.name)}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <FileCode2 size={13} />
+                    <span>{file.name}</span>
+                  </span>
+                  <Badge tone={file.tone}>{file.diff}</Badge>
+                </button>
+              ))}
+            </div>
+          </jm.adapter.div>
+        )}
+      </jm.adapter.AnimatePresence>
     </div>
   );
 }
@@ -1208,72 +1267,39 @@ export function DrawerSheet({
     defaultValue: defaultOpen,
   });
 
-  const toggle = () => {
-    const next = !open;
+  const changeOpen = (next: boolean) => {
     playSound(next ? 'pop' : 'drop');
     setOpen(next);
   };
-
-  useJuiceAgentNode(id, 'DrawerSheet', { open }, { open: () => setOpen(true), close: () => setOpen(false), toggle });
+  useJuiceAgentNode(id, 'DrawerSheet', { open }, {
+    open: () => changeOpen(true), close: () => changeOpen(false), toggle: () => changeOpen(!open),
+  });
 
   return (
     <div id={id} className="j-slab j-drawer-card">
-      <div className="j-drawer-viewport" data-open={open ? 'true' : 'false'}>
-        <div className="j-drawer-backdrop-stage">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600 }}>Production Environment</div>
-              <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>Scaled background context</div>
-            </div>
-            <Badge tone="ok">Healthy</Badge>
-          </div>
-
-          <button
-            type="button"
-            className="j-state-btn"
-            style={{ height: 38, fontSize: 13 }}
-            onClick={toggle}
-          >
-            <span>Open Rollback Sheet</span>
-          </button>
+      <Sheet.Root side="bottom" open={open} onOpenChange={changeOpen}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <strong>Production environment</strong><Badge tone="ok">Healthy</Badge>
         </div>
-
-        <div className="j-drawer-sheet" role="dialog" aria-label="Rollback options">
-          <div
-            style={{
-              width: 32,
-              height: 4,
-              borderRadius: 99,
-              background: 'var(--juice-w20)',
-              margin: '0 auto 8px',
-            }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Instant Rollback · v2.3.9</span>
-            <button type="button" className="j-chip" style={{ height: 24 }} onClick={toggle}>
-              Close
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              type="button"
-              className="j-chip"
-              style={{
-                flex: 1,
-                justifyContent: 'center',
-                background: 'var(--fill-on)',
-                color: 'var(--fill-slab)',
-              }}
-              onClick={() => {
-                playSound('paid');
-                setOpen(false);
-              }}
-            >
-              Promote v2.3.9
-            </button>
-          </div>
-        </div>
-      </div>
+        <Sheet.Trigger className="j-state-btn" style={{ marginTop: 12 }}>Open Rollback Sheet</Sheet.Trigger>
+        <Sheet.Portal>
+          <Sheet.Overlay />
+          <Sheet.Content style={{ width: 'min(36rem, 100%)', marginInline: 'auto', boxSizing: 'border-box' }}>
+            <Sheet.Handle />
+            <Sheet.Header>
+              <Sheet.Title>Roll back production</Sheet.Title>
+              <Sheet.Description>Restore production to release v2.3.9.</Sheet.Description>
+            </Sheet.Header>
+            <Sheet.Footer>
+              <Sheet.Close>Close</Sheet.Close>
+              <button type="button" className="j-btn" data-variant="primary"
+                onClick={() => { playSound('paid'); setOpen(false); }}>
+                Promote v2.3.9
+              </button>
+            </Sheet.Footer>
+          </Sheet.Content>
+        </Sheet.Portal>
+      </Sheet.Root>
     </div>
   );
 }
@@ -1286,6 +1312,43 @@ export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
   const [tab, setTab] = useState<'overview' | 'bindings' | 'logs'>('overview');
 
   useJuiceAgentNode(id, 'TabsMorph', { tab }, { setTab: (t: 'overview' | 'bindings' | 'logs') => setTab(t) });
+
+  const jm = useJuiceMotion();
+  const MotionDiv = jm.adapter?.div;
+
+  const panelBody = (
+    <>
+      {tab === 'overview' && (
+        <>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Global Edge Requests</span>
+            <Badge tone="ok">99.98% SLA</Badge>
+          </div>
+          <div style={{ fontSize: 22, fontWeight: 650 }}>
+            <RollingNumber value={48290} suffix=" req/s" />
+          </div>
+        </>
+      )}
+      {tab === 'bindings' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>D1 · MAIN_DB</span>
+            <Kbd>Connected</Kbd>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>KV · SESSION_STORE</span>
+            <Kbd>Connected</Kbd>
+          </div>
+        </div>
+      )}
+      {tab === 'logs' && (
+        <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11.5, color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div>20:18:02 GET /api/bench 200 4ms</div>
+          <div>20:18:04 POST /api/act 200 7ms</div>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div id={id} className="j-slab j-tabs-card">
@@ -1300,34 +1363,18 @@ export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
       />
 
       <div className="j-tabs-panel">
-        {tab === 'overview' && (
-          <>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Global Edge Requests</span>
-              <Badge tone="ok">99.98% SLA</Badge>
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 650 }}>
-              <RollingNumber value={48290} suffix=" req/s" />
-            </div>
-          </>
-        )}
-        {tab === 'bindings' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>D1 · MAIN_DB</span>
-              <Kbd>Connected</Kbd>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>KV · SESSION_STORE</span>
-              <Kbd>Connected</Kbd>
-            </div>
-          </div>
-        )}
-        {tab === 'logs' && (
-          <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11.5, color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div>20:18:02 GET /api/bench 200 4ms</div>
-            <div>20:18:04 POST /api/act 200 7ms</div>
-          </div>
+        {MotionDiv ? (
+          <MotionDiv
+            key={tab}
+            initial={jm.active ? { opacity: 0, y: 5 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={jm.spring('snappy')}
+            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+          >
+            {panelBody}
+          </MotionDiv>
+        ) : (
+          panelBody
         )}
       </div>
     </div>
@@ -1402,7 +1449,7 @@ export function AudioWaveTrim({ id = 'audio-wave-trim' }: { id?: string }) {
                 height: `${Math.round(amp * 0.44)}px`,
                 borderRadius: 99,
                 background: inside ? 'var(--fill-on)' : 'var(--juice-w20)',
-                transition: 'background-color 150ms ease',
+                transition: 'background-color 150ms var(--juice-out)',
               }}
             />
           );
@@ -1572,7 +1619,7 @@ export function SkeletonMorph({
           <div
             style={{
               height: 32,
-              borderRadius: 10,
+              borderRadius: 'var(--juice-r-control)',
               background: 'var(--juice-w6)',
               padding: '0 10px',
               display: 'flex',

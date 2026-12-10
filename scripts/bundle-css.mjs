@@ -21,11 +21,27 @@ if (globalBase < 0 || scopedBase <= globalBase) throw new Error('Missing Juice C
 const tokens = main.slice(0, globalBase).trimEnd();
 const components = parts.join('\n\n').trimEnd();
 const scopedBody = `${main.slice(scopedBase).trimEnd()}\n\n${components}`;
+const bridge = readFileSync(resolve(srcDir, 'bridge.css'), 'utf8').trimEnd();
+const TAILWIND_HEADER = `/**
+ * @tokenroll/juice/tailwind.css — Tailwind v4 + shadcn/ui entry.
+ *
+ *   @import "tailwindcss";
+ *   @import "@tokenroll/juice/tailwind.css";
+ *
+ * Juice tokens and the shadcn variable bridge sit in @layer theme; component styles sit in
+ * @layer components. Host utilities override Juice without specificity wars, and Juice never
+ * restyles the host's html/body.
+ */`;
 const bundles = {
   'styles.css': `${main.trimEnd()}\n\n${components}\n`,
   'tokens.css': `${tokens}\n`,
   'scoped.css': `${tokens}\n\n${scopedBody}\n`,
   'layered.css': `${tokens}\n\n@layer components {\n${scopedBody}\n}\n`,
+  'bridge.css': `${bridge}\n`,
+  // Tailwind v4 / shadcn: one import after `@import "tailwindcss";`. Tokens + host bridge live in
+  // the low-priority theme layer, component rules in the components layer, so utilities always win
+  // and nothing touches the host's html/body font or colour.
+  'tailwind.css': `${TAILWIND_HEADER}\n@layer theme {\n${tokens}\n\n${bridge}\n}\n\n@layer components {\n${scopedBody}\n}\n`,
 };
 
 for (const pkg of ['juice', 'vue']) {

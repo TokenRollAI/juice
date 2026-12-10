@@ -19,9 +19,10 @@ import {
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
+  useJuiceMotion,
 } from './behaviors.tsx';
 import { Dialog } from './components-composable.tsx';
-import { Collapsible } from './components-radix-primitives.tsx';
+import { CodeBlockHeader } from './components-ai-kit.tsx';
 
 // ---------------------------------------------------------------------------
 // 1. CommandDialog / CommandPalettePrimitive
@@ -94,6 +95,7 @@ export function CommandDialog({
   children,
   className,
 }: CommandDialogProps) {
+  const jm = useJuiceMotion();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -155,7 +157,7 @@ export function CommandDialog({
   );
 
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key === 'Escape') {
       if (query.length > 0) {
         event.preventDefault();
@@ -203,7 +205,9 @@ export function CommandDialog({
             inputRef.current?.focus({ preventScroll: true });
           }}
           onEscapeKeyDown={(event) => {
-            if (query.length > 0) {
+            if (event.isComposing || event.keyCode === 229) {
+              event.preventDefault();
+            } else if (query.length > 0) {
               event.preventDefault();
               setQuery('');
               inputRef.current?.focus({ preventScroll: true });
@@ -230,7 +234,7 @@ export function CommandDialog({
               }}
               onKeyDown={handleInputKeyDown}
             />
-            {loading && <Loader2 size={14} className="j-btn-spinner-spin j-cmd-spinner" aria-hidden="true" />}
+            {loading && <Loader2 size={14} className={clsx('j-cmd-spinner', jm.active && 'j-btn-spinner-spin')} aria-hidden="true" />}
             {query.length > 0 && (
               <button
                 type="button"
@@ -272,6 +276,7 @@ export function CommandDialog({
                         data-cmd-id={item.id}
                         data-active={active ? 'true' : undefined}
                         className="j-cmd-item"
+                        style={{ transition: jm.active ? 'background-color 90ms ease-out, color 90ms ease-out' : 'none' }}
                         onMouseMove={() => {
                           if (!item.disabled && activeId !== item.id) setActiveId(item.id);
                         }}
@@ -304,7 +309,7 @@ export const CommandPalettePrimitive = CommandDialog;
 // 2. AgentActionCard
 // ---------------------------------------------------------------------------
 
-export type AgentActionStatus = 'waiting' | 'pending' | 'resolved' | 'rejected' | 'error';
+export type AgentActionStatus = 'waiting' | 'pending' | 'resolved' | 'rejected' | 'error' | 'approved' | 'running' | 'done';
 
 export type AgentActionCardProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   status?: AgentActionStatus;
@@ -333,10 +338,11 @@ export const AgentActionCard = forwardRef<HTMLDivElement, AgentActionCardProps>(
   },
   ref,
 ) {
+  const jm = useJuiceMotion();
   const dotTone =
-    status === 'waiting'
+    status === 'waiting' || status === 'running'
       ? 'signal'
-      : status === 'resolved'
+      : status === 'resolved' || status === 'approved' || status === 'done'
         ? 'ok'
         : status === 'rejected' || status === 'error'
           ? 'danger'
@@ -353,15 +359,16 @@ export const AgentActionCard = forwardRef<HTMLDivElement, AgentActionCardProps>(
     >
       <div className="j-agent-action-head">
         <div className="j-agent-action-lead">
-          {icon != null ? (
-            <span className="j-agent-action-icon" aria-hidden="true">{icon}</span>
-          ) : (
-            <span
-              className={clsx('j-status-dot', status === 'waiting' && 'j-status-dot-pulse')}
-              data-tone={dotTone}
-              aria-hidden="true"
-            />
-          )}
+          <jm.adapter.AnimatePresence initial={false}>
+            <jm.adapter.span key={status} style={{ display: 'inline-flex' }}
+              initial={jm.active ? { y: 3, opacity: 0 } : false}
+              animate={{ y: 0, opacity: 1 }} transition={jm.spring('snappy')}>
+              {icon != null ? <span className="j-agent-action-icon" aria-hidden="true">{icon}</span> : (
+                <span className={clsx('j-status-dot', jm.active && (status === 'waiting' || status === 'running') && 'j-status-dot-pulse')}
+                  data-tone={dotTone} aria-hidden="true" />
+              )}
+            </jm.adapter.span>
+          </jm.adapter.AnimatePresence>
           <div className="j-agent-action-titles">
             <div className="j-agent-action-title">{title}</div>
             {subtitle != null && <div className="j-agent-action-sub">{subtitle}</div>}
@@ -378,6 +385,25 @@ export const AgentActionCard = forwardRef<HTMLDivElement, AgentActionCardProps>(
 // ---------------------------------------------------------------------------
 // 3. AgentStepRow & AgentReasoningBlock
 // ---------------------------------------------------------------------------
+
+function DisclosureChevron({ open }: { open: boolean }) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.span aria-hidden="true" style={{ display: 'inline-flex' }} initial={false}
+    animate={{ rotate: open ? 180 : 0 }} transition={jm.spring('snappy')}>
+    <ChevronDown size={13} className="j-step-chevron" />
+  </jm.adapter.span>;
+}
+
+function DisclosureBody({ open, id, className, children }: {
+  open: boolean; id: string; className?: string; children: ReactNode;
+}) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.div id={id} className={className} data-state={open ? 'open' : 'closed'}
+    aria-hidden={!open} inert={!open || undefined} style={{ overflow: 'hidden' }} initial={false}
+    animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }} transition={jm.spring('fluid')}>
+    {children}
+  </jm.adapter.div>;
+}
 
 export type AgentStepStatus = 'pending' | 'running' | 'done' | 'error' | 'skipped';
 
@@ -408,6 +434,8 @@ export function AgentStepRow({
   className,
   ...rest
 }: AgentStepRowProps) {
+  const jm = useJuiceMotion();
+  const bodyId = useId();
   const isCollapsible = collapsible ?? detail != null;
   const [expanded, setExpanded] = useControllableState({
     value: controlledOpen,
@@ -417,7 +445,7 @@ export function AgentStepRow({
 
   const statusIndicator = icon ?? (
     status === 'running' ? (
-      <span className="j-status-dot j-status-dot-pulse" data-tone="signal" aria-hidden="true" />
+      <span className={clsx('j-status-dot', jm.active && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
     ) : status === 'done' ? (
       <Check size={13} className="j-step-icon-ok" aria-hidden="true" />
     ) : status === 'error' ? (
@@ -428,33 +456,33 @@ export function AgentStepRow({
   );
 
   const labelContent = (
-    <span className={clsx('j-step-label', status === 'running' && 'j-text-shimmer')}>
+    <span className={clsx('j-step-label', jm.active && status === 'running' && 'j-text-shimmer')}>
       {label}
     </span>
   );
 
   if (isCollapsible && detail != null) {
     return (
-      <Collapsible.Root
+      <div
         {...rest}
-        open={expanded}
-        onOpenChange={setExpanded}
+        data-state={expanded ? 'open' : 'closed'}
         data-status={status}
-        className={clsx('j-step-row', className)}
+        className={clsx('j-collapsible j-step-row', className)}
       >
         <div className="j-step-row-header">
-          <Collapsible.Trigger className="j-step-row-trigger">
+          <button type="button" aria-controls={bodyId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'}
+            className="j-collapsible-trigger j-step-row-trigger">
             <span className="j-step-indicator">{statusIndicator}</span>
             {labelContent}
             {meta != null && <span className="j-step-meta">{meta}</span>}
-            <ChevronDown size={13} className="j-step-chevron" data-open={expanded ? 'true' : undefined} aria-hidden="true" />
-          </Collapsible.Trigger>
+            <DisclosureChevron open={expanded} />
+          </button>
           {action != null && <div className="j-step-action">{action}</div>}
         </div>
-        <Collapsible.Content className="j-step-detail-wrap">
+        <DisclosureBody id={bodyId} open={expanded} className="j-step-detail-wrap">
           <div className="j-step-detail">{detail}</div>
-        </Collapsible.Content>
-      </Collapsible.Root>
+        </DisclosureBody>
+      </div>
     );
   }
 
@@ -496,6 +524,8 @@ export function AgentReasoningBlock({
   className,
   ...rest
 }: AgentReasoningBlockProps) {
+  const jm = useJuiceMotion();
+  const bodyId = useId();
   const [expanded, setExpanded] = useControllableState({
     value: controlledOpen,
     defaultValue: defaultOpen,
@@ -503,35 +533,35 @@ export function AgentReasoningBlock({
   });
 
   return (
-    <Collapsible.Root
+    <div
       {...rest}
-      open={expanded}
-      onOpenChange={setExpanded}
+      data-state={expanded ? 'open' : 'closed'}
       data-active={active ? 'true' : undefined}
-      className={clsx('j-reasoning-block', className)}
+      className={clsx('j-collapsible j-reasoning-block', className)}
     >
-      <Collapsible.Trigger className="j-reasoning-trigger">
+      <button type="button" aria-controls={bodyId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'}
+            className="j-collapsible-trigger j-reasoning-trigger">
         <span className="j-reasoning-lead">
           {icon != null ? (
             <span className="j-reasoning-icon" aria-hidden="true">{icon}</span>
           ) : (
             <span
-              className={clsx('j-status-dot', active && 'j-status-dot-pulse')}
+              className={clsx('j-status-dot', active && jm.active && 'j-status-dot-pulse')}
               data-tone={active ? 'signal' : undefined}
               aria-hidden="true"
             />
           )}
-          <span className={clsx('j-reasoning-title', active && 'j-text-shimmer')}>{title}</span>
+          <span className={clsx('j-reasoning-title', active && jm.active && 'j-text-shimmer')}>{title}</span>
         </span>
         <span className="j-reasoning-trail">
           {duration != null && <span className="j-reasoning-duration">{duration}</span>}
-          <ChevronDown size={13} className="j-step-chevron" data-open={expanded ? 'true' : undefined} aria-hidden="true" />
+          <DisclosureChevron open={expanded} />
         </span>
-      </Collapsible.Trigger>
-      <Collapsible.Content>
+      </button>
+      <DisclosureBody id={bodyId} open={expanded}>
         <div className="j-reasoning-body">{children}</div>
-      </Collapsible.Content>
-    </Collapsible.Root>
+      </DisclosureBody>
+    </div>
   );
 }
 
@@ -595,6 +625,7 @@ export const PromptComposer = forwardRef<HTMLDivElement, PromptComposerProps>(fu
   },
   forwardedRef,
 ) {
+  const jm = useJuiceMotion();
   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
   const { playSound } = useJuice();
   const [value, setValue] = useControllableState({
@@ -622,6 +653,8 @@ export const PromptComposer = forwardRef<HTMLDivElement, PromptComposerProps>(fu
 
   const showStop = running && !queueing && Boolean(onStop);
 
+  const actionLabel = showStop ? stopLabel : queueing ? queueLabel : sendLabel;
+
   return (
     <div
       {...rest}
@@ -648,8 +681,8 @@ export const PromptComposer = forwardRef<HTMLDivElement, PromptComposerProps>(fu
             disabled={disabled}
             onChange={(event) => setValue(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === 'Enter' && !event.shiftKey && onSubmit) {
+              if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+              if (event.key === 'Enter' && !event.shiftKey && !showStop && onSubmit) {
                 event.preventDefault();
                 submit();
               }
@@ -662,35 +695,25 @@ export const PromptComposer = forwardRef<HTMLDivElement, PromptComposerProps>(fu
         <div className="j-composer-tools-leading">{leadingTools}</div>
         <div className="j-composer-tools-trailing">
           {trailingTools}
-          {showStop ? (
-            <button
-              type="button"
-              className="j-btn j-composer-action"
-              data-variant="danger"
-              data-size="sm"
-              aria-label={stopLabel}
-              onClick={() => {
-                playSound('tap');
-                onStop?.();
-              }}
-            >
-              <Square size={12} aria-hidden="true" />
-              <span>{stopLabel}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="j-btn j-composer-action"
-              data-variant={queueing ? 'secondary' : 'primary'}
-              data-size="sm"
-              disabled={!canSend}
-              aria-label={queueing ? queueLabel : sendLabel}
-              onClick={submit}
-            >
-              <ArrowUp size={13} aria-hidden="true" />
-              <span>{queueing ? queueLabel : sendLabel}</span>
-            </button>
-          )}
+          <jm.adapter.button type="button" className="j-btn j-composer-action" data-size="sm"
+            data-variant={showStop ? 'danger' : queueing ? 'secondary' : 'primary'}
+            aria-label={actionLabel} disabled={showStop ? disabled : !canSend} data-motion-press="true"
+            whileTap={jm.active ? { scale: 0.95 } : undefined} transition={jm.spring('snappy')}
+            onClick={showStop ? () => { playSound('tap'); onStop?.(); } : submit}>
+            <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 14, height: 14 }}>
+              <jm.adapter.AnimatePresence initial={false}>
+                <jm.adapter.span key={showStop ? 'stop' : 'send'} style={{ gridArea: '1 / 1', display: 'flex' }}
+                  initial={jm.active ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                  transition={{ duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] }}>
+                  {showStop ? <Square size={12} /> : <ArrowUp size={13} />}
+                </jm.adapter.span>
+              </jm.adapter.AnimatePresence>
+            </span>
+            <span aria-hidden="true" style={{ display: 'grid' }}>
+              {[...new Set([sendLabel, stopLabel, ...(queueing ? [queueLabel] : [])])].map(label =>
+                <span key={label} style={{ gridArea: '1 / 1', visibility: label === actionLabel ? 'visible' : 'hidden' }}>{label}</span>)}
+            </span>
+          </jm.adapter.button>
         </div>
       </div>
     </div>
@@ -709,41 +732,58 @@ export type DiffLine = {
 
 export type DiffBlockProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   lines: readonly DiffLine[];
+  copyable?: boolean;
+  collapsible?: boolean;
   title?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
 };
 
 export const DiffBlock = forwardRef<HTMLDivElement, DiffBlockProps>(function DiffBlock(
-  { lines, title, meta, actions, className, ...rest },
+  { lines, title, meta, actions, copyable = false, collapsible = false, className, ...rest },
   ref,
 ) {
-  const hasHeader = title != null || meta != null || actions != null;
+  const [open, setOpen] = useState(true);
+  const bodyId = useId();
+  const hasHeader = title != null || meta != null || actions != null || copyable || collapsible;
+  const headerLead = <span className="j-diff-header-lead">
+    {title != null && <span className="j-diff-title">{title}</span>}
+    {meta != null && <span className="j-diff-meta">{meta}</span>}
+  </span>;
+  const headerActions = <span className="j-diff-actions">
+    {actions}
+    {collapsible && <button type="button" className="j-code-copy-btn" aria-expanded={open}
+      aria-controls={bodyId} aria-label={open ? 'Collapse diff' : 'Expand diff'} onClick={() => setOpen(!open)}>
+      <DisclosureChevron open={open} />
+    </button>}
+  </span>;
+  const diffText = copyable ? lines.map(line =>
+    (line.type === 'add' ? '+' : line.type === 'del' ? '-' : ' ') + line.text).join('\n') : undefined;
   return (
-    <div {...rest} ref={ref} className={clsx('j-diff-block', className)}>
-      {hasHeader && (
-        <div className="j-diff-header">
-          <div className="j-diff-header-lead">
-            {title != null && <span className="j-diff-title">{title}</span>}
-            {meta != null && <span className="j-diff-meta">{meta}</span>}
-          </div>
-          {actions != null && <div className="j-diff-actions">{actions}</div>}
-        </div>
+    <div {...rest} ref={ref} className={clsx('j-diff-block', className)} style={{ minWidth: 0, ...rest.style }}>
+      {copyable ? (
+        <CodeBlockHeader className="j-diff-header" code={diffText} actions={headerActions}>{headerLead}</CodeBlockHeader>
+      ) : hasHeader && (
+        <div className="j-diff-header">{headerLead}{(actions != null || collapsible) && headerActions}</div>
       )}
-      <div className="j-diff-body" role="region" aria-label={typeof title === 'string' ? title : undefined}>
-        {lines.map((line, index) => {
-          const prefix = line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' ';
-          return (
-            <div key={index} className="j-diff-line" data-type={line.type}>
-              {line.lineNumber !== undefined && (
-                <span className="j-diff-gutter" aria-hidden="true">{line.lineNumber}</span>
-              )}
-              <span className="j-diff-sign" aria-hidden="true">{prefix}</span>
-              <span className="j-diff-text">{line.text}</span>
-            </div>
-          );
-        })}
-      </div>
+      <DisclosureBody id={bodyId} open={!collapsible || open}>
+        <div className="j-diff-body" role="region" aria-label={typeof title === 'string' ? title : undefined}>
+          <div style={{ width: 'max-content', minWidth: '100%' }}>
+            {lines.map((line, index) => {
+              const prefix = line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' ';
+              return (
+                <div key={index} className="j-diff-line" data-type={line.type}>
+                  {line.lineNumber !== undefined && (
+                    <span className="j-diff-gutter" aria-hidden="true">{line.lineNumber}</span>
+                  )}
+                  <span className="j-diff-sign" aria-hidden="true">{prefix}</span>
+                  <span className="j-diff-text" style={{ whiteSpace: 'pre' }}>{line.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </DisclosureBody>
     </div>
   );
 });

@@ -2,7 +2,7 @@
 /**
  * @tokenroll/juice/blocks
  *
- * All 86 high-craft interactive UI blocks, deep AI/Agent workflows, and showcase kits.
+ * All 108 high-craft interactive UI blocks, everyday website essentials, deep AI/Agent workflows, and showcase kits.
  */
 
 // Core tactile micro-interaction blocks
@@ -60,6 +60,7 @@ export {
 
 export {
   ToolApprovalGate,
+  type ToolApprovalGateProps, type ToolApprovalDecision, type ApprovalMode, type ApprovalStatus,
   SubagentSwarmBoard,
   AgentPlanChecklist,
   ArtifactCanvas,
@@ -133,3 +134,61 @@ export {
   CopySnippetFlash,
   MaskedSecretManager,
 } from './components-media-workbench.tsx';
+
+// Website navigation, layout, calendar, rich text, social & data blocks
+export {
+  SiteHeader,
+  SiteFooter,
+  CalendarRangePicker,
+  MultiSelect,
+  StepWizard,
+  Carousel,
+  type SiteHeaderLink,
+  type SiteHeaderProps,
+  type SiteFooterLink,
+  type SiteFooterColumn,
+  type SiteFooterProps,
+  type DateRange,
+  type CalendarRangePickerProps,
+  type MultiSelectOption,
+  type MultiSelectProps,
+  type StepWizardData,
+  type StepWizardProps,
+  type CarouselSlide,
+  type CarouselProps,
+} from './components-web-blocks.tsx';
+
+export {
+  RichTextEditor,
+  CommentThread,
+  ActivityTimeline,
+  AreaChart,
+  NotificationCenter,
+  type MarkdownFormat,
+  type RichTextEditorProps,
+  type ThreadComment,
+  type CommentThreadProps,
+  type ActivityKind,
+  type TimelineEvent,
+  type ActivityTimelineProps,
+  type ChartPeriod,
+  type AreaChartPoint,
+  type AreaChartSeries,
+  type AreaChartProps,
+  type InboxNotification,
+  type NotificationCenterProps,
+} from './components-web-content.tsx';
+
+export {
+  BeamCard, ThinkingOrbShowcase, VoiceGlowCard, VoiceWordsCaption, WorkingArcShowcase,
+  type BeamCardProps, type ThinkingOrbShowcaseProps, type VoiceGlowCardProps,
+  type VoiceWordsCaptionProps, type WorkingArcShowcaseProps,
+} from './components-ambient-ai.tsx';
+
+export {
+  RatingCard, SortableList, AppSidebar, Questionnaire, InputButtonGroupKit, AgentTrace,
+  type SortableListProps, type AppSidebarProps, type QuestionnaireProps, type InputButtonGroupKitProps,
+  type AgentTraceProps, type SortLane, type PriorityTask, type QuestionnaireState, type EndpointPreset, type AgentTraceSpan,
+} from './components-app-patterns.tsx';
+
+export type RatingCardProps = NonNullable<Parameters<typeof import('./components-app-patterns.tsx').RatingCard>[0]>;

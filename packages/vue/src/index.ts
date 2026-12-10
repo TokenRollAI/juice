@@ -424,10 +424,10 @@ export const JStateButton = defineComponent({
 });
 
 const swatches = [
-  { id: 'cobalt', color: '#3b4eff', label: 'Cobalt' },
-  { id: 'emerald', color: '#10b981', label: 'Emerald' },
-  { id: 'ember', color: '#f97316', label: 'Ember' },
-  { id: 'violet', color: '#8b5cf6', label: 'Violet' },
+  { id: 'cobalt', color: '#2249df', label: 'Cobalt' },
+  { id: 'emerald', color: '#15803d', label: 'Emerald' },
+  { id: 'ember', color: '#d94314', label: 'Ember' },
+  { id: 'violet', color: '#7c3aed', label: 'Violet' },
 ];
 
 function useScrubRow(label: string, value: Ref<number>, min: number, max: number, suffix: string, onChange: (value: number) => void) {
@@ -1096,7 +1096,7 @@ export const JContextBudgetMeter = defineComponent({
           style: { width: `${100 * tokens(segment) / tokenBudget}%`, background: segment.color },
         }))),
         ...budgetSegments.map(segment => h('div', { key: segment.label, class: 'j-ai-row' }, [
-          h('span', segment.label), h('span', `${tokens(segment)}k`),
+          h('span', segment.label), h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, `${tokens(segment)}k`),
         ])),
         compacted.value
           ? button('Restore', 'j-ai-pill-btn', restore)

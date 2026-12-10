@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "juice-button",
+  "type": "registry:component",
+  "title": "Juice Button (compatibility alias)",
+  "files": [
+    {
+      "path": "components/juice/juice-button.tsx",
+      "target": "components/juice/juice-button.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nexport * from \"./button\";\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/button.json"
+  ],
+  "dependencies": []
+}

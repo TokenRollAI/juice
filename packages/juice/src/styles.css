@@ -13,78 +13,151 @@
 @import './styles-ai.css';
 @import './styles-foundation.css';
 @import './styles-studio.css';
+@import './styles-web-blocks.css';
+@import './styles-web-content.css';
+@import './styles-ambient-ai.css';
+@import './styles-app-patterns.css';
 
+/* ── Porcelain + Electric Juice · Light ──────────────────────────────
+ * Near-neutral porcelain surfaces (hue ~100, chroma ≤ 0.004), one electric
+ * tangerine signal, ink-black type. All ramps mix in OKLab so greys stay clean. */
 .juice-root,
 :root {
-  --juice-font-ui: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  --juice-font-ui: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
   --juice-font-mono: "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
 
-  /* Base Light Tokens */
   --juice-bg: #f6f6f4;
-  --juice-canvas: #efefec;
+  --juice-canvas: #eeeeeb;
   --juice-card: #ffffff;
-  --juice-ink: #17181a;
-  --juice-signal: #2231dd;
-  --juice-on-signal: #ffffff;
-  --juice-ok: #15803d;
-  --juice-on-ok: #ffffff;
-  --juice-warn: #d97706;
-  --juice-danger: #dc2626;
-  --juice-info: #0284c7;
-  --juice-recessed: #121316;
+  --juice-raised: #ffffff;
+  --juice-ink: #0f0f0e;
+  --juice-recessed: #121211;
 
-  /* Active Card Fill Context (Slab = light surface, Solid = inverted dark slab) */
+  --juice-signal: #ff5a1f;
+  --juice-on-signal: #0f0f0e;
+  --juice-signal-ink: #d23d06;
+  --juice-signal-tint: #ffe9df;
+  /* Checked switch, slider/scrub fill, checkbox, radio dot. Hosts may point this back at ink. */
+  --juice-control-active: var(--juice-signal);
+  --juice-on-control-active: var(--juice-on-signal);
+  --juice-ring: var(--juice-signal);
+
+  --juice-ok: #16a34a;
+  --juice-ok-ink: #0f7a36;
+  --juice-ok-tint: #dcfce7;
+  --juice-on-ok: #ffffff;
+  --juice-warn: #ffb21e;
+  --juice-warn-ink: #a15c00;
+  --juice-warn-tint: #fef3c7;
+  --juice-on-warn: #0f0f0e;
+  --juice-danger: #f0412f;
+  --juice-danger-ink: #c8281a;
+  --juice-danger-tint: #fee2e2;
+  --juice-on-danger: #ffffff;
+  --juice-info: #2b7fff;
+  --juice-info-ink: #1d5fd6;
+  --juice-info-tint: #dbeafe;
+  --juice-on-info: #ffffff;
+
+  /* Active Card Fill Context (Slab = light porcelain, Solid = matte charcoal hardware) */
   --fill-on: var(--juice-ink);
   --fill-slab: var(--juice-card);
 
-  /* Concentric Radii & Spring Physics */
+  /* Concentric Radii & Spring Physics (R_inner = R_outer - padding) */
   --juice-r-outer: 20px;
   --juice-pad-outer: 6px;
   --juice-r-inner: 14px;
+  --juice-r-inner-card: 12px;
   --juice-r-control: 10px;
+  --juice-r-sm: 8px;
   --juice-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --juice-pop: cubic-bezier(0.24, 1.34, 0.38, 1);
+  --juice-in-out: cubic-bezier(0.45, 0, 0.2, 1);
+  --juice-pop: cubic-bezier(0.34, 1.36, 0.64, 1);
+
+  /* Crisp elevation: 1px ring + short layered shadows, never one big soft blur. */
+  --juice-shadow-slab:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(15 15 14 / 0.075),
+    0 1px 1px rgb(15 15 14 / 0.04),
+    0 2px 4px -1px rgb(15 15 14 / 0.04),
+    0 8px 16px -8px rgb(15 15 14 / 0.08);
+  --juice-shadow-pop:
+    0 0 0 1px rgb(15 15 14 / 0.08),
+    0 4px 8px -2px rgb(15 15 14 / 0.08),
+    0 16px 32px -8px rgb(15 15 14 / 0.14);
+  --juice-shadow-pill:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(15 15 14 / 0.08),
+    0 1px 2px rgb(15 15 14 / 0.08);
+  --juice-well-inset: inset 0 0 0 1px rgb(15 15 14 / 0.06);
+  --juice-keycap-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 rgb(0 0 0 / 0.12),
+    0 1px 2px rgb(15 15 14 / 0.1);
 
   /* Descendant scopes inherit these stops when they recompute their local ramp. */
-  --juice-soft-stop: 74%;
-  --juice-mute-stop: 52%;
-  --juice-faint-stop: 34%;
-  --juice-w4-stop: 4%;
-  --juice-w6-stop: 6.5%;
-  --juice-w12-stop: 12%;
-  --juice-w20-stop: 20%;
-  --juice-edge-stop: 8%;
+  --juice-soft-stop: 76%;
+  --juice-mute-stop: 58%;
+  --juice-faint-stop: 40%;
+  --juice-w4-stop: 3.5%;
+  --juice-w6-stop: 5%;
+  --juice-w12-stop: 10%;
+  --juice-w20-stop: 18%;
+  --juice-edge-stop: 9.5%;
 }
 
+/* ── Porcelain + Electric Juice · Dark ───────────────────────────── */
 .dark,
 [data-theme="dark"],
 .juice-root[data-theme="dark"] {
-  --juice-bg: #0a0a0b;
-  --juice-canvas: #111214;
-  --juice-card: #16171a;
-  --juice-ink: #f4f3f1;
-  --juice-signal: #5b8aff;
-  --juice-on-signal: #ffffff;
-  --juice-ok: #34d17a;
+  --juice-bg: #0c0c0b;
+  --juice-canvas: #141413;
+  --juice-card: #1b1b1a;
+  --juice-raised: #242423;
+  --juice-ink: #f3f3f0;
+  --juice-recessed: #080807;
+
+  --juice-signal: #ff6a2e;
+  --juice-on-signal: #0f0f0e;
+  --juice-signal-ink: #ff8552;
+  --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 18%, var(--juice-card));
+  --juice-control-active: var(--juice-signal);
+  --juice-on-control-active: var(--juice-on-signal);
+  --juice-ring: var(--juice-signal);
+
+  --juice-ok: #3ddc84;
+  --juice-ok-ink: #3ddc84;
+  --juice-ok-tint: color-mix(in oklab, #3ddc84 16%, var(--juice-card));
   --juice-on-ok: #08170e;
-  --juice-warn: #f59e0b;
-  --juice-danger: #f87171;
-  --juice-info: #38bdf8;
-  --juice-recessed: #08090b;
+  --juice-warn: #ffc247;
+  --juice-warn-ink: #ffc247;
+  --juice-warn-tint: color-mix(in oklab, #ffc247 16%, var(--juice-card));
+  --juice-on-warn: #0f0f0e;
+  --juice-danger: #ff6b5e;
+  --juice-danger-ink: #ff6b5e;
+  --juice-danger-tint: color-mix(in oklab, #ff6b5e 16%, var(--juice-card));
+  --juice-on-danger: #0f0f0e;
+  --juice-info: #5ea2ff;
+  --juice-info-ink: #5ea2ff;
+  --juice-info-tint: color-mix(in oklab, #5ea2ff 16%, var(--juice-card));
+  --juice-on-info: #0f0f0e;
+
   --fill-on: var(--juice-ink);
   --fill-slab: var(--juice-card);
 }
 
-/* Solid Fill Tone (Bencho-style high-contrast dark cards even on light canvas) */
+/* Solid Fill Tone (high-contrast matte charcoal hardware cards, zero brown cast) */
 .juice-root[data-tone="solid"] .j-slab,
+.juice-root[data-tone="solid"] .j-island,
 .j-slab[data-fill="dark"] {
-  --fill-on: #f4f3f1;
-  --fill-slab: #0e0f11;
+  --fill-on: #f3f3f0;
+  --fill-slab: #161615;
 }
 
-.juice-root[data-theme="dark"][data-tone="solid"] .j-slab {
-  --fill-on: #f4f3f1;
-  --fill-slab: #202227;
+.juice-root[data-theme="dark"][data-tone="solid"] .j-slab,
+.juice-root[data-theme="dark"][data-tone="solid"] .j-island {
+  --fill-on: #f3f3f0;
+  --fill-slab: #252524;
 }
 
 .dark,
@@ -92,33 +165,73 @@
 .juice-root[data-theme="dark"],
 [data-fill="dark"],
 .juice-root[data-fill="dark"],
-.juice-root[data-tone="solid"] .j-slab {
-  --juice-soft-stop: 84%;
-  --juice-mute-stop: 60%;
-  --juice-faint-stop: 38%;
-  --juice-w4-stop: 5%;
-  --juice-w6-stop: 8.5%;
-  --juice-w12-stop: 17%;
-  --juice-w20-stop: 27%;
-  --juice-edge-stop: 11%;
+.juice-root[data-tone="solid"] .j-slab,
+.juice-root[data-tone="solid"] .j-island {
+  --juice-soft-stop: 86%;
+  --juice-mute-stop: 64%;
+  --juice-faint-stop: 44%;
+  --juice-w4-stop: 4.5%;
+  --juice-w6-stop: 7%;
+  --juice-w12-stop: 14%;
+  --juice-w20-stop: 23%;
+  --juice-edge-stop: 10%;
+  --juice-shadow-slab:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 12px 24px -12px rgb(0 0 0 / 0.7);
+  --juice-shadow-pop:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 8px 16px -4px rgb(0 0 0 / 0.55),
+    0 20px 40px -12px rgb(0 0 0 / 0.75);
+  --juice-shadow-pill:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 0 0 1px rgb(255 255 255 / 0.1),
+    0 1px 3px rgb(0 0 0 / 0.4);
+  --juice-well-inset: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  --juice-keycap-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 rgb(0 0 0 / 0.24),
+    0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* Dark-fill cards inside a light page: lift status inks and re-derive tints from the
+ * local slab so badges never paint light-mode pastel chips onto charcoal. */
+.j-slab[data-fill="dark"],
+.juice-root[data-tone="solid"] .j-slab,
+.juice-root[data-tone="solid"] .j-island {
+  --juice-raised: color-mix(in oklab, var(--fill-on) 7%, var(--fill-slab));
+  --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 78%, #ffffff);
+  --juice-ok-ink: color-mix(in oklab, var(--juice-ok) 72%, #ffffff);
+  --juice-warn-ink: color-mix(in oklab, var(--juice-warn) 85%, #ffffff);
+  --juice-danger-ink: color-mix(in oklab, var(--juice-danger) 75%, #ffffff);
+  --juice-info-ink: color-mix(in oklab, var(--juice-info) 72%, #ffffff);
+  --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 20%, var(--fill-slab));
+  --juice-ok-tint: color-mix(in oklab, var(--juice-ok) 18%, var(--fill-slab));
+  --juice-warn-tint: color-mix(in oklab, var(--juice-warn) 18%, var(--fill-slab));
+  --juice-danger-tint: color-mix(in oklab, var(--juice-danger) 18%, var(--fill-slab));
+  --juice-info-tint: color-mix(in oklab, var(--juice-info) 18%, var(--fill-slab));
 }
 
 :root,
 .juice-root,
 .j-slab,
+.j-island,
+.j-floating-pop,
 [data-juice-scope],
 .dark,
 [data-theme="dark"],
 .juice-root[data-theme="dark"],
 [data-fill="dark"] {
-  --juice-soft: color-mix(in srgb, var(--fill-on) var(--juice-soft-stop), var(--fill-slab));
-  --juice-mute: color-mix(in srgb, var(--fill-on) var(--juice-mute-stop), var(--fill-slab));
-  --juice-faint: color-mix(in srgb, var(--fill-on) var(--juice-faint-stop), var(--fill-slab));
-  --juice-w4: color-mix(in srgb, var(--fill-on) var(--juice-w4-stop), var(--fill-slab));
-  --juice-w6: color-mix(in srgb, var(--fill-on) var(--juice-w6-stop), var(--fill-slab));
-  --juice-w12: color-mix(in srgb, var(--fill-on) var(--juice-w12-stop), var(--fill-slab));
-  --juice-w20: color-mix(in srgb, var(--fill-on) var(--juice-w20-stop), var(--fill-slab));
-  --juice-edge: color-mix(in srgb, var(--fill-on) var(--juice-edge-stop), transparent);
+  --juice-soft: color-mix(in oklab, var(--fill-on) var(--juice-soft-stop), var(--fill-slab));
+  --juice-mute: color-mix(in oklab, var(--fill-on) var(--juice-mute-stop), var(--fill-slab));
+  --juice-faint: color-mix(in oklab, var(--fill-on) var(--juice-faint-stop), var(--fill-slab));
+  --juice-w4: color-mix(in oklab, var(--fill-on) var(--juice-w4-stop), var(--fill-slab));
+  --juice-w6: color-mix(in oklab, var(--fill-on) var(--juice-w6-stop), var(--fill-slab));
+  --juice-w12: color-mix(in oklab, var(--fill-on) var(--juice-w12-stop), var(--fill-slab));
+  --juice-w20: color-mix(in oklab, var(--fill-on) var(--juice-w20-stop), var(--fill-slab));
+  --juice-edge: color-mix(in oklab, var(--fill-on) var(--juice-edge-stop), transparent);
 }
 
 /* @juice-global-base */
@@ -127,6 +240,7 @@
 .juice-root,
 [data-juice-scope] {
   font-family: var(--juice-font-ui);
+  font-feature-settings: "cv11", "ss01", "ss03", "calt";
   color: var(--juice-ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -144,12 +258,30 @@
 
 /* ── Shared Base Surfaces & Primitives ─────────────────────────────── */
 
+@keyframes j-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.j-spin {
+  animation: j-spin 0.85s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .j-spin {
+    animation: none;
+  }
+}
+[data-animate="off"] .j-spin,
+[data-animate="false"] .j-spin {
+  animation: none;
+}
+
 .j-slab {
   box-sizing: border-box;
   border-radius: var(--juice-r-outer);
   background: var(--fill-slab);
   color: var(--fill-on);
-  box-shadow: 0 0 0 1px var(--juice-edge), 0 8px 24px -6px rgba(0, 0, 0, 0.06);
+  box-shadow: var(--juice-shadow-slab);
   padding: var(--juice-pad-outer);
   user-select: none;
   -webkit-user-select: none;
@@ -166,13 +298,17 @@
   padding: 0 5px;
   border-radius: 6px;
   background: var(--juice-w6);
-  box-shadow: inset 0 -1px 0 var(--juice-w12);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--fill-slab) 55%, transparent),
+    inset 0 -1px 0 var(--juice-w12),
+    0 0 0 1px var(--juice-edge);
   color: var(--juice-mute);
   font-family: var(--juice-font-mono);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 .j-badge {
@@ -200,24 +336,24 @@
   font-size: 12.5px;
 }
 .j-badge[data-tone="ok"] {
-  background: color-mix(in srgb, var(--juice-ok) 15%, var(--fill-slab));
-  color: var(--juice-ok);
+  background: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
 }
 .j-badge[data-tone="warn"] {
-  background: color-mix(in srgb, var(--juice-warn) 15%, var(--fill-slab));
-  color: var(--juice-warn);
+  background: var(--juice-warn-tint);
+  color: var(--juice-warn-ink);
 }
 .j-badge[data-tone="danger"] {
-  background: color-mix(in srgb, var(--juice-danger) 15%, var(--fill-slab));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 .j-badge[data-tone="signal"] {
-  background: color-mix(in srgb, var(--juice-signal) 14%, var(--fill-slab));
-  color: var(--juice-signal);
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
 }
 .j-badge[data-tone="info"] {
-  background: color-mix(in srgb, var(--juice-info) 15%, var(--fill-slab));
-  color: var(--juice-info);
+  background: var(--juice-info-tint);
+  color: var(--juice-info-ink);
 }
 .j-badge[data-variant="solid"] {
   background: var(--fill-on);
@@ -229,11 +365,11 @@
 }
 .j-badge[data-variant="solid"][data-tone="warn"] {
   background: var(--juice-warn);
-  color: #ffffff;
+  color: var(--juice-on-warn);
 }
 .j-badge[data-variant="solid"][data-tone="danger"] {
   background: var(--juice-danger);
-  color: #ffffff;
+  color: var(--juice-on-danger);
 }
 .j-badge[data-variant="solid"][data-tone="signal"] {
   background: var(--juice-signal);
@@ -241,26 +377,26 @@
 }
 .j-badge[data-variant="solid"][data-tone="info"] {
   background: var(--juice-info);
-  color: #ffffff;
+  color: var(--juice-on-info);
 }
 .j-badge[data-variant="outline"] {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--juice-w20);
 }
 .j-badge[data-variant="outline"][data-tone="ok"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-ok) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-ok) 45%, transparent);
 }
 .j-badge[data-variant="outline"][data-tone="warn"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-warn) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-warn) 45%, transparent);
 }
 .j-badge[data-variant="outline"][data-tone="danger"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-danger) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-danger) 45%, transparent);
 }
 .j-badge[data-variant="outline"][data-tone="signal"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-signal) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-signal) 45%, transparent);
 }
 .j-badge[data-variant="outline"][data-tone="info"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-info) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-info) 45%, transparent);
 }
 
 /* Interactive Tag / Chip */
@@ -278,7 +414,12 @@
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  transition: background-color 130ms ease, color 130ms ease, box-shadow 130ms ease, transform 120ms var(--juice-out);
+  touch-action: manipulation;
+  transition:
+    background-color 140ms var(--juice-out),
+    color 140ms var(--juice-out),
+    box-shadow 140ms var(--juice-out),
+    transform 120ms var(--juice-out);
 }
 .j-tag[data-size="xs"] {
   height: 20px;
@@ -302,24 +443,24 @@
   color: var(--fill-slab);
 }
 .j-tag[data-tone="signal"]:not([data-selected="true"]) {
-  background: color-mix(in srgb, var(--juice-signal) 14%, var(--fill-slab));
-  color: var(--juice-signal);
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
 }
 .j-tag[data-tone="ok"]:not([data-selected="true"]) {
-  background: color-mix(in srgb, var(--juice-ok) 14%, var(--fill-slab));
-  color: var(--juice-ok);
+  background: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
 }
 .j-tag[data-tone="warn"]:not([data-selected="true"]) {
-  background: color-mix(in srgb, var(--juice-warn) 14%, var(--fill-slab));
-  color: var(--juice-warn);
+  background: var(--juice-warn-tint);
+  color: var(--juice-warn-ink);
 }
 .j-tag[data-tone="danger"]:not([data-selected="true"]) {
-  background: color-mix(in srgb, var(--juice-danger) 14%, var(--fill-slab));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 .j-tag[data-tone="info"]:not([data-selected="true"]) {
-  background: color-mix(in srgb, var(--juice-info) 14%, var(--fill-slab));
-  color: var(--juice-info);
+  background: var(--juice-info-tint);
+  color: var(--juice-info-ink);
 }
 .j-tag:disabled,
 .j-tag[data-disabled="true"] {
@@ -329,7 +470,7 @@
 .j-tag:focus-visible,
 .j-tag-main:focus-visible,
 .j-tag-remove:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 .j-tag-main {
@@ -356,11 +497,11 @@
   color: inherit;
   opacity: 0.72;
   cursor: pointer;
-  transition: opacity 120ms ease, background-color 120ms ease;
+  transition: opacity 120ms var(--juice-out), background-color 120ms var(--juice-out);
 }
 .j-tag-remove:hover:enabled {
   opacity: 1;
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: color-mix(in oklab, currentColor 14%, transparent);
 }
 
 .j-sr-only {
@@ -380,7 +521,7 @@
   align-items: center;
 }
 
-/* Segmented Control */
+/* Segmented Control (Concentric 11px - 3px = 8px + tactile raised active pill) */
 .j-seg {
   display: inline-flex;
   align-items: center;
@@ -388,6 +529,7 @@
   gap: 2px;
   border-radius: 11px;
   background: var(--juice-w6);
+  box-shadow: var(--juice-well-inset);
 }
 .j-seg-btn {
   position: relative;
@@ -405,7 +547,12 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  transition: color 150ms ease, background-color 150ms ease, transform 140ms var(--juice-out);
+  touch-action: manipulation;
+  transition:
+    color 150ms var(--juice-out),
+    background-color 150ms var(--juice-out),
+    box-shadow 150ms var(--juice-out),
+    transform 130ms var(--juice-out);
 }
 .j-seg-btn:hover:enabled {
   color: var(--fill-on);
@@ -413,30 +560,56 @@
 .j-seg-btn[data-active="true"] {
   background: var(--fill-slab);
   color: var(--fill-on);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--juice-edge);
+  box-shadow: var(--juice-shadow-pill);
 }
-.j-seg-btn:active:enabled {
+.j-seg-btn[data-motion="true"][data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.j-seg-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 140ms var(--juice-out);
+}
+/* Raised pill on a recessed well: light comes from above, so the rim is a crisp WHITE top
+ * highlight (dark/solid swap to a faint white rim via --juice-shadow-pill). */
+.j-morph-pill {
+  background: var(--fill-slab);
+  box-shadow: var(--juice-shadow-pill);
+}
+.j-seg-btn:active:enabled:not([data-motion="true"]):not([data-motion-press="true"]) {
   transform: scale(0.96);
 }
+.j-seg-btn[data-motion="true"]:active:enabled .j-seg-label {
+  transform: scale(0.97);
+}
 .j-seg-btn:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 
-/* Tactile Switch */
+/* Tactile Switch (Recessed track + physical raised ceramic bead thumb) */
 .j-switch {
+  --j-switch-w: 40px;
+  --j-switch-h: 24px;
+  --j-switch-pad: 2px;
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: 40px;
-  height: 24px;
-  padding: 2px;
+  width: var(--j-switch-w);
+  height: var(--j-switch-h);
+  padding: var(--j-switch-pad);
   box-sizing: border-box;
   border: 0;
   border-radius: 999px;
   background: var(--juice-w12);
+  box-shadow: var(--juice-well-inset), inset 0 0 0 1px var(--juice-edge);
   cursor: pointer;
-  transition: background-color 200ms ease, transform 140ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 220ms var(--juice-out), box-shadow 220ms var(--juice-out), transform 180ms var(--juice-out);
 }
 .j-switch::after {
   content: '';
@@ -449,29 +622,48 @@
   }
 }
 .j-switch[data-checked="true"] {
-  background: var(--fill-on);
+  background: var(--juice-control-active);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
 }
+/* Thumb stays bright porcelain in every theme so it reads crisply on the vivid track. */
 .j-switch-thumb {
   display: block;
-  width: 20px;
-  height: 20px;
+  flex-shrink: 0;
+  width: calc(var(--j-switch-h) - var(--j-switch-pad) * 2);
+  height: calc(var(--j-switch-h) - var(--j-switch-pad) * 2);
   border-radius: 50%;
-  background: var(--fill-slab);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
-  transition: transform 220ms var(--juice-pop), background-color 180ms ease;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 0.5px rgb(15 15 14 / 0.12),
+    0 1px 2px rgb(15 15 14 / 0.18),
+    0 2px 6px -1px rgb(15 15 14 / 0.16);
+  transition: transform 280ms var(--juice-pop), background-color 220ms var(--juice-out);
 }
 .j-switch[data-checked="true"] .j-switch-thumb {
-  transform: translateX(16px);
+  transform: translateX(calc(var(--j-switch-w) - var(--j-switch-h)));
 }
-.j-switch:active:enabled {
+.j-switch[data-motion="true"] {
+  justify-content: flex-start;
+}
+.j-switch[data-motion="true"][data-checked="true"] {
+  justify-content: flex-end;
+}
+.j-switch[data-motion="true"] .j-switch-thumb {
+  transform: none;
+  transition: background-color 180ms var(--juice-out);
+}
+.j-switch:active:enabled:not([data-motion="true"]):not([data-motion-press="true"]) {
   transform: scale(0.95);
 }
+.j-switch[data-motion="true"]:active:enabled {
+  filter: brightness(0.95);
+}
 .j-switch:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
-/* Tactile Concentric Checkbox (Replaces raw browser <input type="checkbox">) */
+/* Tactile Concentric Checkbox (Recessed well -> crisp solid detent) */
 .j-checkbox {
   position: relative;
   width: 17px;
@@ -480,13 +672,18 @@
   border: 0;
   padding: 0;
   background: var(--juice-w12);
-  box-shadow: inset 0 0 0 1px var(--juice-edge);
+  box-shadow: var(--juice-well-inset), inset 0 0 0 1px var(--juice-w20);
   color: transparent;
   display: inline-grid;
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 140ms ease, color 140ms ease, transform 130ms var(--juice-out), box-shadow 140ms ease;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms var(--juice-out),
+    color 140ms var(--juice-out),
+    transform 130ms var(--juice-out),
+    box-shadow 140ms var(--juice-out);
 }
 .j-checkbox::after {
   content: '';
@@ -503,15 +700,16 @@
 }
 .j-checkbox[data-checked="true"],
 .j-checkbox[data-indeterminate="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
-  box-shadow: none;
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
 }
-.j-checkbox:active:enabled {
+.j-checkbox:active:enabled:not([data-motion-press="true"]) {
   transform: scale(0.9);
 }
 .j-checkbox:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -585,15 +783,16 @@
 
 .j-state-card {
   width: 300px;
-  padding: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .j-state-meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  padding: 2px 4px 0;
 }
 .j-state-amount {
   font-size: 24px;
@@ -606,9 +805,13 @@
   width: 100%;
   height: 44px;
   border: 0;
-  border-radius: var(--juice-r-inner);
+  border-radius: var(--juice-r-control);
   background: var(--fill-on);
   color: var(--fill-slab);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--fill-slab) 18%, transparent),
+    inset 0 -1px 0 rgb(0 0 0 / 0.12),
+    0 1px 2px rgb(15 15 14 / 0.08);
   font: inherit;
   font-size: 14px;
   font-weight: 500;
@@ -619,10 +822,24 @@
   gap: 8px;
   cursor: pointer;
   overflow: hidden;
-  transition: background-color 220ms var(--juice-out), color 200ms ease, transform 150ms var(--juice-out);
+  touch-action: manipulation;
+  transition: background-color 200ms var(--juice-out), color 180ms var(--juice-out), transform 130ms var(--juice-out), box-shadow 130ms var(--juice-out);
 }
 .j-state-btn:active:not(:disabled) {
-  transform: scale(0.965);
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+/* Motion owns the spring scale: CSS only shades, instantly, so presses never double-compress. */
+.j-state-btn[data-motion-press="true"]:active:not(:disabled) {
+  transform: none;
+  filter: brightness(0.95);
+  transition-duration: 0ms;
+}
+:is(.dark, [data-theme="dark"]) .j-state-btn[data-motion-press="true"]:active:not(:disabled) {
+  filter: brightness(1.08);
+}
+.j-state-btn[data-motion-press="true"] {
+  transition-property: background-color, color, box-shadow, filter;
 }
 .j-state-btn[data-state="confirming"] {
   background: var(--juice-signal);
@@ -634,15 +851,15 @@
   cursor: default;
 }
 .j-state-btn[data-state="success"] {
-  background: color-mix(in srgb, var(--juice-ok) 16%, var(--fill-slab));
-  color: var(--juice-ok);
+  background: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
 }
 .j-state-btn[data-state="error"] {
-  background: color-mix(in srgb, var(--juice-danger) 16%, var(--fill-slab));
-  color: var(--juice-danger);
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
 }
 .j-state-btn:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -673,7 +890,7 @@
   text-align: left;
   cursor: pointer;
   touch-action: none;
-  transition: background-color 150ms ease, transform 150ms var(--juice-out);
+  transition: background-color 150ms var(--juice-out), transform 150ms var(--juice-out);
 }
 .j-scrub-row[data-kind="slider"] {
   cursor: ew-resize;
@@ -682,7 +899,7 @@
   transform: scale(0.99);
 }
 .j-scrub-row:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: -2px;
 }
 .j-scrub-fill {
@@ -691,14 +908,14 @@
   top: 0;
   bottom: 0;
   border-radius: var(--juice-r-inner);
-  background: color-mix(in srgb, var(--fill-on) 19%, var(--fill-slab));
-  box-shadow: inset -1.5px 0 0 color-mix(in srgb, var(--fill-on) 22%, transparent);
-  transition: width 110ms var(--juice-out), background-color 150ms ease;
+  background: color-mix(in oklab, var(--juice-control-active) 26%, var(--fill-slab));
+  box-shadow: inset -2px 0 0 var(--juice-control-active);
+  transition: width 110ms var(--juice-out), background-color 150ms var(--juice-out);
   pointer-events: none;
 }
 .j-scrub-row[data-held="true"] .j-scrub-fill {
-  background: color-mix(in srgb, var(--fill-on) 27%, var(--fill-slab));
-  transition: background-color 150ms ease;
+  background: color-mix(in oklab, var(--juice-control-active) 36%, var(--fill-slab));
+  transition: background-color 150ms var(--juice-out);
 }
 .j-scrub-label {
   position: relative;
@@ -750,11 +967,15 @@
   border: 0;
   padding: 0;
   cursor: pointer;
-  transition: transform 160ms var(--juice-pop), box-shadow 160ms ease;
+  transition: transform 160ms var(--juice-pop), box-shadow 160ms var(--juice-out);
 }
 .j-swatch-dot[data-active="true"] {
   transform: scale(1.16);
   box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 3.5px var(--fill-on);
+}
+.j-swatch-dot:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 2px;
 }
 
 /* ── 3. SlideConfirm (WakeSlider / Drag-to-Commit Track) ─────────── */
@@ -776,7 +997,7 @@
   touch-action: none;
 }
 .j-slide-track[data-confirmed="true"] {
-  background: color-mix(in srgb, var(--juice-ok) 15%, var(--fill-slab));
+  background: color-mix(in oklab, var(--juice-ok) 15%, var(--fill-slab));
 }
 .j-slide-progress {
   position: absolute;
@@ -798,10 +1019,10 @@
   color: var(--juice-mute);
   letter-spacing: -0.01em;
   pointer-events: none;
-  transition: opacity 160ms ease, color 160ms ease;
+  transition: opacity 160ms var(--juice-out), color 160ms var(--juice-out);
 }
 .j-slide-track[data-confirmed="true"] .j-slide-label {
-  color: var(--juice-ok);
+  color: var(--juice-ok-ink);
   font-weight: 600;
 }
 .j-slide-thumb {
@@ -809,15 +1030,15 @@
   z-index: 2;
   width: 42px;
   height: 42px;
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   border: 0;
   background: var(--fill-on);
   color: var(--fill-slab);
   display: grid;
   place-items: center;
   cursor: grab;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
-  transition: transform 200ms var(--juice-out), background-color 180ms ease;
+  box-shadow: var(--juice-keycap-shadow), 0 3px 8px -2px rgb(15 15 14 / 0.22);
+  transition: transform 200ms var(--juice-out), background-color 180ms var(--juice-out), box-shadow 160ms var(--juice-out);
 }
 .j-slide-thumb[data-dragging="true"] {
   cursor: grabbing;
@@ -837,18 +1058,24 @@
   align-items: center;
   gap: 10px;
 }
+.j-island-well {
+  width: 100%;
+  min-height: 128px;
+  display: grid;
+  place-items: center;
+}
 .j-island {
   background: var(--fill-slab);
   color: var(--fill-on);
   /* Exact geometric capsule radius (never 999px -> 24px with overshoot bezier!) */
   border-radius: 20px;
-  box-shadow: 0 0 0 1px var(--juice-edge), 0 10px 26px -6px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--juice-shadow-slab);
   overflow: hidden;
   transition:
     width 260ms var(--juice-out),
     border-radius 240ms var(--juice-out),
     padding 240ms var(--juice-out),
-    background-color 180ms ease;
+    background-color 180ms var(--juice-out);
   cursor: pointer;
 }
 .j-island[data-mode="compact"] {
@@ -909,7 +1136,7 @@
   font: inherit;
   cursor: pointer;
   text-align: left;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms var(--juice-out);
 }
 .j-morph-summary:hover {
   background: var(--juice-w12);
@@ -960,7 +1187,7 @@
 
 .j-metric-card {
   width: 312px;
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -987,9 +1214,9 @@
 }
 .j-metric-bar-fill {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--juice-r-sm);
   background: var(--juice-w12);
-  transition: height 240ms var(--juice-out), background-color 150ms ease;
+  transition: height 240ms var(--juice-out), background-color 150ms var(--juice-out);
 }
 .j-metric-bar-btn:hover .j-metric-bar-fill {
   background: var(--juice-w20);
@@ -1011,7 +1238,7 @@
 
 .j-composer {
   width: 328px;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1058,40 +1285,45 @@
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease, transform 140ms var(--juice-out);
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 130ms var(--juice-out);
 }
 .j-chip:hover {
   background: var(--juice-w12);
   color: var(--fill-on);
 }
-.j-chip:active {
+.j-chip:active:not([data-motion-press="true"]) {
   transform: scale(0.95);
+}
+.j-chip[data-motion-press="true"] {
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out);
 }
 .j-send-circle {
   width: 30px;
   height: 30px;
-  border-radius: 10px;
+  border-radius: var(--juice-r-control);
   border: 0;
   background: var(--fill-on);
   color: var(--fill-slab);
+  box-shadow: var(--juice-keycap-shadow);
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 150ms var(--juice-out), opacity 150ms ease;
+  transition: transform 140ms var(--juice-out), opacity 140ms var(--juice-out), box-shadow 140ms var(--juice-out);
 }
 .j-send-circle:disabled {
   opacity: 0.32;
   cursor: default;
+  box-shadow: none;
 }
 .j-send-circle:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: translateY(0.75px) scale(0.93);
 }
 
-/* ── 9. ThinkingMorph (Prompt-Kit Style Reasoning -> Steps -> Artifact) ─── */
+/* ── 9. ThinkingMorph (Concentric 20px - 8px = 12px on top & bottom pills) ─── */
 
 .j-thinking-card {
   width: 320px;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1102,14 +1334,14 @@
   justify-content: space-between;
   padding: 8px 11px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   color: var(--fill-on);
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms var(--juice-out);
 }
 .j-thinking-header:hover {
   background: var(--juice-w12);
@@ -1139,6 +1371,7 @@
   padding: 5px 8px;
   border-radius: 9px;
   color: var(--juice-soft);
+  font-variant-numeric: tabular-nums;
 }
 .j-thinking-step[data-status="running"] {
   background: var(--juice-w6);
@@ -1149,11 +1382,11 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  border-radius: var(--juice-r-inner);
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
 }
 
-/* ── 10. CommandPalette (Roving Focus + Instant Filter) ──────────── */
+/* ── 10. CommandPalette (Concentric 20px - 6px = 14px input track) ──────── */
 
 .j-cmd {
   width: 320px;
@@ -1165,7 +1398,7 @@
   gap: 8px;
   height: 38px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner);
   background: var(--juice-w6);
   margin-bottom: 6px;
 }
@@ -1193,14 +1426,14 @@
   height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   background: transparent;
   color: var(--juice-soft);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
   text-align: left;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 110ms var(--juice-out), color 110ms var(--juice-out);
 }
 .j-cmd-item[data-highlighted="true"] {
   background: var(--juice-w12);
@@ -1228,15 +1461,15 @@
   right: 0;
   bottom: 0;
   padding: 11px 13px;
-  border-radius: 14px;
+  border-radius: var(--juice-r-inner);
   background: var(--fill-slab);
   color: var(--fill-on);
-  box-shadow: 0 0 0 1px var(--juice-edge), 0 8px 20px -4px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--juice-shadow-slab);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  transition: transform 240ms var(--juice-out), opacity 220ms ease;
+  transition: transform 240ms var(--juice-out), opacity 220ms var(--juice-out);
 }
 
 /* ── 12. SplitCompare (Before / After Drag & Keyboard Handle) ─────── */
@@ -1287,14 +1520,14 @@
   pointer-events: none;
 }
 
-/* ── 13. OtpField (Concentric 6-Digit Verification) ─────────────── */
+/* ── 13. OtpField (Concentric 20px - 10px = 10px Verification Slots) ─── */
 
 .j-otp-card {
   width: 312px;
-  padding: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .j-otp-grid {
   display: grid;
@@ -1304,16 +1537,18 @@
 .j-otp-slot {
   width: 100%;
   height: 44px;
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   border: 0;
   background: var(--juice-w6);
+  box-shadow: var(--juice-well-inset);
   color: var(--fill-on);
   font-family: var(--juice-font-mono);
   font-size: 17px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-align: center;
   outline: none;
-  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--juice-out);
+  transition: background-color 140ms var(--juice-out), box-shadow 140ms var(--juice-out), transform 140ms var(--juice-out);
 }
 .j-otp-slot:focus {
   background: var(--juice-w12);
@@ -1324,11 +1559,11 @@
   background: var(--juice-w12);
 }
 
-/* ── 14. PassStrength (Blur-to-Clear Reveal + Entropy Meter) ────── */
+/* ── 14. PassStrength (Concentric 20px - 8px = 12px Input + Entropy Meter) */
 
 .j-pass-card {
   width: 312px;
-  padding: 14px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1339,8 +1574,13 @@
   gap: 6px;
   height: 42px;
   padding: 0 6px 0 12px;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
+  box-shadow: var(--juice-well-inset);
+  transition: box-shadow 140ms var(--juice-out);
+}
+.j-pass-input-wrap:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--juice-signal);
 }
 .j-pass-input {
   flex: 1;
@@ -1350,7 +1590,7 @@
   font-family: var(--juice-font-mono);
   font-size: 13.5px;
   outline: none;
-  transition: filter 200ms ease;
+  transition: filter 180ms var(--juice-out);
 }
 .j-pass-input[data-masked="true"] {
   filter: blur(3.5px);
@@ -1365,10 +1605,10 @@
   height: 5px;
   border-radius: 99px;
   background: var(--juice-w12);
-  transition: background-color 200ms ease;
+  transition: background-color 200ms var(--juice-out);
 }
 
-/* ── 15. TimeSlotPicker (StandingCalendar + Slot Matrix) ────────── */
+/* ── 15. TimeSlotPicker (Concentric 20px - 10px = 10px Day & Slot Matrix) */
 
 .j-slot-card {
   width: 316px;
@@ -1384,24 +1624,31 @@
 }
 .j-day-btn {
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--juice-r-control);
   background: var(--juice-w6);
   color: var(--juice-soft);
   padding: 7px 4px;
   font: inherit;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  transition: background-color 140ms ease, color 140ms ease, transform 130ms var(--juice-out);
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 130ms var(--juice-out), box-shadow 140ms var(--juice-out);
+}
+.j-day-btn:hover {
+  background: var(--juice-w12);
+  color: var(--fill-on);
 }
 .j-day-btn[data-active="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active, var(--juice-on-signal));
+  font-weight: 600;
+  box-shadow: none;
 }
 .j-day-btn:active {
-  transform: scale(0.95);
+  transform: translateY(0.75px) scale(0.95);
 }
 .j-time-grid {
   display: grid;
@@ -1410,7 +1657,7 @@
 }
 .j-time-pill {
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--juice-r-control);
   border: 0;
   background: var(--juice-w6);
   color: var(--fill-on);
@@ -1423,37 +1670,43 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 11px;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 120ms var(--juice-out);
+}
+.j-time-pill:hover {
+  background: var(--juice-w12);
+}
+.j-time-pill:active {
+  transform: scale(0.97);
 }
 .j-time-pill[data-selected="true"] {
-  background: color-mix(in srgb, var(--juice-signal) 16%, var(--fill-slab));
-  color: var(--juice-signal);
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
   font-weight: 600;
 }
 
-/* ── 16. RadialDial (Rotary Arc Gauge & Hardware Scrub Dial) ────── */
+/* ── 16. RadialDial (Concentric 20px - 8px = 12px Rotary Stage) ────── */
 
 .j-dial-card {
   width: 304px;
-  padding: 14px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .j-dial-stage {
   position: relative;
   height: 124px;
-  border-radius: 14px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 16px;
   cursor: ew-resize;
   touch-action: none;
 }
 
-/* ── 17. SwipeCard (Inbox Action Reveal List) ───────────────────── */
+/* ── 17. SwipeCard (Concentric 20px - 6px = 14px Inbox Action Rows) ── */
 
 .j-swipe-card {
   width: 316px;
@@ -1465,7 +1718,7 @@
 .j-swipe-row-wrap {
   position: relative;
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--juice-r-inner);
   overflow: hidden;
   background: var(--juice-w12);
 }
@@ -1484,37 +1737,37 @@
   z-index: 2;
   height: 100%;
   background: var(--juice-w6);
-  border-radius: 14px;
+  border-radius: var(--juice-r-inner);
   padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: transform 220ms var(--juice-out), background-color 150ms ease;
+  transition: transform 220ms var(--juice-out), background-color 150ms var(--juice-out);
 }
 
-/* ── 18. SelectionToolbar (Contextual Floating Format & AI Bar) ── */
+/* ── 18. SelectionToolbar (Concentric 20px - 8px = 12px Format Bar) ── */
 
 .j-sel-card {
   width: 320px;
-  padding: 12px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .j-sel-bar {
   display: flex;
   align-items: center;
   gap: 3px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--fill-on);
   color: var(--fill-slab);
-  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--juice-keycap-shadow), 0 8px 20px -4px rgba(0, 0, 0, 0.22);
 }
 .j-sel-tool {
   height: 28px;
   padding: 0 9px;
-  border-radius: 8px;
+  border-radius: var(--juice-r-sm);
   border: 0;
   background: transparent;
   color: inherit;
@@ -1526,15 +1779,18 @@
   align-items: center;
   gap: 4px;
   opacity: 0.78;
-  transition: opacity 130ms ease, background-color 130ms ease;
+  transition: opacity 130ms var(--juice-out), background-color 130ms var(--juice-out), transform 120ms var(--juice-out);
+}
+.j-sel-tool:active {
+  transform: scale(0.95);
 }
 .j-sel-tool:hover,
 .j-sel-tool[data-active="true"] {
   opacity: 1;
-  background: color-mix(in srgb, var(--fill-slab) 18%, transparent);
+  background: color-mix(in oklab, var(--fill-slab) 18%, transparent);
 }
 
-/* ── 19. DataGrid (High-Density Inline-Edit Operator Table) ─────── */
+/* ── 19. DataGrid (High-Density Operator Table w/ Crisp Signal Selection) */
 
 .j-grid-card {
   width: 332px;
@@ -1560,8 +1816,19 @@
   border-top: 1px solid var(--juice-edge);
   font-variant-numeric: tabular-nums;
 }
+.j-grid-row {
+  transition: background-color 130ms var(--juice-out);
+}
 .j-grid-row[data-selected="true"] {
-  background: var(--juice-w6);
+  background: color-mix(in oklab, var(--juice-signal) 9%, var(--fill-slab));
+}
+.j-grid-row[data-selected="true"] td:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+.j-grid-row[data-selected="true"] td:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 .j-inline-input {
   width: 72px;
@@ -1574,7 +1841,7 @@
   font: inherit;
   font-family: var(--juice-font-mono);
   font-size: 12px;
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
 }
 
 /* ── 20. TreeExplorer (Hierarchical Keyboard File Tree) ─────────── */
@@ -1642,7 +1909,7 @@
   height: 32px;
   border-radius: 99px;
   background: var(--juice-faint);
-  transition: background-color 140ms ease, height 140ms var(--juice-out);
+  transition: background-color 140ms var(--juice-out), height 140ms var(--juice-out);
 }
 .j-resize-handle:hover .j-resize-pill,
 .j-resize-handle[data-held="true"] .j-resize-pill {
@@ -1663,7 +1930,7 @@
   display: inline-flex;
   align-items: center;
   height: 27px;
-  border-radius: 8px;
+  border-radius: var(--juice-r-sm);
   background: var(--juice-w6);
   overflow: hidden;
   font-size: 12px;
@@ -1681,9 +1948,13 @@
   font-weight: 500;
   padding: 0 8px;
   cursor: pointer;
+  transition: background-color 120ms var(--juice-out);
+}
+.j-filter-token-val:hover {
+  background: var(--juice-w20);
 }
 
-/* ── 23. DrawerSheet (Vaul-Style Scaled Backdrop Sheet) ─────────── */
+/* ── 23. DrawerSheet (Vaul-Style Scaled Backdrop — Zero Closed Shadow Bleed!) */
 
 .j-drawer-card {
   width: 312px;
@@ -1692,55 +1963,64 @@
 .j-drawer-viewport {
   position: relative;
   height: 176px;
-  border-radius: 14px;
-  background: var(--juice-recessed);
+  border-radius: var(--juice-r-inner);
+  background: var(--fill-slab);
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: background-color 220ms var(--juice-out);
+}
+.j-drawer-viewport[data-open="true"] {
+  background: var(--juice-recessed);
 }
 .j-drawer-backdrop-stage {
   flex: 1;
   background: var(--fill-slab);
   color: var(--fill-on);
   padding: 14px;
-  border-radius: 14px;
-  transition: transform 260ms var(--juice-out), opacity 260ms ease, border-radius 260ms ease;
+  border-radius: var(--juice-r-inner);
+  transition: transform 260ms var(--juice-out), opacity 260ms var(--juice-out), border-radius 260ms var(--juice-out);
   transform-origin: top center;
 }
 .j-drawer-viewport[data-open="true"] .j-drawer-backdrop-stage {
   transform: scale(0.93) translateY(4px);
   opacity: 0.65;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner-card);
 }
 .j-drawer-sheet {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
   background: var(--fill-slab);
   color: var(--fill-on);
-  border-radius: 16px 16px 14px 14px;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--juice-edge);
-  padding: 8px 14px 12px;
-  transform: translateY(102%);
-  transition: transform 260ms var(--juice-out);
+  border-radius: 16px 16px 0 0;
+  box-shadow: none;
+  padding: 8px 15px 13px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(104%);
+  transition: transform 260ms var(--juice-out), opacity 180ms var(--juice-out), box-shadow 220ms var(--juice-out);
 }
 .j-drawer-viewport[data-open="true"] .j-drawer-sheet {
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--juice-edge);
   transform: translateY(0%);
 }
 
-/* ── 24. TabsMorph (Shared Pill Indicator Workspace Tabs) ───────── */
+/* ── 24. TabsMorph (Concentric 20px - 8px = 12px Workspace Tabs) ──── */
 
 .j-tabs-card {
   width: 316px;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .j-tabs-panel {
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   min-height: 92px;
   display: flex;
@@ -1748,20 +2028,21 @@
   justify-content: space-between;
 }
 
-/* ── 25. AudioWaveTrim (Waveform Scrub & Handle Trimmer) ────────── */
+/* ── 25. AudioWaveTrim (Concentric 20px - 8px = 12px + Machined Handles) */
 
 .j-trim-card {
   width: 320px;
-  padding: 12px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .j-trim-track {
   position: relative;
   height: 64px;
-  border-radius: 13px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
+  box-shadow: var(--juice-well-inset);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1772,14 +2053,18 @@
   position: absolute;
   top: 4px;
   bottom: 4px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--juice-signal) 15%, transparent);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--juice-signal) 15%, transparent);
   border-left: 3px solid var(--juice-signal);
   border-right: 3px solid var(--juice-signal);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--juice-signal) 30%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, var(--juice-signal) 30%, transparent);
   pointer-events: none;
+  transition: left 180ms var(--juice-out), right 180ms var(--juice-out);
 }
 
-/* ── 26. CodeDiffReveal (AI Code Patch Apply & Undo Morph) ──────── */
+/* ── 26. CodeDiffReveal (Concentric 20px - 8px = 12px Code Block) ─── */
 
 .j-diff-card {
   width: 328px;
@@ -1792,7 +2077,7 @@
   font-family: var(--juice-font-mono);
   font-size: 11.5px;
   line-height: 1.55;
-  border-radius: 12px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   padding: 8px 10px;
   display: flex;
@@ -1807,12 +2092,12 @@
   text-overflow: ellipsis;
 }
 .j-diff-line[data-kind="del"] {
-  background: color-mix(in srgb, var(--juice-danger) 14%, transparent);
-  color: var(--juice-danger);
+  background: color-mix(in oklab, var(--juice-danger) 14%, transparent);
+  color: var(--juice-danger-ink);
 }
 .j-diff-line[data-kind="add"] {
-  background: color-mix(in srgb, var(--juice-ok) 15%, transparent);
-  color: var(--juice-ok);
+  background: color-mix(in oklab, var(--juice-ok) 15%, transparent);
+  color: var(--juice-ok-ink);
 }
 
 /* ── 27. SkeletonMorph (Concentric Shimmer -> Live Card) ────────── */
@@ -1878,13 +2163,12 @@
   max-width: 100%;
 }
 
-/* ── 28. TransferList (Dual-Bucket Source Connector Transfer) ───── */
-
+/* ── 28. TransferList (Concentric 20px - 8px = 12px Dual Buckets) ─── */
 
 .j-transfer-card {
   width: 320px;
   max-width: 100%;
-  padding: 10px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1895,9 +2179,9 @@
   gap: 6px;
 }
 .j-transfer-col {
-  border-radius: 13px;
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
-  padding: 8px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1906,11 +2190,11 @@
 .j-transfer-item {
   height: 30px;
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--juice-r-sm);
   border: 0;
   background: var(--fill-slab);
   color: var(--fill-on);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgb(15 15 14 / 0.08), 0 0 0 1px var(--juice-edge);
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -1918,9 +2202,69 @@
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  transition: transform 130ms var(--juice-out);
+  transition: transform 130ms var(--juice-out), box-shadow 130ms var(--juice-out);
+}
+.j-transfer-item:hover {
+  box-shadow: 0 2px 6px -2px rgb(15 15 14 / 0.14), 0 0 0 1px var(--juice-w20);
 }
 .j-transfer-item:active {
-  transform: scale(0.96);
+  transform: translateY(0.75px) scale(0.97);
+}
+
+/* ── Universal Keyboard Focus Rings & Touch Discipline ──────────────── */
+
+.j-slide-thumb:focus-visible,
+.j-morph-summary:focus-visible,
+.j-metric-bar-btn:focus-visible,
+.j-chip:focus-visible,
+.j-send-circle:focus-visible,
+.j-thinking-header:focus-visible,
+.j-cmd-item:focus-visible,
+.j-day-btn:focus-visible,
+.j-time-pill:focus-visible,
+.j-sel-tool:focus-visible,
+.j-tree-row:focus-visible,
+.j-filter-token-val:focus-visible,
+.j-transfer-item:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 2px;
+}
+
+.j-chip,
+.j-send-circle,
+.j-thinking-header,
+.j-day-btn,
+.j-time-pill,
+.j-sel-tool,
+.j-tree-row,
+.j-filter-token-val,
+.j-transfer-item,
+.j-metric-bar-btn {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .j-text-shimmer {
+    animation: none;
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--fill-on);
+  }
+  .j-status-dot[data-pulse="true"],
+  .j-wave-bar,
+  .j-skel-bar,
+  .j-morph-detail {
+    animation: none;
+  }
+  .j-rolling-digit-ribbon,
+  .j-drawer-backdrop-stage,
+  .j-drawer-sheet,
+  .j-island,
+  .j-toast-item,
+  .j-swipe-surface,
+  .j-switch-thumb {
+    transition-duration: 0.01ms !important;
+  }
 }
 

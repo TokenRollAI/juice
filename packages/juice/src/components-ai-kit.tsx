@@ -13,6 +13,7 @@ import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
   type RefObject,
@@ -36,7 +37,10 @@ import {
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
+  useJuiceMotion,
+  useJuicePress,
 } from './behaviors.tsx';
+import { useJuiceSpring } from './motion.tsx';
 
 // ---------------------------------------------------------------------------
 // Issue #23 — ChatContainer & ScrollToBottomButton
@@ -58,11 +62,6 @@ function isScrollAtBottom(el: HTMLElement, threshold: number): boolean {
   return el.scrollHeight - el.scrollTop - el.clientHeight <= threshold;
 }
 
-function prefersReducedMotionNow(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export type ChatContainerRootProps = HTMLAttributes<HTMLDivElement> & {
   stickToBottom?: boolean;
   threshold?: number;
@@ -81,7 +80,7 @@ export const ChatContainerRoot = forwardRef<HTMLDivElement, ChatContainerRootPro
   forwardedRef,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { animate } = useJuice();
+  const { active } = useJuiceMotion();
   const [isAtBottom, setIsAtBottom] = useState(true);
   const isAtBottomRef = useRef(true);
   const stickRef = useRef(stickToBottom);
@@ -107,8 +106,7 @@ export const ChatContainerRoot = forwardRef<HTMLDivElement, ChatContainerRootPro
     (behavior?: ScrollBehavior) => {
       const el = containerRef.current;
       if (!el) return;
-      const reduced = !animate || prefersReducedMotionNow();
-      const resolvedBehavior: ScrollBehavior = reduced ? 'instant' : (behavior ?? 'smooth');
+      const resolvedBehavior: ScrollBehavior = active ? (behavior ?? 'smooth') : 'instant';
       if (typeof el.scrollTo === 'function') {
         el.scrollTo({ top: el.scrollHeight, behavior: resolvedBehavior });
       } else {
@@ -116,7 +114,7 @@ export const ChatContainerRoot = forwardRef<HTMLDivElement, ChatContainerRootPro
       }
       updateAtBottom(true);
     },
-    [animate, updateAtBottom],
+    [active, updateAtBottom],
   );
 
   useIsomorphicLayoutEffect(() => {
@@ -247,17 +245,24 @@ export const ScrollToBottomButton = forwardRef<HTMLButtonElement, ScrollToBottom
     const shown = visible !== undefined ? visible : ctx ? !ctx.isAtBottom : false;
     const ariaLabel = label ?? 'Scroll to bottom';
 
+    const jm = useJuiceMotion();
+    const hidden = { opacity: 0, y: 8, scale: 0.92 };
+
     return (
-      <button
+      <jm.adapter.button
         {...rest}
         ref={ref}
         type={type}
+        initial={false}
+        animate={shown ? { opacity: 1, y: 0, scale: 1 } : hidden}
+        transition={jm.spring('snappy')}
+        style={{ transitionProperty: 'background-color, box-shadow', ...rest.style }}
         className={clsx('j-scroll-bottom', children != null && 'j-scroll-bottom--pill', className)}
         data-visible={shown ? 'true' : 'false'}
         aria-label={ariaLabel}
         aria-hidden={!shown}
         tabIndex={shown ? 0 : -1}
-        onClick={(event) => {
+        onClick={(event: MouseEvent<HTMLButtonElement>) => {
           onClick?.(event);
           if (!event.defaultPrevented) {
             playSound('tap');
@@ -265,9 +270,17 @@ export const ScrollToBottomButton = forwardRef<HTMLButtonElement, ScrollToBottom
           }
         }}
       >
-        {icon ?? <ArrowDown size={15} aria-hidden="true" />}
+        <span aria-hidden="true" style={{ display: 'inline-grid', placeItems: 'center', minWidth: 15 }}>
+          <jm.adapter.AnimatePresence initial={false}>
+            {shown && <jm.adapter.span key="arrow" style={{ display: 'inline-flex' }}
+              initial={jm.active ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }} transition={jm.spring('snappy')}>
+              {icon ?? <ArrowDown size={15} />}
+            </jm.adapter.span>}
+          </jm.adapter.AnimatePresence>
+        </span>
         {children != null && <span className="j-scroll-bottom-label">{children}</span>}
-      </button>
+      </jm.adapter.button>
     );
   },
 );
@@ -406,6 +419,16 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(fu
   );
 });
 
+function StateIcon({ state, className, children }: { state: string; className?: string; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.AnimatePresence initial={false}>
+    <jm.adapter.span key={state} className={className} style={{ display: 'inline-flex' }}
+      initial={jm.active ? { scale: 0.85 } : false} animate={{ scale: 1 }} transition={jm.spring('snappy')}>
+      {children}
+    </jm.adapter.span>
+  </jm.adapter.AnimatePresence>;
+}
+
 export type MessageActionProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string;
   active?: boolean;
@@ -425,25 +448,30 @@ export const MessageAction = forwardRef<HTMLButtonElement, MessageActionProps>(f
   ref,
 ) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
 
   return (
-    <button
+    <jm.adapter.button
       {...rest}
       ref={ref}
       type={type}
+      data-motion-press="true"
+      whileTap={jm.active && !disabled ? { scale: 0.93 } : undefined}
+      transition={jm.spring('snappy')}
+      style={{ transform: 'none', transitionProperty: 'color, background-color, box-shadow', ...rest.style }}
       disabled={disabled}
       aria-label={label}
       title={label}
       aria-pressed={active}
       data-active={active ? 'true' : undefined}
       className={clsx('j-msg-action', className)}
-      onClick={(event) => {
+      onClick={(event: MouseEvent<HTMLButtonElement>) => {
         if (!disabled) playSound('tap');
         onClick?.(event);
       }}
     >
-      {children}
-    </button>
+      {active === undefined ? children : <StateIcon state={String(active)}>{children}</StateIcon>}
+    </jm.adapter.button>
   );
 });
 
@@ -627,6 +655,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
   ) {
     const ctx = useContext(ChainOfThoughtStepContext);
     const { playSound } = useJuice();
+    const jm = useJuiceMotion();
     const status = ctx?.status ?? 'done';
     const isOpen = ctx?.open ?? false;
 
@@ -634,7 +663,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
       leftIcon != null ? (
         leftIcon
       ) : status === 'running' ? (
-        <span className="j-status-dot j-status-dot-pulse" data-tone="signal" aria-hidden="true" />
+        <span className={clsx('j-status-dot', jm.active && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
       ) : status === 'done' ? (
         <Check size={12} className="j-cot-icon-ok" aria-hidden="true" />
       ) : status === 'error' ? (
@@ -661,15 +690,16 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
           }
         }}
       >
-        <span className="j-cot-node" aria-hidden="true">
+        <span aria-hidden="true"><StateIcon state={status} className="j-cot-node">
           {statusNode}
-        </span>
-        <span className={clsx('j-cot-label', status === 'running' && 'j-text-shimmer')}>
+        </StateIcon></span>
+        <span className={clsx('j-cot-label', jm.active && status === 'running' && 'j-text-shimmer')}>
           {children}
         </span>
         {meta != null && <span className="j-cot-meta">{meta}</span>}
         {collapsible && (
           <ChevronDown
+            style={{ transition: jm.active ? undefined : 'none' }}
             size={13}
             className="j-cot-chevron"
             data-open={isOpen ? 'true' : undefined}
@@ -686,22 +716,25 @@ export type ChainOfThoughtContentProps = HTMLAttributes<HTMLDivElement>;
 export const ChainOfThoughtContent = forwardRef<HTMLDivElement, ChainOfThoughtContentProps>(
   function ChainOfThoughtContent({ className, children, ...rest }, ref) {
     const ctx = useContext(ChainOfThoughtStepContext);
+    const jm = useJuiceMotion();
     const isOpen = ctx ? ctx.open : true;
 
     return (
-      <div
+      <jm.adapter.div
         {...rest}
         ref={ref}
         id={ctx?.contentId}
         data-state={isOpen ? 'open' : 'closed'}
         aria-hidden={!isOpen}
         inert={!isOpen ? true : undefined}
-        className={clsx('j-collapsible-grid j-cot-content-grid', className)}
+        className={clsx('j-cot-content-grid', className)}
+        initial={false} animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}
+        transition={jm.spring('fluid')} style={{ overflow: 'hidden', ...rest.style }}
       >
         <div className="j-collapsible-inner">
           <div className="j-cot-content">{children}</div>
         </div>
-      </div>
+      </jm.adapter.div>
     );
   },
 );
@@ -753,6 +786,7 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
 ) {
   const bodyId = useId();
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
   const [expanded, setExpanded] = useControllableState({
     value: controlledOpen,
     defaultValue: defaultOpen,
@@ -763,7 +797,7 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
 
   const statusIndicator =
     status === 'running' ? (
-      <span className="j-status-dot j-status-dot-pulse" data-tone="signal" aria-hidden="true" />
+      <span className={clsx('j-status-dot', jm.active && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
     ) : status === 'completed' ? (
       <Check size={13} className="j-tool-icon-ok" aria-hidden="true" />
     ) : status === 'error' ? (
@@ -793,23 +827,23 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
               setExpanded(!expanded);
             }}
           >
-            <span className="j-tool-card-indicator">{statusIndicator}</span>
-            <span className={clsx('j-tool-card-title', status === 'running' && 'j-text-shimmer')}>
+            <StateIcon state={status} className="j-tool-card-indicator">{statusIndicator}</StateIcon>
+            <span className={clsx('j-tool-card-title', jm.active && status === 'running' && 'j-text-shimmer')}>
               {title ?? name}
             </span>
             {summary != null && <span className="j-tool-card-summary">{summary}</span>}
             {duration != null && <span className="j-tool-card-duration">{duration}</span>}
             <ChevronDown
               size={13}
-              className="j-cot-chevron"
+              className="j-cot-chevron" style={{ transition: jm.active ? undefined : 'none' }}
               data-open={expanded ? 'true' : undefined}
               aria-hidden="true"
             />
           </button>
         ) : (
           <div className="j-tool-card-static">
-            <span className="j-tool-card-indicator">{statusIndicator}</span>
-            <span className={clsx('j-tool-card-title', status === 'running' && 'j-text-shimmer')}>
+            <StateIcon state={status} className="j-tool-card-indicator">{statusIndicator}</StateIcon>
+            <span className={clsx('j-tool-card-title', jm.active && status === 'running' && 'j-text-shimmer')}>
               {title ?? name}
             </span>
             {summary != null && <span className="j-tool-card-summary">{summary}</span>}
@@ -820,9 +854,10 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
       </div>
 
       {hasBody && (
-        <div
-          id={bodyId}
-          className="j-collapsible-grid"
+        <jm.adapter.div
+          id={bodyId} style={{ overflow: 'hidden' }}
+          initial={false} animate={{ height: expanded ? 'auto' : 0, opacity: expanded ? 1 : 0 }}
+          transition={jm.spring('fluid')}
           data-state={expanded ? 'open' : 'closed'}
           aria-hidden={!expanded}
           inert={!expanded ? true : undefined}
@@ -850,7 +885,7 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
               {children != null && <div className="j-tool-card-custom">{children}</div>}
             </div>
           </div>
-        </div>
+        </jm.adapter.div>
       )}
     </div>
   );
@@ -879,15 +914,16 @@ export const ThinkingBar = forwardRef<HTMLDivElement, ThinkingBarProps>(function
   ref,
 ) {
   const { playSound } = useJuice();
+  const jm = useJuiceMotion();
 
   const innerContent = (
     <>
       <span
-        className={clsx('j-status-dot', active && 'j-status-dot-pulse')}
+        className={clsx('j-status-dot', jm.active && active && 'j-status-dot-pulse')}
         data-tone={active ? 'signal' : 'ok'}
         aria-hidden="true"
       />
-      <span className={clsx('j-thinking-bar-label', active && 'j-text-shimmer')}>{label}</span>
+      <span className={clsx('j-thinking-bar-label', jm.active && active && 'j-text-shimmer')}>{label}</span>
       {detail != null && <span className="j-thinking-bar-detail">{detail}</span>}
       {onExpand && <ChevronRight size={13} className="j-thinking-bar-chevron" aria-hidden="true" />}
     </>
@@ -987,16 +1023,21 @@ export const PromptSuggestion = forwardRef<HTMLButtonElement, PromptSuggestionPr
     ref,
   ) {
     const { playSound } = useJuice();
+    const jm = useJuiceMotion();
     const labelNode =
       highlight && typeof children === 'string'
         ? renderHighlightedText(children, highlight)
         : children;
 
     return (
-      <button
+      <jm.adapter.button
         {...rest}
         ref={ref}
         type={type}
+        data-motion-press="true"
+        whileTap={jm.active && !disabled ? { scale: 0.93 } : undefined}
+        transition={jm.spring('snappy')}
+        style={{ transform: 'none', transitionProperty: 'color, background-color, box-shadow', ...rest.style }}
         disabled={disabled}
         data-variant={variant}
         className={clsx(
@@ -1004,7 +1045,7 @@ export const PromptSuggestion = forwardRef<HTMLButtonElement, PromptSuggestionPr
           variant === 'row' && 'j-prompt-suggestion--row',
           className,
         )}
-        onClick={(event) => {
+        onClick={(event: MouseEvent<HTMLButtonElement>) => {
           if (!disabled) playSound('tap');
           onClick?.(event);
         }}
@@ -1020,7 +1061,7 @@ export const PromptSuggestion = forwardRef<HTMLButtonElement, PromptSuggestionPr
             <span className="j-prompt-suggestion-desc">{description}</span>
           )}
         </span>
-      </button>
+      </jm.adapter.button>
     );
   },
 );
@@ -1040,6 +1081,7 @@ export type CodeBlockHeaderProps = HTMLAttributes<HTMLDivElement> & {
   code?: string;
   copyLabel?: string;
   copiedLabel?: string;
+  copyErrorLabel?: string;
   actions?: ReactNode;
 };
 
@@ -1051,6 +1093,7 @@ export const CodeBlockHeader = forwardRef<HTMLDivElement, CodeBlockHeaderProps>(
       code,
       copyLabel = 'Copy',
       copiedLabel = 'Copied',
+      copyErrorLabel = 'Copy failed',
       actions,
       className,
       children,
@@ -1059,27 +1102,33 @@ export const CodeBlockHeader = forwardRef<HTMLDivElement, CodeBlockHeaderProps>(
     ref,
   ) {
     const { playSound } = useJuice();
-    const [copied, setCopied] = useState(false);
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+    const jm = useJuiceMotion();
+    const [feedback, setFeedback] = useState<{ status: 'copied' | 'error' } | null>(null);
+    const result = feedback?.status;
+    const version = useRef(0);
+    useIsomorphicLayoutEffect(() => {
+      setFeedback(null);
+      return () => { version.current++; };
+    }, [code]);
     useEffect(() => {
-      return () => {
-        if (timerRef.current !== null) clearTimeout(timerRef.current);
-      };
-    }, []);
+      if (!feedback) return;
+      const timer = setTimeout(() => setFeedback(null), 1800);
+      return () => clearTimeout(timer);
+    }, [feedback]);
 
     const handleCopy = async () => {
       if (code === undefined) return;
+      const attempt = ++version.current;
       try {
-        await navigator.clipboard?.writeText(code);
+        await navigator.clipboard.writeText(code);
+        if (attempt !== version.current) return;
+        setFeedback({ status: 'copied' });
+        playSound('tap');
       } catch {
-        // Clipboard API may be unavailable in non-secure contexts
+        if (attempt === version.current) setFeedback({ status: 'error' });
       }
-      playSound('tap');
-      setCopied(true);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setCopied(false), 1800);
     };
+    const label = result === 'copied' ? copiedLabel : result === 'error' ? copyErrorLabel : copyLabel;
 
     return (
       <div {...rest} ref={ref} className={clsx('j-code-block-head', className)}>
@@ -1091,16 +1140,18 @@ export const CodeBlockHeader = forwardRef<HTMLDivElement, CodeBlockHeaderProps>(
         <div className="j-code-block-actions">
           {actions}
           {code !== undefined && (
-            <button
-              type="button"
-              className="j-code-copy-btn"
-              aria-label={copied ? copiedLabel : copyLabel}
-              data-copied={copied ? 'true' : undefined}
-              onClick={handleCopy}
-            >
-              {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-              <span>{copied ? copiedLabel : copyLabel}</span>
-            </button>
+            <jm.adapter.button type="button" className="j-code-copy-btn" aria-label={label}
+              data-copied={result === 'copied' || undefined} onClick={handleCopy} data-motion-press="true"
+              whileTap={jm.active ? { scale: 0.93 } : undefined} transition={jm.spring('snappy')}>
+              <StateIcon state={result ?? 'copy'}>
+                {result === 'copied' ? <Check size={12} /> : result === 'error' ? <AlertCircle size={12} /> : <Copy size={12} />}
+              </StateIcon>
+              <span aria-hidden="true" style={{ display: 'inline-grid' }}>
+                {[...new Set([copyLabel, copiedLabel, copyErrorLabel])].map(text =>
+                  <span key={text} style={{ gridArea: '1 / 1', visibility: text === label ? 'visible' : 'hidden' }}>{text}</span>)}
+              </span>
+              <span className="j-sr-only" role="status">{result ? label : ''}</span>
+            </jm.adapter.button>
           )}
         </div>
       </div>
@@ -1175,24 +1226,27 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
   const chipClass = clsx('j-source-chip', className);
   const resolvedRel = rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined);
 
-  if (asChild && isValidElement(children)) {
-    return renderSlottedElement<HTMLAnchorElement>(
-      children as ReactElement,
-      { ...rest, href, target, rel: resolvedRel, className: chipClass },
-      ref,
-      { asChild: true },
-    );
-  }
+  const node = useRef<HTMLAnchorElement>(null);
+  const { active } = useJuiceMotion();
+  const { pressed, pressProps } = useJuicePress();
+  const spring = useJuiceSpring(active && pressed ? 0.93 : 1, 'snappy');
+  useIsomorphicLayoutEffect(() => {
+    const chip = node.current;
+    if (!chip) return;
+    const originalScale = chip.style.scale;
+    const draw = (scale: number) => { chip.style.scale = scale === 1 ? originalScale : String(scale); };
+    draw(spring.get());
+    const unsubscribe = spring.on('change', draw);
+    return () => { unsubscribe(); chip.style.scale = originalScale; };
+  }, [spring, asChild, children]);
 
-  return (
-    <a
-      {...rest}
-      ref={ref}
-      href={href}
-      target={target}
-      rel={resolvedRel}
-      className={chipClass}
-    >
+  const chipProps = {
+    ...rest, href, target, rel: resolvedRel, className: chipClass,
+    ...(pressed && { 'data-motion-press': 'true', style: { transform: 'none', ...rest.style } }),
+  };
+  const element = asChild && isValidElement(children)
+    ? renderSlottedElement<HTMLAnchorElement>(children, chipProps, ref, { asChild: true })
+    : <a {...chipProps} ref={ref}>
       {icon != null && (
         <span className="j-source-chip-icon" aria-hidden="true">
           {icon}
@@ -1201,8 +1255,8 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
       {label != null && <span className="j-source-chip-label">{label}</span>}
       {children}
       {meta != null && <span className="j-source-chip-meta">{meta}</span>}
-    </a>
-  );
+    </a>;
+  return renderSlottedElement(element as ReactElement, pressProps, node, { asChild: true });
 });
 
 export type SourceListProps = HTMLAttributes<HTMLDivElement>;

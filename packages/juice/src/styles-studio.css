@@ -5,18 +5,27 @@
 
 /* ── 1. Portal Floating Surfaces (.j-floating-pop, .j-tooltip-pill) ── */
 
+/* Popovers sit one step above the card (--juice-raised) and re-derive the ramp from it, so
+ * menus read crisply in dark mode instead of melting into the surface below. */
 .j-floating-pop {
+  --fill-slab: var(--juice-raised, var(--juice-card));
   box-sizing: border-box;
   border-radius: 16px;
-  background: var(--fill-slab);
+  background: var(--juice-raised, var(--fill-slab));
   color: var(--fill-on);
-  box-shadow:
-    0 0 0 1px var(--juice-edge),
-    0 14px 36px -8px rgba(0, 0, 0, 0.22),
-    0 4px 12px -2px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--juice-shadow-pop);
   padding: 6px;
   font-family: var(--juice-font-ui);
-  animation: j-pop-enter 140ms var(--juice-out) both;
+  font-feature-settings: "cv11", "ss01", "ss03", "calt";
+  animation: j-pop-enter 200ms var(--juice-out) both;
+}
+
+/* Portal surfaces always float above dialogs/sheets (1001) and are never re-positioned by
+ * list/card layout rules that share their element. */
+.j-floating-pop:is(.j-select-content, .j-popover-content, .j-menu-content),
+:is(.j-select-content, .j-popover-content, .j-menu-content) {
+  position: fixed;
+  z-index: 1002;
 }
 
 @keyframes j-pop-enter {
@@ -55,7 +64,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--fill-slab) 20%, transparent);
+  background: color-mix(in oklab, var(--fill-slab) 20%, transparent);
   color: inherit;
   font-family: var(--juice-font-mono);
   font-size: 10px;
@@ -73,7 +82,7 @@
 }
 .j-center-pop-backdrop[data-backdrop="true"] {
   pointer-events: auto;
-  background: color-mix(in srgb, #000000 28%, transparent);
+  background: color-mix(in oklab, #000000 28%, transparent);
 }
 
 .j-center-pop {
@@ -161,14 +170,14 @@
   cursor: pointer;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
-  transition: background-color 140ms ease, color 140ms ease, transform 130ms var(--juice-out);
+  transition: background-color 140ms var(--juice-out), color 140ms var(--juice-out), transform 130ms var(--juice-out);
 }
 .j-timeline-chip:hover {
   background: var(--juice-w12);
   color: var(--fill-on);
 }
 .j-timeline-chip:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 1px;
 }
 .j-timeline-chip[data-state="done"] {
@@ -193,7 +202,7 @@
   transition: width 120ms linear;
 }
 .j-timeline-chip[data-state="active"] .j-timeline-dwell {
-  background: color-mix(in srgb, var(--fill-slab) 18%, transparent);
+  background: color-mix(in oklab, var(--fill-slab) 18%, transparent);
 }
 .j-timeline-dwell[data-paused="true"] {
   transition: none;
@@ -231,12 +240,15 @@
   justify-content: space-between;
   gap: 6px;
   cursor: pointer;
-  transition: background-color 130ms ease, box-shadow 130ms ease, transform 120ms var(--juice-out);
+  transition: background-color 130ms var(--juice-out), box-shadow 130ms var(--juice-out), transform 120ms var(--juice-out);
 }
-.j-swatch-cell:hover,
+.j-swatch-cell:hover {
+  background: var(--juice-w12);
+}
 .j-swatch-cell:focus-visible {
   background: var(--juice-w12);
-  outline: none;
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 2px;
 }
 .j-swatch-cell[data-selected="true"] {
   background: var(--juice-w12);
@@ -303,7 +315,7 @@
     transform 140ms var(--juice-out);
 }
 .j-drag-orb:focus-visible {
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -334,10 +346,10 @@
   font-family: var(--juice-font-mono);
   font-size: 11.5px;
   color: var(--fill-on);
-  transition: box-shadow 140ms ease;
+  transition: box-shadow 140ms var(--juice-out);
 }
 .j-copy-snippet[data-status="error"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-danger) 42%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-danger) 42%, transparent);
 }
 .j-copy-snippet code {
   white-space: pre-wrap;
@@ -369,7 +381,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .j-status-dot-pulse {
+  .j-status-dot-pulse,
+  .j-floating-pop,
+  .j-tooltip-pill {
     animation: none;
   }
 }
@@ -460,7 +474,7 @@
   gap: 9px;
   text-align: start;
   cursor: pointer;
-  transition: background-color 110ms ease, color 110ms ease;
+  transition: background-color 110ms var(--juice-out), color 110ms var(--juice-out);
 }
 .j-cmd-item[data-active="true"],
 .j-cmd-item:hover:not(:disabled) {
@@ -517,25 +531,25 @@
   color: var(--juice-mute);
 }
 
-/* AgentActionCard */
+/* AgentActionCard (Concentric 20px - 8px = 12px inner body) */
 .j-agent-action-card {
   box-sizing: border-box;
   border-radius: var(--juice-r-outer);
   background: var(--fill-slab);
   color: var(--fill-on);
-  box-shadow: inset 0 0 0 1px var(--juice-edge);
-  padding: 12px;
+  box-shadow: var(--juice-shadow-slab);
+  padding: 8px;
   display: grid;
-  gap: 10px;
+  gap: 8px;
   user-select: text;
   -webkit-user-select: text;
 }
 .j-agent-action-card[data-status="waiting"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-signal) 34%, var(--juice-edge));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-signal) 34%, var(--juice-edge));
 }
 .j-agent-action-card[data-status="rejected"],
 .j-agent-action-card[data-status="error"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--juice-danger) 30%, var(--juice-edge));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-danger) 30%, var(--juice-edge));
 }
 .j-agent-action-card[data-pinned="true"] {
   box-shadow: 0 0 0 1px var(--juice-edge), 0 8px 24px -8px rgba(0, 0, 0, 0.14);
@@ -577,7 +591,7 @@
   flex-shrink: 0;
 }
 .j-agent-action-body {
-  border-radius: var(--juice-r-inner);
+  border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   padding: 10px 12px;
   font-size: 12.5px;
@@ -628,7 +642,7 @@
   flex-shrink: 0;
 }
 .j-step-icon-ok {
-  color: var(--juice-ok);
+  color: var(--juice-ok-ink);
 }
 .j-step-label {
   flex: 1;
@@ -725,10 +739,10 @@
   display: grid;
   gap: 6px;
   user-select: text;
-  transition: box-shadow 140ms ease;
+  transition: box-shadow 140ms var(--juice-out);
 }
 .j-composer:focus-within {
-  box-shadow: inset 0 0 0 1.5px var(--juice-faint);
+  box-shadow: inset 0 0 0 1.5px var(--juice-signal);
 }
 .j-composer[data-variant="hero"] {
   padding: 12px;
@@ -843,11 +857,11 @@
   white-space: pre;
 }
 .j-diff-line[data-type="add"] {
-  background: color-mix(in srgb, var(--juice-ok) 13%, transparent);
+  background: color-mix(in oklab, var(--juice-ok) 13%, transparent);
   color: var(--fill-on);
 }
 .j-diff-line[data-type="del"] {
-  background: color-mix(in srgb, var(--juice-danger) 13%, transparent);
+  background: color-mix(in oklab, var(--juice-danger) 13%, transparent);
   color: var(--fill-on);
 }
 .j-diff-gutter {
@@ -866,13 +880,30 @@
   color: var(--juice-mute);
 }
 .j-diff-line[data-type="add"] .j-diff-sign {
-  color: var(--juice-ok);
+  color: var(--juice-ok-ink);
   font-weight: 600;
 }
 .j-diff-line[data-type="del"] .j-diff-sign {
-  color: var(--juice-danger);
+  color: var(--juice-danger-ink);
   font-weight: 600;
 }
 .j-diff-text {
   min-width: 0;
+}
+
+.j-cmd-clear:focus-visible,
+.j-cmd-item:focus-visible,
+.j-step-row-trigger:focus-visible,
+.j-reasoning-trigger:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 1px;
+}
+
+.j-timeline-chip,
+.j-swatch-cell,
+.j-cmd-clear,
+.j-cmd-item,
+.j-step-row-trigger,
+.j-reasoning-trigger {
+  touch-action: manipulation;
 }

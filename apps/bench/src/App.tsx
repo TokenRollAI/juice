@@ -1,25 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  IconButton,
-  JuiceProvider,
-  Kbd,
-  playJuiceSound,
-  useJuice,
-} from '@tokenroll/juice';
-import { Check, Moon, Search, Sun, Volume2, VolumeX } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { IconButton, JuiceProvider, Kbd, useJuice } from '@tokenroll/juice';
+import { Check, Copy, Moon, Search, Sun, X } from 'lucide-react';
 import { JuiceMark } from './brand-mark.tsx';
-import {
-  DEFAULT_COMPONENT_ID,
-  resolveComponentView,
-  type ComponentViewTarget,
-} from './component-meta.ts';
+import { resolveComponentView, type ComponentViewTarget } from './component-meta.ts';
 import { ComponentsPage } from './components-page.tsx';
 import { HomePage } from './home-page.tsx';
 import {
   CommandPaletteModal,
-  DOC_NAV_ITEMS,
   DocsPage,
-  SoundsPage,
+  resolveDocSection,
   type DocSectionId,
   type SitePage,
 } from './site-views.tsx';
@@ -30,37 +19,29 @@ type RouteState = {
   componentView: ComponentViewTarget;
 };
 
+const HOME_ROUTE: RouteState = { page: 'home', doc: 'introduction', componentView: 'overview' };
+
 function parseHashRoute(): RouteState {
-  if (typeof window === 'undefined') {
-    return { page: 'home', doc: 'introduction', componentView: DEFAULT_COMPONENT_ID };
-  }
+  if (typeof window === 'undefined') return HOME_ROUTE;
   const raw = window.location.hash.replace(/^#\/?/, '');
-  if (!raw) {
-    return { page: 'home', doc: 'introduction', componentView: DEFAULT_COMPONENT_ID };
-  }
+  if (!raw) return HOME_ROUTE;
+
   const [pathPart = '', queryPart = ''] = raw.split('?');
   const segments = pathPart.split('/').filter(Boolean);
   const params = new URLSearchParams(queryPart);
 
   if (segments[0] === 'components') {
     const slug = segments[1] ? decodeURIComponent(segments[1]) : params.get('inspect');
-    return {
-      page: 'components',
-      doc: 'introduction',
-      componentView: resolveComponentView(slug),
-    };
+    return { page: 'components', doc: 'introduction', componentView: resolveComponentView(slug) };
   }
   if (segments[0] === 'docs') {
-    const candidate = segments[1] as DocSectionId | undefined;
-    const validDoc = DOC_NAV_ITEMS.some((d) => d.id === candidate)
-      ? candidate!
-      : 'introduction';
-    return { page: 'docs', doc: validDoc, componentView: DEFAULT_COMPONENT_ID };
+    return { page: 'docs', doc: resolveDocSection(segments[1]), componentView: 'overview' };
   }
+  // Legacy sound studio bookmarks land on the short migration note inside Docs.
   if (segments[0] === 'sounds') {
-    return { page: 'sounds', doc: 'introduction', componentView: DEFAULT_COMPONENT_ID };
+    return { page: 'docs', doc: 'sound-migration', componentView: 'overview' };
   }
-  return { page: 'home', doc: 'introduction', componentView: DEFAULT_COMPONENT_ID };
+  return HOME_ROUTE;
 }
 
 function formatHashRoute(route: RouteState): string {
@@ -68,43 +49,106 @@ function formatHashRoute(route: RouteState): string {
   if (route.page === 'components') {
     return `#/components/${encodeURIComponent(route.componentView)}`;
   }
-  if (route.page === 'docs') {
-    return route.doc === 'introduction' ? '#/docs' : `#/docs/${route.doc}`;
-  }
-  return '#/sounds';
+  return route.doc === 'introduction' ? '#/docs' : `#/docs/${route.doc}`;
 }
 
 function GithubMark() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 .5C5.65.5.5 5.66.5 12.02c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56v-2.02c-3.2.7-3.88-1.38-3.88-1.38-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.41-5.27 5.69.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.53 11.53 0 0 0 23.5 12.02C23.5 5.66 18.35.5 12 .5Z" />
     </svg>
   );
 }
 
-function SiteShell() {
-  const { theme, sound, setTheme, setSound } = useJuice();
-  const [route, setRoute] = useState<RouteState>(() => parseHashRoute());
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [skillCopied, setSkillCopied] = useState(false);
+export type StudioAccentId = 'juice' | 'cobalt' | 'lime' | 'berry';
 
-  // Sync HTML canvas background & color-scheme with active theme
+export type StudioAccentSpec = {
+  id: StudioAccentId;
+  label: string;
+  light: string;
+  dark: string;
+  onSignal: string;
+  inkLight: string;
+  inkDark: string;
+  tintLight: string;
+};
+
+export const STUDIO_ACCENTS: readonly StudioAccentSpec[] = [
+  {
+    id: 'juice',
+    label: 'Juice',
+    light: '#ff5a1f',
+    dark: '#ff6a2e',
+    onSignal: '#0f0f0e',
+    inkLight: '#d23d06',
+    inkDark: '#ff8552',
+    tintLight: '#ffe9df',
+  },
+  {
+    id: 'cobalt',
+    label: 'Cobalt',
+    light: '#3d63ff',
+    dark: '#6484ff',
+    onSignal: '#ffffff',
+    inkLight: '#2445d4',
+    inkDark: '#8aa3ff',
+    tintLight: '#e4ebff',
+  },
+  {
+    id: 'lime',
+    label: 'Lime',
+    light: '#2fbf5b',
+    dark: '#45d472',
+    onSignal: '#0f0f0e',
+    inkLight: '#147a35',
+    inkDark: '#6be392',
+    tintLight: '#dcfbe6',
+  },
+  {
+    id: 'berry',
+    label: 'Berry',
+    light: '#ff3d7a',
+    dark: '#ff6395',
+    onSignal: '#ffffff',
+    inkLight: '#c91e56',
+    inkDark: '#ff88ae',
+    tintLight: '#ffe3ec',
+  },
+];
+
+export function getAccentSpec(id: StudioAccentId): StudioAccentSpec {
+  return STUDIO_ACCENTS.find((a) => a.id === id) ?? STUDIO_ACCENTS[0]!;
+}
+
+type CopyState = 'idle' | 'copied' | 'failed';
+
+function SiteShell() {
+  const { theme, setTheme } = useJuice();
+  const [route, setRoute] = useState<RouteState>(() => parseHashRoute());
+  const [accent, setAccent] = useState<StudioAccentId>('juice');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [skillCopy, setSkillCopy] = useState<CopyState>('idle');
+  const skillTimer = useRef<number | null>(null);
+
+  const spec = getAccentSpec(accent);
+
+  // Keep the overscroll canvas and native form controls in step with the theme.
   useEffect(() => {
     const html = document.documentElement;
-    html.style.background = theme === 'dark' ? '#09090b' : '#ffffff';
+    html.style.background = theme === 'dark' ? '#0c0c0b' : '#f6f6f4';
     html.style.colorScheme = theme;
   }, [theme]);
 
-  // Normalize bare #/components or legacy #/components?inspect=<id> URLs to #/components/<id>
+  // Normalize legacy `#/components?inspect=<id>` and alias slugs to the canonical URL.
   useEffect(() => {
-    if (route.page !== 'components') return;
+    if (route.page === 'home') return;
     const canonical = formatHashRoute(route);
     if (window.location.hash !== canonical) {
       window.history.replaceState(null, '', canonical);
     }
   }, [route]);
 
-  // Listen for browser Back/Forward hash navigation
+  // Plain `<a href="#/…">` links and Back/Forward both arrive here.
   useEffect(() => {
     const onHashChange = () => {
       setRoute(parseHashRoute());
@@ -114,122 +158,129 @@ function SiteShell() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  // Global Cmd+K / Ctrl+K shortcut
+  // ⌘K / Ctrl+K and "/" open search.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        playJuiceSound('tap');
         setCommandOpen((open) => !open);
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !commandOpen) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName;
+        const editable =
+          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
+        if (!editable) {
+          e.preventDefault();
+          setCommandOpen(true);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [commandOpen]);
 
-  const commitRoute = useCallback((next: RouteState, scrollTop = true) => {
+  useEffect(
+    () => () => {
+      if (skillTimer.current) window.clearTimeout(skillTimer.current);
+    },
+    [],
+  );
+
+  const commitRoute = useCallback((next: RouteState) => {
     setRoute(next);
     const nextHash = formatHashRoute(next);
-    if (next.page === 'home' && !window.location.hash) {
-      // Keep clean root URL until navigating deeper
-    } else if (window.location.hash !== nextHash) {
+    if (!(next.page === 'home' && !window.location.hash) && window.location.hash !== nextHash) {
       window.history.pushState(null, '', nextHash);
     }
-    if (scrollTop) {
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-    }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
   const navigatePage = useCallback(
     (page: SitePage) => {
-      commitRoute({
-        page,
-        doc: route.doc,
-        componentView: DEFAULT_COMPONENT_ID,
-      });
+      commitRoute({ page, doc: 'introduction', componentView: 'overview' });
     },
-    [commitRoute, route.doc],
+    [commitRoute],
   );
 
   const navigateDoc = useCallback(
     (docId?: string) => {
-      const valid = DOC_NAV_ITEMS.some((d) => d.id === docId)
-        ? (docId as DocSectionId)
-        : 'introduction';
-      commitRoute({
-        page: 'docs',
-        doc: valid,
-        componentView: route.componentView,
-      });
+      commitRoute({ page: 'docs', doc: resolveDocSection(docId), componentView: 'overview' });
     },
-    [commitRoute, route.componentView],
+    [commitRoute],
   );
 
   const navigateToComponent = useCallback(
     (targetId: ComponentViewTarget) => {
-      const resolved = resolveComponentView(targetId);
       commitRoute({
         page: 'components',
-        doc: route.doc,
-        componentView: resolved,
+        doc: 'introduction',
+        componentView: resolveComponentView(targetId),
       });
     },
-    [commitRoute, route.doc],
+    [commitRoute],
   );
 
   const copyFooterSkill = async () => {
+    let next: CopyState = 'copied';
     try {
       await navigator.clipboard.writeText('npx skills add TokenRollAI/juice');
     } catch {
-      // Ignore restricted clipboard
+      next = 'failed';
     }
-    playJuiceSound('paid');
-    setSkillCopied(true);
-    window.setTimeout(() => setSkillCopied(false), 1800);
+    setSkillCopy(next);
+    if (skillTimer.current) window.clearTimeout(skillTimer.current);
+    skillTimer.current = window.setTimeout(() => setSkillCopy('idle'), 1800);
   };
 
-  const navItems: Array<{ id: SitePage; label: string }> = [
-    { id: 'home', label: 'Home' },
-    { id: 'components', label: 'Components' },
-    { id: 'docs', label: 'Docs' },
-    { id: 'sounds', label: 'Sounds' },
+  const navItems: ReadonlyArray<{ id: Exclude<SitePage, 'home'>; label: string; href: string }> = [
+    { id: 'components', label: 'Components', href: '#/components/overview' },
+    { id: 'docs', label: 'Docs', href: '#/docs' },
   ];
 
+  const isDark = theme === 'dark';
+
   return (
-    <div className="site-shell">
-      {/* Ultra-Clean Single-Row 56px Sticky Navbar */}
+    <div
+      className="site-shell"
+      data-accent={accent}
+      style={{
+        ['--site-acc-light' as string]: spec.light,
+        ['--site-acc-dark' as string]: spec.dark,
+        ['--site-acc-on' as string]: spec.onSignal,
+        ['--site-acc-ink-light' as string]: spec.inkLight,
+        ['--site-acc-ink-dark' as string]: spec.inkDark,
+        ['--site-acc-tint-light' as string]: spec.tintLight,
+      }}
+    >
+      <a href="#main-content" className="site-skip-link">
+        Skip to content
+      </a>
+
       <header className="site-navbar">
         <div className="site-navbar-inner">
           <div className="site-navbar-left">
-            <button
-              type="button"
-              className="site-brand"
-              onClick={() => {
-                playJuiceSound('tap');
-                navigatePage('home');
-              }}
-            >
-              <JuiceMark size={26} className="site-brand-svg" />
+            <a href="#/" className="site-brand" aria-label="Juice UI home">
+              <JuiceMark size={24} className="site-brand-svg" />
               <span className="site-brand-word">Juice</span>
-            </button>
+              <span className="site-brand-ver">0.5</span>
+            </a>
 
             <nav className="site-nav-links" aria-label="Main navigation">
               {navItems.map((item) => {
                 const active = route.page === item.id;
                 return (
-                  <button
+                  <a
                     key={item.id}
-                    type="button"
+                    href={item.href}
                     className="site-nav-link"
+                    data-text={item.label}
                     data-active={active ? 'true' : undefined}
                     aria-current={active ? 'page' : undefined}
-                    onClick={() => {
-                      playJuiceSound('tap');
-                      navigatePage(item.id);
-                    }}
                   >
                     {item.label}
-                  </button>
+                  </a>
                 );
               })}
             </nav>
@@ -239,64 +290,46 @@ function SiteShell() {
             <button
               type="button"
               className="site-search-trigger"
-              onClick={() => {
-                playJuiceSound('tap');
-                setCommandOpen(true);
-              }}
-              aria-label="Search documentation and components (Cmd+K)"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search components and docs"
+              aria-keyshortcuts="Meta+K Control+K"
             >
               <span className="site-search-trigger-left">
-                <Search size={13} />
-                <span className="site-search-trigger-text">Search…</span>
+                <Search size={14} aria-hidden="true" />
+                <span className="site-search-trigger-text">Search</span>
               </span>
               <Kbd>⌘K</Kbd>
             </button>
-
-            <IconButton
-              label={sound ? 'Mute UI audio' : 'Enable UI audio'}
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const next = !sound;
-                setSound(next);
-                if (next) playJuiceSound('tap', true);
-              }}
-            >
-              {sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
-            </IconButton>
-
-            <IconButton
-              label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                playJuiceSound('tap');
-                setTheme(theme === 'dark' ? 'light' : 'dark');
-              }}
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            </IconButton>
 
             <a
               href="https://github.com/TokenRollAI/juice"
               target="_blank"
               rel="noreferrer"
               className="site-github-icon"
-              aria-label="TokenRollAI/juice on GitHub"
+              aria-label="Juice on GitHub"
             >
               <GithubMark />
             </a>
+
+            <IconButton
+              label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+              variant="ghost"
+              size="sm"
+              className="site-nav-icon-btn"
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            >
+              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            </IconButton>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="site-main">
+      <main id="main-content" className="site-main" tabIndex={-1}>
         {route.page === 'home' && (
           <HomePage
-            onBrowseComponents={() => navigatePage('components')}
-            onOpenDocs={navigateDoc}
-            onOpenSounds={() => navigatePage('sounds')}
+            accent={accent}
+            onSelectAccent={setAccent}
+            onBrowseComponents={() => navigateToComponent('overview')}
             onInspectBlock={navigateToComponent}
           />
         )}
@@ -305,57 +338,31 @@ function SiteShell() {
           <ComponentsPage
             activeView={route.componentView}
             onSelectView={navigateToComponent}
-            onNavigateHome={() => navigatePage('home')}
-            onNavigateDoc={(doc) => navigateDoc(doc)}
             commandOpen={commandOpen}
+            onOpenSearch={() => setCommandOpen(true)}
           />
         )}
 
         {route.page === 'docs' && (
           <DocsPage
             activeDoc={route.doc}
-            onSelectDoc={(doc) =>
-              commitRoute({
-                page: 'docs',
-                doc,
-                componentView: route.componentView,
-              })
-            }
+            onSelectDoc={(doc) => navigateDoc(doc)}
             onJumpToBlock={navigateToComponent}
-            onOpenSounds={() => navigatePage('sounds')}
           />
         )}
-
-        {route.page === 'sounds' && <SoundsPage />}
       </main>
 
-      {/* Minimal Editorial Footer */}
       <footer className="site-footer">
         <div className="site-footer-inner">
           <div className="site-footer-left">Juice UI by TokenRollAI · MIT License</div>
 
           <div className="site-footer-right">
-            <button
-              type="button"
-              className="site-footer-link"
-              onClick={() => navigatePage('components')}
-            >
+            <a className="site-footer-link" href="#/components/overview">
               Components
-            </button>
-            <button
-              type="button"
-              className="site-footer-link"
-              onClick={() => navigatePage('docs')}
-            >
+            </a>
+            <a className="site-footer-link" href="#/docs">
               Docs
-            </button>
-            <button
-              type="button"
-              className="site-footer-link"
-              onClick={() => navigatePage('sounds')}
-            >
-              Sounds
-            </button>
+            </a>
             <a
               href="https://github.com/TokenRollAI/juice"
               target="_blank"
@@ -367,17 +374,29 @@ function SiteShell() {
             <button
               type="button"
               className="site-footer-skill"
+              data-copied={skillCopy === 'copied' ? 'true' : undefined}
+              data-failed={skillCopy === 'failed' ? 'true' : undefined}
               onClick={copyFooterSkill}
-              title="Click to copy AI agent skill command"
+              aria-label="Copy agent skill install command"
             >
               <code>npx skills add TokenRollAI/juice</code>
-              {skillCopied && <Check size={12} />}
+              <span className="site-footer-skill-icon" aria-hidden="true">
+                {skillCopy === 'copied' ? (
+                  <Check size={12} />
+                ) : skillCopy === 'failed' ? (
+                  <X size={12} />
+                ) : (
+                  <Copy size={12} />
+                )}
+              </span>
+              <span className="j-sr-only" role="status">
+                {skillCopy === 'copied' ? 'Copied' : skillCopy === 'failed' ? 'Copy failed' : ''}
+              </span>
             </button>
           </div>
         </div>
       </footer>
 
-      {/* Global Cmd+K Command Palette */}
       <CommandPaletteModal
         open={commandOpen}
         onClose={() => setCommandOpen(false)}
@@ -391,12 +410,7 @@ function SiteShell() {
 
 export function App() {
   return (
-    <JuiceProvider
-      defaultTheme="dark"
-      defaultFill="slab"
-      defaultSound={true}
-      defaultAnimate={true}
-    >
+    <JuiceProvider defaultTheme="light" defaultFill="slab" defaultSound={false} defaultAnimate>
       <SiteShell />
     </JuiceProvider>
   );

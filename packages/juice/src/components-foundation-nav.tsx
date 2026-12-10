@@ -18,6 +18,7 @@ import {
 import { clsx } from 'clsx';
 import { useControllableState, useJuice, useJuiceAgentNode, usePrefersReducedMotion, useRovingFocus } from './behaviors.tsx';
 import { Badge, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
+import { Dialog } from './components-composable.tsx';
 import { Button, IconButton } from './components-foundation-forms.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
@@ -42,115 +43,75 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export function DialogModal({
-  id = 'dialog-modal',
-  open: controlledOpen,
-  defaultOpen = true,
-  onOpenChange,
+  id = 'dialog-modal', open: controlledOpen, defaultOpen = false, onOpenChange,
+  title = 'Archive project?', description = 'This moves the project out of your active workspace.',
+  triggerLabel = 'Archive project', confirmLabel = 'Confirm Archive', cancelLabel = 'Cancel', onConfirm,
 }: {
   id?: string;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  title?: string;
+  description?: string;
+  triggerLabel?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  onConfirm?: () => void;
 } = {}) {
   const { playSound } = useJuice();
-  const titleId = useId();
-  const descriptionId = useId();
-  const dialog = useRef<HTMLElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
-  const moveFocus = useRef(false);
-  const [open, setOpen] = useControllableState({
-    value: controlledOpen,
-    defaultValue: defaultOpen,
-    onChange: onOpenChange,
-  });
+  const [open, setOpen] = useControllableState({ value: controlledOpen, defaultValue: defaultOpen, onChange: onOpenChange });
   const [confirmed, setConfirmed] = useState(false);
-
-  useEffect(() => {
-    if (!moveFocus.current) return;
-    moveFocus.current = false;
-    (open ? cancel : trigger).current?.focus();
-  }, [open]);
-
-  const openDialog = () => {
-    if (open) return;
-    moveFocus.current = document.activeElement === trigger.current;
+  const changeOpen = (next: boolean) => {
+    if (next === open) return;
+    if (next) setConfirmed(false);
     playSound('tap');
-    setConfirmed(false);
-    setOpen(true);
+    setOpen(next);
   };
-
-  const closeDialog = () => {
+  const confirm = () => {
     if (!open) return;
-    moveFocus.current = Boolean(dialog.current?.contains(document.activeElement));
-    playSound('tap');
-    setOpen(false);
-  };
-
-  const confirmArchive = () => {
-    if (!open) return;
-    moveFocus.current = Boolean(dialog.current?.contains(document.activeElement));
+    onConfirm?.();
     playSound('paid');
     setConfirmed(true);
     setOpen(false);
   };
-
-  useJuiceAgentNode(id, 'DialogModal', { open, confirmed }, { openDialog, closeDialog, confirmArchive });
+  const openDialog = () => changeOpen(true);
+  const closeDialog = () => changeOpen(false);
+  useJuiceAgentNode(id, 'DialogModal', { open, confirmed }, {
+    open: openDialog, close: closeDialog, confirm, openDialog, closeDialog, confirmArchive: confirm,
+  });
 
   return (
     <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Project archive</span>
-        <span className="j-ai-sub">Workspace</span>
-      </div>
-      <div className="j-ai-surface" style={{ display: 'grid', alignItems: 'center', minHeight: 118 }}>
-        {open ? (
-          <section
-            ref={dialog}
-            role="dialog"
-            aria-labelledby={titleId}
-            aria-describedby={descriptionId}
-            style={{ minWidth: 0 }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || event.defaultPrevented) return;
-              event.preventDefault();
-              event.stopPropagation();
-              closeDialog();
-            }}
-          >
-            <strong id={titleId} style={{ fontSize: 14 }}>Archive juice-bench?</strong>
-            <p id={descriptionId} style={{ ...muted, lineHeight: 1.5, margin: '4px 0 12px' }}>This moves the project out of your active workspace.</p>
-            <div style={{ ...row, justifyContent: 'flex-end' }}>
-              <button ref={cancel} type="button" className="j-btn" data-size="sm" data-variant="ghost" onClick={closeDialog}>
-                Cancel
-              </button>
-              <button type="button" className="j-btn" data-size="sm" data-variant="danger" onClick={confirmArchive}>
-                Archive project
-              </button>
-            </div>
-          </section>
-        ) : (
-          <div style={between}>
-            <span role="status" style={muted}>{confirmed ? 'Project archived' : 'juice-bench'}</span>
-            <button ref={trigger} type="button" className="j-btn" data-size="sm" data-variant="secondary" onClick={openDialog}>
-              {confirmed ? 'Reopen dialog' : 'Archive project'}
-            </button>
-          </div>
-        )}
-      </div>
+      <Dialog.Root open={open} onOpenChange={changeOpen}>
+        <Dialog.Trigger asChild><Button variant="secondary">{triggerLabel}</Button></Dialog.Trigger>
+        {confirmed && <span role="status" style={muted}>{triggerLabel === 'Archive project' ? 'Project archived' : 'Confirmed'}</span>}
+        <Dialog.Portal>
+          <Dialog.Overlay />
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>{title}</Dialog.Title>
+              <Dialog.Description>{description}</Dialog.Description>
+            </Dialog.Header>
+            <Dialog.Footer>
+              <Dialog.Close asChild><Button variant="ghost">{cancelLabel}</Button></Dialog.Close>
+              <Button onClick={confirm}>{confirmLabel}</Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }
 
 const MENU_COMMANDS = [
   { id: 'duplicate', label: 'Duplicate', shortcut: '⌘D', key: 'd', icon: Copy },
-  { id: 'copy-link', label: 'Copy link', shortcut: '⌘L', key: 'l', icon: ExternalLink },
-  { id: 'delete', label: 'Delete block', shortcut: '⌫', key: 'backspace', icon: Trash2 },
+  { id: 'copy-link', label: 'Copy Link', shortcut: '⌘L', key: 'l', icon: ExternalLink },
+  { id: 'delete', label: 'Delete Block', shortcut: '⌫', key: 'backspace', icon: Trash2 },
 ] as const;
 const MENU_ITEMS = ['guides', ...MENU_COMMANDS.map((item) => item.id)] as const;
 type MenuItem = (typeof MENU_ITEMS)[number];
 
-export function DropdownMenuKit({ id = 'dropdown-menu' }: { id?: string } = {}) {
+export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: { id?: string; defaultOpen?: boolean } = {}) {
   const { playSound } = useJuice();
   const menuId = useId();
   const triggerId = useId();
@@ -158,7 +119,7 @@ export function DropdownMenuKit({ id = 'dropdown-menu' }: { id?: string } = {}) 
   const trigger = useRef<HTMLButtonElement>(null);
   const items = useRef<Partial<Record<MenuItem, HTMLButtonElement | null>>>({});
   const pendingFocus = useRef<MenuItem | null>(null);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const [guides, setGuides] = useState(true);
   const [active, setActive] = useState<MenuItem>('guides');
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
@@ -212,7 +173,7 @@ export function DropdownMenuKit({ id = 'dropdown-menu' }: { id?: string } = {}) 
     setOpen(false);
     if (command.id === 'copy-link') {
       const link = new URL(window.location.href);
-      link.hash = id;
+      if (!link.hash.startsWith('#/')) link.hash = id;
       setCopyResult(await copyText(link.href) ? 'copied' : 'failed');
     }
   };
@@ -303,7 +264,7 @@ export function DropdownMenuKit({ id = 'dropdown-menu' }: { id?: string } = {}) 
               onFocus={() => setActive('guides')}
               onClick={toggleGuides}
             >
-              Show grid guides {guides && <Check size={14} aria-hidden="true" />}
+              Show Grid Guides {guides && <Check size={14} aria-hidden="true" />}
             </button>
             {MENU_COMMANDS.map(({ id: item, label, shortcut, icon: Icon }) => (
               <button
@@ -407,7 +368,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
         {open && (
           <div id={popoverId} role="region" aria-label="Sharing settings" style={{ display: 'grid', gap: 8 }}>
             <label style={{ ...between, minHeight: 32, cursor: 'pointer' }}>
-              <span style={{ fontSize: 13 }}>Public link</span>
+              <span style={{ fontSize: 13 }}>Public Link</span>
               <Switch checked={isPublic} aria-label="Public Link" onChange={setPublic} />
             </label>
             <div style={between}>
@@ -464,7 +425,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
             }
           }}
         >
-          Shortcuts <Kbd>⌘/</Kbd>
+          Hover or focus · <Kbd>⌘/</Kbd>
         </button>
         {tooltip && (
           <div
@@ -520,7 +481,7 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
           const expanded = openItems.includes(item.id);
           const triggerId = `${headingId}-${item.id}-trigger`;
           const panelId = `${headingId}-${item.id}-panel`;
-          const transition = animate && !reducedMotion ? '180ms var(--juice-out)' : undefined;
+          const transition = animate && !reducedMotion ? '260ms var(--juice-out)' : undefined;
           return (
             <div key={item.id} className="j-acc-item" style={{ background: 'transparent', overflow: 'visible' }}>
               <h3 style={{ margin: 0 }}>
@@ -563,7 +524,8 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
                 style={{
                   display: 'grid',
                   gridTemplateRows: expanded ? '1fr' : '0fr',
-                  transition: transition && `grid-template-rows ${transition}`,
+                  opacity: expanded ? 1 : 0,
+                  transition: transition && `grid-template-rows ${transition}, opacity ${transition}`,
                 }}
               >
                 <div style={{ overflow: 'hidden' }}><div className="j-acc-body">{item.content}</div></div>
@@ -1013,7 +975,6 @@ const MEMBERS = [
 ] as const;
 type Member = (typeof MEMBERS)[number];
 const VISIBLE_MEMBERS = 4;
-const avatarButton = { border: 0, padding: 0, cursor: 'pointer' } as const;
 
 export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
   const { playSound } = useJuice();
@@ -1048,7 +1009,6 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
       aria-label={entry.name}
       aria-pressed={entry === member}
       title={entry.name}
-      style={entry === member ? { ...avatarButton, background: 'var(--fill-on)', color: 'var(--fill-slab)', zIndex: 1 } : avatarButton}
       onClick={() => selectMember(entry.initials)}
     >
       {entry.initials}
@@ -1071,7 +1031,6 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
         <button
           type="button"
           className="j-avatar"
-          style={avatarButton}
           aria-label={expanded ? 'Hide additional members' : 'Three more team members'}
           aria-expanded={expanded}
           aria-controls={expanded ? extraId : undefined}
@@ -1103,7 +1062,7 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
           onClick={toggleReviewer}
         >
           {reviewer ? <Check size={13} aria-hidden="true" /> : <UserPlus size={13} aria-hidden="true" />}
-          {reviewer ? 'Assigned reviewer' : 'Assign reviewer'}
+          Assign Reviewer
         </button>
       </div>
     </div>
@@ -1139,7 +1098,7 @@ export function EmptyStateCard({ id = 'empty-state' }: { id?: string } = {}) {
           {populated ? (
             <div style={between}>
               <span style={{ fontSize: 12, overflowWrap: 'anywhere', userSelect: 'text' }}>{WEBHOOK_URL}</span>
-              <Badge style={{ flexShrink: 0 }}>Configured</Badge>
+              <Badge tone="ok" title="Example response" style={{ flexShrink: 0 }}>200 OK</Badge>
             </div>
           ) : (
             <strong style={{ fontSize: 13 }}>No webhooks configured</strong>
@@ -1153,7 +1112,7 @@ export function EmptyStateCard({ id = 'empty-state' }: { id?: string } = {}) {
           style={{ justifySelf: populated ? 'end' : 'center' }}
           onClick={populated ? resetEmpty : populate}
         >
-          {populated ? 'Reset' : 'Create webhook'}
+          {populated ? 'Reset' : '+ Create Webhook'}
         </button>
       </div>
     </div>

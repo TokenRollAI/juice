@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   Bookmark,
   Check,
@@ -18,7 +18,8 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { useControllableState, useJuice, useJuiceAgentNode } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { clsx } from 'clsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
 
 const inline = { display: 'inline-flex', alignItems: 'center', gap: 6 } as const;
@@ -45,81 +46,101 @@ const APPROVAL_MODES = [
   { value: 'execute', label: 'Full Execute' },
 ] as const;
 
-type ApprovalMode = (typeof APPROVAL_MODES)[number]['value'];
-type ApprovalStatus = 'pending' | 'approved' | 'denied';
-
-const MIGRATION_TOOL = 'db.migrate';
-const MIGRATION_COMMAND = 'ALTER TABLE users DROP COLUMN legacy_token;';
+export type ApprovalMode = (typeof APPROVAL_MODES)[number]['value'];
+export type ApprovalStatus = 'pending' | 'approved' | 'denied';
+export type ToolApprovalDecision = { decision: 'approved' | 'denied'; mode: ApprovalMode };
+export type ToolApprovalGateProps = {
+  id?: string;
+  className?: string;
+  tool?: string;
+  command?: string;
+  risk?: string;
+  title?: string;
+  status?: ApprovalStatus;
+  defaultStatus?: ApprovalStatus;
+  onStatusChange?: (status: ApprovalStatus) => void;
+  mode?: ApprovalMode;
+  defaultMode?: ApprovalMode;
+  onModeChange?: (mode: ApprovalMode) => void;
+  onDecision?: (payload: ToolApprovalDecision) => void;
+};
 
 export function ToolApprovalGate({
-  id = 'tool-approval-gate',
-  status: controlledStatus,
-  onStatusChange,
-}: {
-  id?: string;
-  status?: ApprovalStatus;
-  onStatusChange?: (status: ApprovalStatus) => void;
-} = {}) {
+  id, className, tool = 'db.migrate', command = 'ALTER TABLE users DROP COLUMN legacy_token;',
+  risk = 'High Risk', title = 'Tool Approval',
+  status: controlledStatus, defaultStatus = 'pending', onStatusChange,
+  mode: controlledMode, defaultMode = 'dry-run', onModeChange, onDecision,
+}: ToolApprovalGateProps = {}) {
+  const instanceId = useId();
+  const gateId = id ?? `tool-approval-gate-${instanceId}`;
   const { playSound } = useJuice();
-  const [status, setStatus] = useControllableState<ApprovalStatus>({
-    value: controlledStatus,
-    defaultValue: 'pending',
-    onChange: onStatusChange,
+  const motion = useJuiceMotion();
+  const Feedback = motion.active && motion.adapter ? motion.adapter.span : 'span';
+  const [status, setStatus] = useControllableState({
+    value: controlledStatus, defaultValue: defaultStatus, onChange: onStatusChange,
   });
-  const [mode, setMode] = useState<ApprovalMode>('dry-run');
+  const [mode, setMode] = useControllableState({
+    value: controlledMode, defaultValue: defaultMode, onChange: onModeChange,
+  });
 
   const decide = (next: 'approved' | 'denied') => {
     if (status !== 'pending') return;
     playSound(next === 'approved' ? 'paid' : 'deny');
     setStatus(next);
+    onDecision?.({ decision: next, mode });
   };
   const approve = () => decide('approved');
   const deny = () => decide('denied');
   const reset = () => {
     playSound('tap');
-    setMode('dry-run');
+    setMode(defaultMode);
     setStatus('pending');
   };
 
   useJuiceAgentNode(
-    id,
+    gateId,
     'ToolApprovalGate',
-    { status, mode, tool: MIGRATION_TOOL, command: MIGRATION_COMMAND, risk: 'High Risk' },
+    { status, mode, tool, command, risk, title },
     { approve, deny, reset },
   );
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={gateId} className={clsx('j-slab j-ai-card', className)}>
       <div className="j-ai-header">
-        <span className="j-ai-title"><ShieldAlert size={14} aria-hidden="true" /> Tool Approval</span>
-        <Badge tone="warn">High Risk</Badge>
+        <span className="j-ai-title"><ShieldAlert size={14} aria-hidden="true" /> {title}</span>
+        <Badge tone="warn">{risk}</Badge>
       </div>
       <div className="j-ai-mono-box">
-        <strong>{MIGRATION_TOOL}</strong>
-        <pre style={codeBlock}>{MIGRATION_COMMAND}</pre>
+        <strong>{tool}</strong>
+        <pre style={codeBlock}>{command}</pre>
       </div>
-      {status === 'pending' ? (
-        <>
-          <SegmentedControl options={APPROVAL_MODES} value={mode} onChange={setMode} />
-          <div style={actions}>
-            <button type="button" className="j-ai-pill-btn" data-primary="true" onClick={approve}>
-              <Check size={13} aria-hidden="true" /> Approve
-            </button>
-            <button type="button" className="j-ai-pill-btn" onClick={deny}>
-              <X size={13} aria-hidden="true" /> Deny
+      <div style={{ minHeight: 74, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+        {status === 'pending' ? (
+          <>
+            <SegmentedControl options={APPROVAL_MODES} value={mode} onChange={setMode} />
+            <div style={actions}>
+              <button type="button" className="j-ai-pill-btn" data-primary="true" onClick={approve}>
+                <Check size={13} aria-hidden="true" /> Approve
+              </button>
+              <button type="button" className="j-ai-pill-btn" onClick={deny}>
+                <X size={13} aria-hidden="true" /> Deny
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="j-ai-row">
+            <Feedback key={status} role="status" style={{ display: 'inline-flex' }}
+              {...(motion.active && { initial: { scale: 0.94, y: 2 }, animate: { scale: 1, y: 0 }, transition: motion.spring('snappy') })}>
+              <Badge tone={status === 'approved' ? 'ok' : 'danger'}>
+                {status === 'approved' ? `Approved · ${mode === 'dry-run' ? 'Dry run' : 'Full execute'}` : 'Denied'}
+              </Badge>
+            </Feedback>
+            <button type="button" className="j-ai-pill-btn" onClick={reset}>
+              <Undo2 size={13} aria-hidden="true" /> Reset
             </button>
           </div>
-        </>
-      ) : (
-        <div className="j-ai-row">
-          <span role="status">
-            {status === 'approved' ? `Approved · ${mode === 'dry-run' ? 'Dry run' : 'Full execute'}` : 'Denied'}
-          </span>
-          <button type="button" className="j-ai-pill-btn" onClick={reset}>
-            <Undo2 size={13} aria-hidden="true" /> Reset
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -183,7 +204,12 @@ export function SubagentSwarmBoard({ id = 'subagent-swarm-board' }: { id?: strin
       <div className="j-ai-header">
         <span className="j-ai-title"><Cpu size={14} aria-hidden="true" /> Subagent Swarm</span>
         <span className="j-ai-sub" style={inline}>
-          <span className="j-status-dot" data-pulse={!completed} aria-hidden="true" />
+          <span
+            className="j-status-dot"
+            data-tone={completed ? 'ok' : 'signal'}
+            data-pulse={!completed}
+            aria-hidden="true"
+          />
           <span className={completed ? undefined : 'j-text-shimmer'}>{completed ? '3 done' : '3 working'}</span>
         </span>
       </div>
@@ -205,7 +231,7 @@ export function SubagentSwarmBoard({ id = 'subagent-swarm-board' }: { id?: strin
               <strong>{worker.name}</strong>
               <span className="j-ai-sub" style={{ display: 'block' }}>{worker.role}</span>
             </span>
-            <span className="j-ai-sub" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+            <span className="j-ai-sub" style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
               {worker.progress}% · {worker.tokens.toLocaleString('en-US')} tokens
               <span style={{ display: 'block' }}>{worker.status === 'done' ? 'Done' : 'Working'}</span>
             </span>
@@ -591,7 +617,7 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
         <span className="j-ai-title"><Terminal size={14} aria-hidden="true" /> Terminal Stream</span>
         {exitCode === null ? (
           <span className="j-ai-sub" style={inline}>
-            <span className="j-status-dot" data-pulse="true" aria-hidden="true" />
+            <span className="j-status-dot" data-tone="signal" data-pulse="true" aria-hidden="true" />
             <span className="j-text-shimmer">Running</span>
           </span>
         ) : (
@@ -617,8 +643,8 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
 }
 
 const RATE_LIMIT_SECONDS = 30;
-const LIMITED_MODEL = 'Claude 4.6 Opus';
-const FALLBACK_MODEL = 'Gemini 4 Carbon';
+const LIMITED_MODEL = 'Frontier Reasoning';
+const FALLBACK_MODEL = 'Fast Vision';
 
 function startRateLimit() {
   return { deadline: Date.now() + RATE_LIMIT_SECONDS * 1000, secondsRemaining: RATE_LIMIT_SECONDS };
@@ -668,16 +694,18 @@ export function RateLimitBanner({ id = 'rate-limit-banner' }: { id?: string } = 
       </div>
       <div className="j-ai-surface">
         <strong className="j-ai-title" role="status">{model}</strong>
-        {status === 'limited' && (
+        {status === 'limited' ? (
           <span className="j-ai-sub" role="timer" aria-label={`${secondsRemaining} seconds until fallback`}>
             <span aria-hidden="true">Automatic fallback in <RollingNumber value={secondsRemaining} suffix="s" /></span>
           </span>
+        ) : (
+          <span className="j-ai-sub">Routing traffic via fallback pool</span>
         )}
       </div>
       <div style={actions}>
         {status === 'limited' ? (
           <button type="button" className="j-ai-pill-btn" data-primary="true" onClick={triggerFallback}>
-            <ChevronRight size={13} aria-hidden="true" /> Fallback to Gemini 4 Carbon
+            <ChevronRight size={13} aria-hidden="true" /> Fallback to Fast Vision
           </button>
         ) : (
           <button type="button" className="j-ai-pill-btn" onClick={resetLimit}>

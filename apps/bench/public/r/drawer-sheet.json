@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "drawer-sheet",
+  "type": "registry:component",
+  "title": "DrawerSheet",
+  "files": [
+    {
+      "path": "components/juice/drawer-sheet.tsx",
+      "target": "components/juice/drawer-sheet.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport './styles/drawer-sheet.css';\nimport { useControllableState, useJuice, useJuiceAgentNode } from './internal/behaviors';\nimport { Sheet } from './dialog';\nimport { Badge } from './primitives';\n\nexport function DrawerSheet({\n  id = 'drawer-sheet',\n  open: controlledOpen,\n  defaultOpen = false,\n}: {\n  id?: string;\n  open?: boolean;\n  defaultOpen?: boolean;\n}) {\n  const { playSound } = useJuice();\n  const [open, setOpen] = useControllableState({\n    value: controlledOpen,\n    defaultValue: defaultOpen,\n  });\n\n  const changeOpen = (next: boolean) => {\n    playSound(next ? 'pop' : 'drop');\n    setOpen(next);\n  };\n  useJuiceAgentNode(id, 'DrawerSheet', { open }, {\n    open: () => changeOpen(true), close: () => changeOpen(false), toggle: () => changeOpen(!open),\n  });\n\n  return (\n    <div id={id} className=\"j-slab j-drawer-card\">\n      <Sheet.Root side=\"bottom\" open={open} onOpenChange={changeOpen}>\n        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>\n          <strong>Production environment</strong><Badge tone=\"ok\">Healthy</Badge>\n        </div>\n        <Sheet.Trigger className=\"j-state-btn\" style={{ marginTop: 12 }}>Open Rollback Sheet</Sheet.Trigger>\n        <Sheet.Portal>\n          <Sheet.Overlay />\n          <Sheet.Content style={{ width: 'min(36rem, 100%)', marginInline: 'auto', boxSizing: 'border-box' }}>\n            <Sheet.Handle />\n            <Sheet.Header>\n              <Sheet.Title>Roll back production</Sheet.Title>\n              <Sheet.Description>Restore production to release v2.3.9.</Sheet.Description>\n            </Sheet.Header>\n            <Sheet.Footer>\n              <Sheet.Close>Close</Sheet.Close>\n              <button type=\"button\" className=\"j-btn\" data-variant=\"primary\"\n                onClick={() => { playSound('paid'); setOpen(false); }}>\n                Promote v2.3.9\n              </button>\n            </Sheet.Footer>\n          </Sheet.Content>\n        </Sheet.Portal>\n      </Sheet.Root>\n    </div>\n  );\n}\n"
+    },
+    {
+      "path": "components/juice/styles/drawer-sheet.css",
+      "target": "components/juice/styles/drawer-sheet.css",
+      "type": "registry:style",
+      "content": "@layer components {\n/* ── 23. DrawerSheet (Vaul-Style Scaled Backdrop — Zero Closed Shadow Bleed!) */\n\n.j-drawer-card {\n  width: 312px;\n  padding: 6px;\n}\n.j-drawer-viewport {\n  position: relative;\n  height: 176px;\n  border-radius: var(--juice-r-inner);\n  background: var(--fill-slab);\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  transition: background-color 220ms var(--juice-out);\n}\n.j-drawer-viewport[data-open=\"true\"] {\n  background: var(--juice-recessed);\n}\n.j-drawer-backdrop-stage {\n  flex: 1;\n  background: var(--fill-slab);\n  color: var(--fill-on);\n  padding: 14px;\n  border-radius: var(--juice-r-inner);\n  transition: transform 260ms var(--juice-out), opacity 260ms var(--juice-out), border-radius 260ms var(--juice-out);\n  transform-origin: top center;\n}\n.j-drawer-viewport[data-open=\"true\"] .j-drawer-backdrop-stage {\n  transform: scale(0.93) translateY(4px);\n  opacity: 0.65;\n  border-radius: var(--juice-r-inner-card);\n}\n.j-drawer-sheet {\n  position: absolute;\n  left: -1px;\n  right: -1px;\n  bottom: -1px;\n  background: var(--fill-slab);\n  color: var(--fill-on);\n  border-radius: 16px 16px 0 0;\n  box-shadow: none;\n  padding: 8px 15px 13px;\n  opacity: 0;\n  pointer-events: none;\n  transform: translateY(104%);\n  transition: transform 260ms var(--juice-out), opacity 180ms var(--juice-out), box-shadow 220ms var(--juice-out);\n}\n.j-drawer-viewport[data-open=\"true\"] .j-drawer-sheet {\n  opacity: 1;\n  pointer-events: auto;\n  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--juice-edge);\n  transform: translateY(0%);\n}\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json",
+    "https://juice.tokenroll.ai/r/juice-core.json",
+    "https://juice.tokenroll.ai/r/dialog.json",
+    "https://juice.tokenroll.ai/r/juice-primitives.json"
+  ],
+  "dependencies": []
+}

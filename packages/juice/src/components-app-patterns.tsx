@@ -1,0 +1,827 @@
+"use client";
+
+import {
+  forwardRef, useEffect, useId, useRef, useState,
+  type ComponentPropsWithoutRef, type KeyboardEvent, type PointerEvent,
+} from 'react';
+import { clsx } from 'clsx';
+import {
+  Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUp, Check,
+  ChevronDown, ChevronRight, ChevronsUpDown, CircleCheck, CircleDot, Columns2,
+  Copy, FolderGit2, GripVertical, Inbox, Layers, ListOrdered,
+  PanelLeftClose, PanelLeftOpen, Plus, RadioTower, RotateCcw, Star,
+  Terminal, TriangleAlert, X,
+} from 'lucide-react';
+import {
+  useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode,
+  useJuiceMotion,
+} from './behaviors.tsx';
+import { DropdownMenu } from './components-composable.tsx';
+import { Kbd } from './components.tsx';
+
+type DivProps = ComponentPropsWithoutRef<'div'>;
+type ShowcaseProps = { id?: string };
+
+export type ButtonGroupProps = DivProps & { orientation?: 'horizontal' | 'vertical' };
+
+export const ButtonGroup = forwardRef<HTMLDivElement, ButtonGroupProps>(function ButtonGroup(
+  { orientation = 'horizontal', className, ...props }, ref,
+) {
+  return <div role="group" {...props} ref={ref} className={clsx('j-app-buttons', className)} data-orientation={orientation} />;
+});
+
+export const InputGroup = forwardRef<HTMLDivElement, DivProps>(function InputGroup({ className, ...props }, ref) {
+  return <div role="group" {...props} ref={ref} className={clsx('j-app-input-group', className)} />;
+});
+
+export const InputGroupAddon = forwardRef<HTMLSpanElement, ComponentPropsWithoutRef<'span'>>(function InputGroupAddon(
+  { className, ...props }, ref,
+) {
+  return <span {...props} ref={ref} className={clsx('j-app-addon', className)} />;
+});
+
+export const InputGroupInput = forwardRef<HTMLInputElement, ComponentPropsWithoutRef<'input'>>(function InputGroupInput(
+  { className, ...props }, ref,
+) {
+  return <input {...props} ref={ref} className={clsx('j-app-input', className)} />;
+});
+
+export type RatingProps = ShowcaseProps & {
+  value?: number | null;
+  defaultValue?: number | null;
+  max?: number;
+  readOnly?: boolean;
+  clearable?: boolean;
+  labels?: readonly string[];
+  onValueChange?: (value: number | null) => void;
+  ariaLabel?: string;
+};
+
+const ratingWords = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'] as const;
+
+function StarFill({ fill }: { fill: number }) {
+  return (
+    <span className="j-app-star" aria-hidden="true">
+      <Star /><span style={{ width: `${fill * 100}%` }}><Star /></span>
+    </span>
+  );
+}
+
+export function Rating({
+  id, value, defaultValue = null, max = 5, readOnly = false, clearable = false,
+  labels, onValueChange, ariaLabel,
+}: RatingProps) {
+  const jm = useJuiceMotion();
+  const [current, setCurrent] = useControllableState({ value, defaultValue, onChange: onValueChange });
+  const [hover, setHover] = useState<number | null>(null);
+  const radios = useRef<Array<HTMLButtonElement | null>>([]);
+  const count = Number.isFinite(max) ? Math.max(1, Math.floor(max)) : 5;
+  const bounded = current == null || !Number.isFinite(current) ? null : Math.min(count, Math.max(0, current));
+  const selected = readOnly ? bounded : bounded ? Math.round(bounded) || 1 : null;
+  const preview = readOnly ? selected : hover ?? selected;
+  const word = (n: number) => labels?.[n - 1] ?? (count === 5 ? ratingWords[n - 1] : undefined) ?? `${n} of ${count}`;
+  const options = Array.from({ length: count }, (_, i) => i + 1);
+  const scoreLabel = selected == null ? 'Unrated' : `${selected} out of ${count} stars`;
+
+  function select(n: number | null) {
+    setHover(null);
+    if (n !== selected) setCurrent(n);
+  }
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, n: number) {
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': case 'ArrowDown': next = n === 1 ? count : n - 1; break;
+      case 'ArrowRight': case 'ArrowUp': next = n === count ? 1 : n + 1; break;
+      case 'Home': next = 1; break;
+      case 'End': next = count; break;
+      default: return;
+    }
+    event.preventDefault();
+    select(next);
+    radios.current[next - 1]?.focus();
+  }
+
+  if (readOnly) return (
+    <span id={id} className="j-app-rating-static" role="img" aria-label={ariaLabel ? `${ariaLabel}, ${scoreLabel}` : scoreLabel}>
+      <span className="j-app-score" aria-hidden="true">{selected ?? '—'}<small> / {count}</small></span>
+      <span className="j-app-stars-static" aria-hidden="true">{options.map(n =>
+        <StarFill key={n} fill={Math.min(1, Math.max(0, (selected ?? 0) - n + 1))} />)}</span>
+    </span>
+  );
+  return (
+    <div id={id} className="j-app-rating">
+      <div className="j-app-stars" role="radiogroup" aria-label={ariaLabel ?? 'Rating'} onPointerLeave={() => setHover(null)}>
+        {options.map(n => (
+          <jm.adapter.button key={n} type="button" role="radio" data-motion-press="true"
+            style={{ transform: 'none', transitionProperty: 'background-color' }}
+            initial={false} animate={selected === n ? 'selected' : 'rest'}
+            whileHover={jm.active ? 'hover' : undefined} whileTap={jm.active ? 'tap' : undefined} aria-checked={selected === n}
+            aria-label={`${n} of ${count}, ${word(n)}`} tabIndex={n === (selected ?? 1) ? 0 : -1}
+            ref={(el: HTMLButtonElement | null) => { radios.current[n - 1] = el; }}
+            onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => navigate(event, n)} onClick={() => select(n)}
+            onPointerEnter={(event: PointerEvent<HTMLButtonElement>) => { if (event.pointerType !== 'touch') setHover(n); }}>
+            <jm.adapter.span style={{ display: 'inline-flex' }} transition={jm.spring('bouncy')}
+              variants={{ rest: { scale: 1 }, selected: { scale: jm.active ? 1.06 : 1 }, hover: { scale: 1.14 }, tap: { scale: 0.92 } }}>
+              <StarFill fill={n <= (preview ?? 0) ? 1 : 0} />
+            </jm.adapter.span>
+          </jm.adapter.button>
+        ))}
+      </div>
+      <div className="j-app-rating-word"><span>{preview ? word(preview) : 'Choose a rating'}</span>
+        {clearable && <button type="button" className="j-app-link" disabled={selected === null}
+          onClick={() => { select(null); radios.current[0]?.focus(); }}>Clear</button>}
+      </div>
+    </div>
+  );
+}
+
+const reviewCounts = [82, 29, 9, 5, 3];
+const reviewTotal = reviewCounts.reduce((sum, n) => sum + n, 0);
+const reviewAverage = Number((reviewCounts.reduce((sum, n, i) => sum + n * (5 - i), 0) / reviewTotal).toFixed(1));
+
+export function RatingCard({ id = 'rating-card', value, defaultValue = null, onValueChange }:
+  ShowcaseProps & Pick<RatingProps, 'value' | 'defaultValue' | 'onValueChange'> = {}) {
+  const { playSound } = useJuice();
+  const [score, setScore] = useControllableState({ value, defaultValue, onChange: onValueChange });
+  function rate(next: number | null) {
+    if (next !== null && (!Number.isInteger(next) || next < 1 || next > 5)) return;
+    setScore(next);
+    playSound(next === null ? 'tap' : 'latch');
+  }
+  useJuiceAgentNode(id, 'RatingCard', { value: score, average: reviewAverage, reviews: reviewTotal }, {
+    setRating: rate, clear: () => rate(null),
+  });
+  return (
+    <section id={id} className="j-slab j-app-card">
+      <header className="j-app-head"><h3>Runbook reviews</h3><span>Last 30 days</span></header>
+      <div className="j-app-review-sum">
+        <div><Rating readOnly value={reviewAverage} /><span className="j-app-muted">{reviewTotal} reviews</span></div>
+        <ol className="j-app-histogram" aria-label="Rating distribution">{reviewCounts.map((count, i) =>
+          <li key={i} aria-label={`${5 - i} stars, ${count} reviews`}>
+            <span>{5 - i}</span><i><b style={{ width: `${count / reviewTotal * 100}%` }} /></i><span>{count}</span>
+          </li>)}</ol>
+      </div>
+      <div className="j-app-well"><h4>How helpful was this runbook?</h4>
+        <Rating value={score} clearable onValueChange={rate} ariaLabel="Runbook helpfulness" />
+      </div>
+    </section>
+  );
+}
+
+export type SortLane = 'Backlog' | 'In Progress';
+export type PriorityTask = { id: string; title: string; lane: SortLane };
+type SortMode = 'list' | 'board';
+export type SortableListProps = ShowcaseProps & {
+  tasks?: readonly PriorityTask[]; defaultTasks?: readonly PriorityTask[];
+  onTasksChange?: (tasks: readonly PriorityTask[]) => void;
+  mode?: SortMode; defaultMode?: SortMode; onModeChange?: (mode: SortMode) => void;
+};
+
+const lanes: readonly SortLane[] = ['Backlog', 'In Progress'];
+const initialTasks: readonly PriorityTask[] = [
+  { id: 'OPS-42', title: 'Pin the runner image', lane: 'Backlog' },
+  { id: 'OPS-38', title: 'Trace queue retries', lane: 'In Progress' },
+  { id: 'OPS-36', title: 'Rotate staging keys', lane: 'Backlog' },
+  { id: 'OPS-31', title: 'Rebuild search index', lane: 'In Progress' },
+];
+
+type DropTarget = { lane: SortLane | 'all'; targetId?: string; after?: boolean };
+
+export function SortableList({
+  id = 'sortable-list', tasks: controlledTasks, defaultTasks = initialTasks, onTasksChange,
+  mode: controlledMode, defaultMode = 'list', onModeChange,
+}: SortableListProps = {}) {
+  const { playSound } = useJuice();
+  const jm = useJuiceMotion();
+  const flips = useRef<Animation[]>([]);
+  const [tasks, setTasks] = useControllableState({ value: controlledTasks, defaultValue: defaultTasks, onChange: onTasksChange });
+  const [mode, setMode] = useControllableState({ value: controlledMode, defaultValue: defaultMode, onChange: onModeChange });
+  const root = useRef<HTMLElement>(null);
+  const hintId = useId();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [over, setOver] = useState<DropTarget | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const pointer = useRef<{ id: number; task: string; x: number; y: number; dragging: boolean } | null>(null);
+  const previousRects = useRef(new Map<string, DOMRect>());
+  const focusAfter = useRef<string | null>(null);
+
+  function rows() { return Array.from(root.current?.querySelectorAll<HTMLElement>('[data-task]') ?? []); }
+
+  function captureLayout() {
+    if (jm.active) previousRects.current = new Map(rows().map(row => [row.dataset.task!, row.getBoundingClientRect()]));
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    for (const flip of flips.current) flip.cancel();
+    flips.current = [];
+    for (const row of rows()) {
+      const key = row.dataset.task!;
+      if (focusAfter.current === key) row.querySelector<HTMLButtonElement>('.j-app-handle')?.focus();
+      const before = previousRects.current.get(key);
+      if (!before || !jm.active || !row.animate) continue;
+      const after = row.getBoundingClientRect();
+      const dx = before.left - after.left, dy = before.top - after.top;
+      if (dx || dy) flips.current.push(row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
+        { duration: 260, easing: getComputedStyle(row).getPropertyValue('--juice-out').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)' }));
+    }
+    previousRects.current.clear();
+    focusAfter.current = null;
+  }, [tasks, jm.active, mode]);
+
+  function move(taskId: string, target: DropTarget, focus = false) {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task || target.targetId === taskId) return;
+    const lane = target.lane === 'all' ? task.lane : target.lane;
+    const next = tasks.filter(t => t.id !== taskId);
+    const index = target.targetId ? next.findIndex(t => t.id === target.targetId) : next.length;
+    if (index < 0) return;
+    next.splice(index + (target.after ? 1 : 0), 0, { ...task, lane });
+    if (tasks.every((t, i) => t.id === next[i]?.id && t.lane === next[i]?.lane)) return;
+    captureLayout();
+    if (focus) focusAfter.current = taskId;
+    setTasks(next);
+    const slice = mode === 'list' ? next : next.filter(t => t.lane === lane);
+    const place = slice.findIndex(t => t.id === taskId) + 1;
+    setAnnouncement(`${task.title}, position ${place} of ${slice.length}${mode === 'board' ? ' in ' + lane : ''}.`);
+    playSound('tick');
+  }
+
+  function step(taskId: string, direction: -1 | 1, focus = false) {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const slice = mode === 'list' ? tasks : tasks.filter(t => t.lane === task.lane);
+    const neighbor = slice[slice.findIndex(t => t.id === taskId) + direction];
+    if (neighbor) move(taskId, { targetId: neighbor.id, lane: mode === 'list' ? 'all' : task.lane, after: direction > 0 }, focus);
+  }
+
+  function changeLane(taskId: string, focus = false) {
+    const task = tasks.find(t => t.id === taskId);
+    if (task && mode === 'board') move(taskId, { lane: task.lane === 'Backlog' ? 'In Progress' : 'Backlog' }, focus);
+  }
+  function changeMode(next: SortMode) {
+    if (next !== 'board' && next !== 'list') return;
+    if (next !== mode) captureLayout();
+    setPicked(null); setOver(null); pointer.current = null;
+    setMode(next); playSound('latch');
+  }
+
+  function keyMove(event: KeyboardEvent<HTMLButtonElement>, task: PriorityTask) {
+    if (event.key === ' ' || event.key === 'Enter') {
+      event.preventDefault();
+      if (event.repeat) return;
+      const release = picked === task.id;
+      setPicked(release ? null : task.id);
+      setAnnouncement(`${task.title} ${release ? 'dropped' : 'picked up'}.`);
+      playSound(release ? 'drop' : 'lift');
+    } else if (picked === task.id) {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault(); step(task.id, event.key === 'ArrowUp' ? -1 : 1, true);
+      } else if (event.key === 'Escape' || event.key === 'Tab') {
+        setPicked(null); setAnnouncement(`${task.title} dropped.`); playSound('drop');
+      } else if (mode === 'board' && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault();
+        const lane = event.key === 'ArrowLeft' ? 'Backlog' : 'In Progress';
+        if (task.lane !== lane) move(task.id, { lane }, true);
+      }
+    }
+  }
+
+  function hit(event: PointerEvent): DropTarget | null {
+    const node = document.elementFromPoint(event.clientX, event.clientY);
+    const lane = node?.closest<HTMLElement>('[data-task-lane]');
+    if (!lane || !root.current?.contains(lane)) return null;
+    const row = node?.closest<HTMLElement>('[data-task]');
+    const rect = row?.getBoundingClientRect();
+    return { lane: lane.dataset.taskLane as DropTarget['lane'], targetId: row?.dataset.task,
+      after: rect ? event.clientY > rect.top + rect.height / 2 : undefined };
+  }
+  function pointerMove(event: PointerEvent) {
+    const p = pointer.current;
+    if (!p || p.id !== event.pointerId) return;
+    if (!p.dragging && Math.hypot(event.clientX - p.x, event.clientY - p.y) < 5) return;
+    if (!p.dragging) { p.dragging = true; setPicked(p.task); playSound('lift'); }
+    setOver(hit(event));
+  }
+  function finishPointer(event: PointerEvent, cancel: boolean) {
+    const p = pointer.current;
+    if (!p || event.pointerId !== p.id) return;
+    pointer.current = null;
+    if (p.dragging && !cancel) {
+      const target = hit(event);
+      if (target) move(p.task, target, true);
+      playSound('drop');
+    }
+    setOver(null); setPicked(null);
+  }
+
+  useJuiceAgentNode(id, 'SortableList', { mode, tasks, picked }, {
+    setMode: changeMode, moveUp: key => step(key, -1), moveDown: key => step(key, 1), moveLane: key => changeLane(key),
+  });
+  return (
+    <section id={id} ref={root} className="j-slab j-app-card" onPointerMove={pointerMove}
+      onPointerUp={e => finishPointer(e, false)} onPointerCancel={e => finishPointer(e, true)}
+      onLostPointerCapture={e => finishPointer(e, true)}>
+      <header className="j-app-head"><h3>Priority queue</h3>
+        <ButtonGroup aria-label="Queue layout">{(['list', 'board'] as const).map(m => (
+          <PressButton key={m} type="button" aria-pressed={mode === m} onClick={() => changeMode(m)}>
+            {m === 'list' ? <ListOrdered /> : <Columns2 />}{m === 'list' ? 'List' : 'Board'}
+          </PressButton>))}</ButtonGroup>
+      </header>
+      <span id={hintId} className="j-app-sr">Press Space to pick up or drop. Use up and down arrows to reorder, or left and right arrows to change lanes in board view.</span>
+      <div className="j-app-lanes" data-mode={mode}>
+        {(mode === 'list' ? ['all' as const] : lanes).map(lane => {
+          const visible = lane === 'all' ? tasks : tasks.filter(t => t.lane === lane);
+          return <div key={lane} className="j-app-lane" data-task-lane={lane} data-drop={over?.lane === lane && !over.targetId || undefined}>
+            {lane !== 'all' && <h4>{lane}<small>{visible.length}</small></h4>}
+            <div role="list" aria-label={lane === 'all' ? 'Priorities' : lane}>
+              {visible.map((task, index) => <jm.adapter.div key={task.id} role="listitem" className="j-app-task" data-task={task.id}
+                initial={false} animate={{ y: jm.active && picked === task.id ? -2 : 0 }} transition={jm.spring('snappy')}
+                data-picked={picked === task.id || undefined}
+                data-edge={over?.targetId === task.id && picked !== task.id ? (over.after ? 'after' : 'before') : undefined}>
+                <button type="button" className="j-app-handle" title={`Reorder ${task.title}`}
+                  aria-label={`Reorder ${task.title}`} aria-pressed={picked === task.id} aria-describedby={hintId}
+                  onKeyDown={e => keyMove(e, task)} onPointerDown={e => {
+                    if (e.button !== 0 || !e.isPrimary || pointer.current) return;
+                    pointer.current = { id: e.pointerId, task: task.id, x: e.clientX, y: e.clientY, dragging: false };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}><GripVertical /></button>
+                <div className="j-app-task-name"><small>{String(index + 1).padStart(2, '0')} · {task.id}</small><strong>{task.title}</strong></div>
+                <div className="j-app-task-actions">
+                  <IconButton label={`Move ${task.title} up`} disabled={index === 0} onClick={() => step(task.id, -1, true)}><ArrowUp /></IconButton>
+                  <IconButton label={`Move ${task.title} down`} disabled={index === visible.length - 1} onClick={() => step(task.id, 1, true)}><ArrowDown /></IconButton>
+                  {mode === 'board' && <IconButton label={`Move ${task.title} to ${lane === 'Backlog' ? 'In Progress' : 'Backlog'}`}
+                    onClick={() => changeLane(task.id, true)}><ArrowRightLeft /></IconButton>}
+                </div>
+              </jm.adapter.div>)}
+            </div>
+            {!visible.length && <p className="j-app-empty">{mode === 'board' ? 'Drop a task here' : 'Queue is empty'}</p>}
+          </div>;
+        })}
+      </div>
+      <span className="j-app-sr" role="status" aria-live="polite">{announcement}</span>
+    </section>
+  );
+}
+
+function PressButton({ style, ...props }: ComponentPropsWithoutRef<'button'>) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.button type="button" {...props} data-motion-press="true"
+    whileTap={jm.active && !props.disabled ? { scale: 0.95 } : undefined}
+    transition={jm.spring('snappy')} style={{ transform: 'none', transitionProperty: 'color, background-color', ...style }} />;
+}
+
+function IconButton({ label, children, className, ...props }: ComponentPropsWithoutRef<'button'> & { label: string }) {
+  return <PressButton type="button" className={clsx('j-app-icon', className)} title={label} aria-label={label} {...props}>{children}</PressButton>;
+}
+
+const routes = [
+  { id: 'inbox', title: 'Inbox', group: 'Workspace', icon: Inbox, field: 'Open threads' },
+  { id: 'projects', title: 'Projects', group: 'Workspace', icon: FolderGit2, field: 'Active projects' },
+  { id: 'activity', title: 'Activity', group: 'Workspace', icon: Activity, field: 'Recent events' },
+  { id: 'runners', title: 'Runners', group: 'System', icon: Terminal, field: 'Online runners' },
+  { id: 'monitors', title: 'Monitors', group: 'System', icon: RadioTower, field: 'Live checks' },
+] as const;
+type AppRoute = typeof routes[number]['id'];
+const workspaceFiles = {
+  Relay: {
+    inbox: ['Retry budget', 'Webhook delay', 'Cache miss'],
+    projects: ['Edge ingest', 'Warm standby'],
+    activity: ['Tag pushed', 'Build passed', 'Index synced'],
+    runners: ['relay-east-1', 'relay-west-2'],
+    monitors: ['Queue depth', 'Event lag', 'Read latency'],
+  },
+  Foundry: {
+    inbox: ['Image digest', 'Build timeout'],
+    projects: ['Base images', 'Build cache', 'Provenance'],
+    activity: ['Image signed', 'Cache pruned'],
+    runners: ['arm-build-1', 'x64-build-2', 'x64-build-3'],
+    monitors: ['Disk usage', 'Build time'],
+  },
+} as const;
+type WorkspaceName = keyof typeof workspaceFiles;
+export type AppSidebarProps = ShowcaseProps & {
+  route?: AppRoute; defaultRoute?: AppRoute; onRouteChange?: (route: AppRoute) => void;
+  collapsed?: boolean; defaultCollapsed?: boolean; onCollapsedChange?: (value: boolean) => void;
+  workspace?: WorkspaceName; defaultWorkspace?: WorkspaceName; onWorkspaceChange?: (workspace: WorkspaceName) => void;
+};
+
+export function AppSidebar({
+  id = 'app-sidebar', route, defaultRoute = 'inbox', onRouteChange,
+  collapsed, defaultCollapsed = false, onCollapsedChange,
+  workspace, defaultWorkspace = 'Relay', onWorkspaceChange,
+}: AppSidebarProps = {}) {
+  const { playSound } = useJuice();
+  const jm = useJuiceMotion();
+  const layoutId = useId();
+  const [current, setCurrent] = useControllableState({ value: route, defaultValue: defaultRoute, onChange: onRouteChange });
+  const [compact, setCompact] = useControllableState({ value: collapsed, defaultValue: defaultCollapsed, onChange: onCollapsedChange });
+  const [space, setSpace] = useControllableState({ value: workspace, defaultValue: defaultWorkspace, onChange: onWorkspaceChange });
+  const active = routes.find(item => item.id === current) ?? routes[0];
+  const files = workspaceFiles[space];
+  const records = files[active.id];
+  function navigate(next: AppRoute) {
+    if (routes.some(r => r.id === next)) { setCurrent(next); playSound('tap'); }
+  }
+  function switchSpace(next: WorkspaceName) {
+    if (Object.hasOwn(workspaceFiles, next)) { setSpace(next); playSound('latch'); }
+  }
+  function toggle() { setCompact(!compact); playSound('swipe'); }
+  useJuiceAgentNode(id, 'AppSidebar', { route: current, collapsed: compact, workspace: space }, {
+    navigate, toggleCollapsed: toggle, setWorkspace: switchSpace,
+  });
+  return (
+    <section id={id} className="j-slab j-app-card j-app-shell" aria-label="Workspace navigation preview" data-compact={compact} style={{ transition: 'none' }}>
+      <jm.adapter.div className="j-app-nav" role="navigation" aria-label="Application" layout={jm.active}
+        transition={jm.spring('fluid')} style={{ borderRadius: 'var(--juice-r-inner-card)' }}>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger className="j-app-switch-space" title={`Switch workspace, ${space}`} aria-label="Switch workspace">
+            <span className="j-app-workmark"><Layers size={17} /></span>
+            {!compact && <><strong>{space}</strong><ChevronsUpDown size={13} /></>}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content aria-label="Switch workspace">
+              <DropdownMenu.RadioGroup value={space} onValueChange={next => switchSpace(next as WorkspaceName)}>
+                {Object.keys(workspaceFiles).map(name => <DropdownMenu.RadioItem key={name} value={name}>
+                  {name}<DropdownMenu.ItemIndicator><Check size={13} /></DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>)}
+              </DropdownMenu.RadioGroup>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+        {(['Workspace', 'System'] as const).map(group => <div key={group} className="j-app-nav-group" role="group" aria-label={group}>
+          <h4 aria-hidden="true">{group}</h4>
+          {routes.filter(r => r.group === group).map(r => {
+            const badge = r.id === 'inbox' || r.id === 'runners' ? files[r.id].length : undefined;
+            const label = badge === undefined ? r.title : `${r.title}, ${badge}`;
+            return <button key={r.id} type="button" title={compact ? label : undefined} aria-label={label}
+              aria-current={current === r.id ? 'page' : undefined} onClick={() => navigate(r.id)}>
+              {current === r.id && (jm.active
+                ? <jm.adapter.span className="j-app-active-nav" layoutId={layoutId} transition={jm.spring('tactile')} />
+                : <span className="j-app-active-nav" />)}
+              <r.icon />
+              {!compact && <><span>{r.title}</span>{badge !== undefined && <small>{badge}</small>}</>}
+            </button>;
+          })}
+        </div>)}
+        <div className="j-app-operator" title="Inez Ruiz · Operator"><b aria-hidden="true">IR</b>
+          <div className={compact ? 'j-app-sr' : undefined}><strong>Inez Ruiz</strong><small>Operator</small></div>
+        </div>
+      </jm.adapter.div>
+      <jm.adapter.div className="j-app-route" layout={jm.active ? 'position' : false} transition={jm.spring('fluid')}>
+        <div className="j-app-route-head"><span>{space}</span>
+          <IconButton label={compact ? 'Expand navigation' : 'Collapse navigation'} onClick={toggle} aria-expanded={!compact}>
+            {compact ? <PanelLeftOpen /> : <PanelLeftClose />}</IconButton>
+        </div>
+        <div className="j-app-route-content" key={space + current}>
+          <h3>{active.title}</h3><strong className="j-app-route-total">{String(records.length).padStart(2, '0')}</strong>
+          <p>{active.field}</p>
+          <ul>{records.map(item => <li key={item}><i aria-hidden="true" />{item}</li>)}</ul>
+        </div>
+      </jm.adapter.div>
+    </section>
+  );
+}
+
+const intakeAreas = ['Queue worker', 'Read replica', 'Event relay', 'Build runner'] as const;
+const intakeChecks = ['Rollback tested', 'Owner assigned', 'Metrics live', 'Runbook linked'] as const;
+const confidenceWords = ['Uncertain', 'Low', 'Moderate', 'High', 'Very high'] as const;
+export type QuestionnaireState = {
+  step: 0 | 1 | 2 | 3;
+  area: typeof intakeAreas[number] | null;
+  checks: readonly typeof intakeChecks[number][];
+  confidence: number | null;
+};
+export type QuestionnaireProps = ShowcaseProps & {
+  value?: QuestionnaireState; defaultValue?: QuestionnaireState; onValueChange?: (state: QuestionnaireState) => void;
+};
+const blankIntake: QuestionnaireState = { step: 0, area: null, checks: [], confidence: null };
+const questions = ['Which service is changing?', 'Which checks are complete?', 'How confident are you?', 'Review recorded'];
+
+export function Questionnaire({ id = 'questionnaire', value, defaultValue = blankIntake, onValueChange }: QuestionnaireProps = {}) {
+  const { playSound } = useJuice();
+  const [form, setForm] = useControllableState({ value, defaultValue, onChange: onValueChange });
+  const { step, area, checks, confidence } = form;
+  const jm = useJuiceMotion();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(step);
+  const fieldId = useId();
+  const complete = step === 3;
+  const ready = [!!area, checks.length > 0, confidence !== null][step];
+  useEffect(() => {
+    if (previous.current !== step) heading.current?.focus();
+    previous.current = step;
+  }, [step]);
+
+  function chooseArea(next: typeof intakeAreas[number]) {
+    if (step === 0 && intakeAreas.includes(next)) { setForm({ ...form, area: next }); playSound('latch'); }
+  }
+  function toggleCheck(next: typeof intakeChecks[number]) {
+    if (step !== 1 || !intakeChecks.includes(next)) return;
+    setForm({ ...form, checks: checks.includes(next) ? checks.filter(c => c !== next) : [...checks, next] });
+    playSound('latch');
+  }
+  function rate(next: number | null) {
+    if (step === 2 && next !== null && Number.isInteger(next) && next >= 1 && next <= 5) {
+      setForm({ ...form, confidence: next }); playSound('tick');
+    }
+  }
+  function next() {
+    if (!ready || complete) return;
+    setForm({ ...form, step: (step + 1) as QuestionnaireState['step'] });
+    playSound(step === 2 ? 'landed' : 'tap');
+  }
+  function back() {
+    if (step > 0) { setForm({ ...form, step: (step - 1) as QuestionnaireState['step'] }); playSound('tap'); }
+  }
+  function reset() { setForm(blankIntake); playSound('swipe'); }
+  function shortcut(e: KeyboardEvent<HTMLElement>) {
+    if (step || e.repeat || e.altKey || e.ctrlKey || e.metaKey || !/^[1-4]$/.test(e.key)) return;
+    const index = Number(e.key) - 1;
+    e.preventDefault();
+    chooseArea(intakeAreas[index]!);
+    e.currentTarget.querySelectorAll<HTMLInputElement>('input[type=radio]')[index]?.focus();
+  }
+
+  useJuiceAgentNode(id, 'Questionnaire', { ...form, complete }, { chooseArea, toggleCheck, setConfidence: rate, next, back, reset });
+  return <section id={id} className="j-slab j-app-card" onKeyDown={shortcut}>
+    <header className="j-app-head"><h3>Release intake</h3><span className="j-app-mono">{Math.min(step + 1, 3)} / 3</span></header>
+    <div className="j-app-progress" role="progressbar" aria-label="Intake progress" aria-valuemin={0}
+      aria-valuenow={Math.min(step + 1, 3)} aria-valuemax={3}>
+      <jm.adapter.span style={{ display: 'block', height: '100%', background: 'currentColor', transformOrigin: 'left' }}
+        initial={false} animate={{ scaleX: Math.min(step + 1, 3) / 3 }} transition={jm.spring('fluid')} />
+    </div>
+    <jm.adapter.AnimatePresence initial={false}>
+      <jm.adapter.div key={step} className="j-app-intake" initial={jm.active ? { x: step > previous.current ? 16 : -16, opacity: 0 } : false}
+        animate={{ x: 0, opacity: 1 }} transition={jm.spring('fluid')}>
+        <h4 ref={heading} id={fieldId} tabIndex={-1}>{complete && <CircleCheck />}{questions[step]}</h4>
+        {step === 0 && <div className="j-app-choices" role="radiogroup" aria-labelledby={fieldId}>
+          {intakeAreas.map((option, i) => (
+            <jm.adapter.div key={option} tabIndex={-1} initial={false}
+              animate={{ scale: jm.active && area === option ? 1.01 : 1 }}
+              whileTap={jm.active ? { scale: 0.98 } : undefined} transition={jm.spring('tactile')}>
+              <label data-selected={area === option}>
+                <input type="radio" name={fieldId} value={option} checked={area === option}
+                  onChange={() => chooseArea(option)} aria-keyshortcuts={String(i + 1)} />
+                <i aria-hidden="true" /><span>{option}</span><Kbd aria-hidden="true">{i + 1}</Kbd>
+              </label>
+            </jm.adapter.div>
+          ))}
+        </div>}
+        {step === 1 && <div className="j-app-checks" role="group" aria-labelledby={fieldId}>
+          <p>Select all that apply.</p>
+          {intakeChecks.map(option => (
+            <jm.adapter.div key={option} tabIndex={-1} initial={false}
+              animate={{ scale: jm.active && checks.includes(option) ? 1.01 : 1 }}
+              whileTap={jm.active ? { scale: 0.96 } : undefined} transition={jm.spring('tactile')}>
+              <label data-selected={checks.includes(option)}>
+                <input type="checkbox" checked={checks.includes(option)} onChange={() => toggleCheck(option)} />
+                {checks.includes(option) ? <Check /> : <Plus />}{option}
+              </label>
+            </jm.adapter.div>
+          ))}
+        </div>}
+        {step === 2 && <Rating ariaLabel="Release confidence" value={confidence} onValueChange={rate} labels={confidenceWords} />}
+        {complete && <dl className="j-app-receipt">
+          <dt>Service</dt><dd>{area}</dd><dt>Checks</dt><dd>{checks.join(' · ')}</dd>
+          <dt>Confidence</dt><dd>{confidence && confidenceWords[confidence - 1]} · {confidence} / 5</dd>
+        </dl>}
+      </jm.adapter.div>
+    </jm.adapter.AnimatePresence>
+    <div className="j-app-intake-foot">
+      {complete ? <button className="j-app-control" type="button" onClick={reset}><RotateCcw />Reset</button> : <>
+        <button className="j-app-control" type="button" onClick={back} disabled={step === 0}><ArrowLeft />Back</button>
+        <button className="j-app-control j-app-primary" type="button" onClick={next} disabled={!ready}>
+          {step === 2 ? 'Record review' : 'Next'}<ArrowRight />
+        </button></>}
+    </div>
+  </section>;
+}
+
+function CopyIcon({ copied }: { copied: boolean }) {
+  const jm = useJuiceMotion();
+  return <jm.adapter.AnimatePresence initial={false}>
+    <jm.adapter.span key={String(copied)} style={{ display: 'inline-flex' }} aria-hidden="true"
+      initial={jm.active ? { scale: 0.85 } : false} animate={{ scale: 1 }} transition={jm.spring('snappy')}>
+      {copied ? <Check /> : <Copy />}
+    </jm.adapter.span>
+  </jm.adapter.AnimatePresence>;
+}
+
+type PresetFormat = 'JSON' | 'TOML';
+const currencySigns = { USD: '$', EUR: '€', JPY: '¥' } as const;
+export type EndpointPreset = { host: string; amount: string; currency: keyof typeof currencySigns; environment: 'Test' | 'Live' };
+export type InputButtonGroupKitProps = ShowcaseProps & {
+  value?: EndpointPreset; defaultValue?: EndpointPreset; onValueChange?: (value: EndpointPreset) => void;
+};
+const initialPreset: EndpointPreset = { host: 'relay.studio/events', amount: '250', currency: 'USD', environment: 'Test' };
+
+export function InputButtonGroupKit({ id = 'input-button-group', value, defaultValue = initialPreset, onValueChange }: InputButtonGroupKitProps = {}) {
+  const { playSound } = useJuice();
+  const jm = useJuiceMotion();
+  const [preset, setPreset] = useControllableState({ value, defaultValue, onChange: onValueChange });
+  const { host, amount, currency, environment } = preset;
+  const [format, setFormat] = useState<PresetFormat>('JSON');
+  const [feedback, setFeedback] = useState<{ target: 'url' | 'preset'; text: string; ok: boolean } | null>(null);
+  const copyVersion = useRef(0);
+  const hostField = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const address = host.trim();
+  const url = `https://${address}`;
+  let validURL = false;
+  try {
+    validURL = !!new URL(url).hostname && !address.startsWith('/') &&
+      !/^[a-z][\w+.-]*:\/\/|[\s\\]/i.test(address);
+  } catch {
+    // Keep an incomplete address editable.
+  }
+  const validAmount = currency === 'JPY' ? /^\d+$/.test(amount) : /^\d+(?:\.\d{1,2})?$/.test(amount);
+  const config = { environment, url, amount, currency };
+  const serialized = format === 'JSON' ? JSON.stringify(config, null, 2) :
+    Object.entries(config).map(([key, val]) => `${key} = ${JSON.stringify(val)}`).join('\n');
+  const currentCopyText = feedback?.target === 'url' ? url : serialized;
+  const result = feedback?.text === currentCopyText ? feedback : null;
+
+  function change(patch: Partial<EndpointPreset>) { setPreset({ ...preset, ...patch }); }
+  function setHost(next: string) { if (typeof next === 'string') change({ host: next.replace(/^https:\/\//i, '') }); }
+  function setAmount(next: string) { if (typeof next === 'string') change({ amount: next }); }
+  function setCurrency(next: EndpointPreset['currency']) {
+    if (Object.hasOwn(currencySigns, next)) { change({ currency: next }); playSound('latch'); }
+  }
+  function setEnvironment(next: EndpointPreset['environment']) {
+    if (next === 'Live' || next === 'Test') { change({ environment: next }); playSound('latch'); }
+  }
+  function chooseFormat(next: PresetFormat) {
+    if (next === 'JSON' || next === 'TOML') { setFormat(next); playSound('latch'); }
+  }
+  async function copy(target: 'url' | 'preset') {
+    if (!validURL || (target === 'preset' && !validAmount)) return;
+    const text = target === 'url' ? url : serialized;
+    const request = ++copyVersion.current;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch { /* Render permission feedback below. */ }
+    if (request !== copyVersion.current) return;
+    setFeedback({ target, text, ok }); playSound(ok ? 'paid' : 'deny');
+  }
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => setFeedback(null), 2500);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+
+  useJuiceAgentNode(id, 'InputButtonGroupKit', { ...preset, format, copied: result?.ok ? result.target : null }, {
+    setHost, setAmount, setCurrency, setEnvironment, setFormat: chooseFormat, copyUrl: () => copy('url'), copyPreset: () => copy('preset'),
+  });
+  return <section id={id} className="j-slab j-app-card">
+    <header className="j-app-head"><h3>Endpoint preset</h3>
+      <ButtonGroup aria-label="Environment">{(['Test', 'Live'] as const).map(env =>
+        <PressButton type="button" key={env} onClick={() => setEnvironment(env)} aria-pressed={environment === env}>{env}</PressButton>)}</ButtonGroup>
+    </header>
+    <div className="j-app-fields">
+      <label htmlFor={fieldId}>Endpoint URL</label>
+      <InputGroup aria-label="Endpoint URL">
+        <InputGroupAddon>https://</InputGroupAddon>
+        <InputGroupInput ref={hostField} id={fieldId} value={host} spellCheck={false} autoCapitalize="none" inputMode="url" placeholder="host/path"
+          onChange={e => setHost(e.target.value)} aria-invalid={!!host && !validURL} />
+        <InputGroupAddon>
+          <IconButton label="Clear endpoint" disabled={!host} onClick={() => { setHost(''); hostField.current?.focus(); playSound('tap'); }}><X /></IconButton>
+          <IconButton label="Copy URL" disabled={!validURL} onClick={() => copy('url')}><CopyIcon copied={result?.ok === true && result.target === 'url'} /></IconButton>
+        </InputGroupAddon>
+      </InputGroup>
+      <label htmlFor={fieldId + '-amount'}>Monthly budget</label>
+      <InputGroup aria-label="Monthly budget">
+        <InputGroupAddon>{currencySigns[currency]}</InputGroupAddon>
+        <InputGroupInput id={fieldId + '-amount'} inputMode={currency === 'JPY' ? 'numeric' : 'decimal'} value={amount}
+          aria-invalid={!!amount && !validAmount} onChange={e => setAmount(e.target.value)} aria-describedby={fieldId + '-status'} />
+        <InputGroupAddon><jm.adapter.span style={{ display: 'inline-flex' }} tabIndex={-1}
+          whileTap={jm.active ? { scale: 0.95 } : undefined} transition={jm.spring('snappy')}>
+          <select aria-label="Budget currency" value={currency} onChange={e => setCurrency(e.target.value as EndpointPreset['currency'])}>
+          {Object.keys(currencySigns).map(code => <option key={code}>{code}</option>)}</select></jm.adapter.span></InputGroupAddon>
+      </InputGroup>
+    </div>
+    <div className="j-app-preset-foot">
+      <span id={fieldId + '-status'} role="status">{result ? (result.ok ? (result.target === 'url' ? 'URL copied' : 'Preset copied') : 'Clipboard unavailable') :
+        host && !validURL ? 'Check the endpoint' : amount && !validAmount ? (currency === 'JPY' ? 'Use whole yen' : 'Use up to two decimals') : ''}</span>
+      <ButtonGroup className="j-app-split" aria-label="Export preset">
+        <PressButton disabled={!validURL || !validAmount} onClick={() => copy('preset')}>
+          <CopyIcon copied={result?.ok === true && result.target === 'preset'} />Copy {format}
+        </PressButton>
+        <label title="Export format"><ChevronDown /><select value={format} aria-label="Export format" onChange={e => chooseFormat(e.target.value as PresetFormat)}>
+          <option>JSON</option><option>TOML</option></select></label>
+      </ButtonGroup>
+    </div>
+  </section>;
+}
+
+export type AgentTraceSpan = {
+  id: string; name: string; startMs: number; durationMs: number;
+  tone: 'ok' | 'signal' | 'warn'; status: string; tokens: number; costUSD: number;
+  input: Record<string, unknown>; output: Record<string, unknown>;
+  children?: readonly AgentTraceSpan[];
+};
+export type AgentTraceProps = ShowcaseProps & {
+  root?: AgentTraceSpan; selected?: string; defaultSelected?: string; onSelectedChange?: (id: string) => void;
+  expanded?: readonly string[]; defaultExpanded?: readonly string[]; onExpandedChange?: (ids: readonly string[]) => void;
+};
+const exampleTrace: AgentTraceSpan = {
+  id: 'run', name: 'Agent Run', startMs: 0, durationMs: 842, tone: 'ok', status: 'Completed', tokens: 1860, costUSD: 0.0042,
+  input: { change: 'events_v3', base: 'main' }, output: { patch: 'events.diff', files: 2 },
+  children: [
+    { id: 'context', name: 'Retrieve context', startMs: 0, durationMs: 118, tone: 'ok', status: 'Cache hit',
+      tokens: 420, costUSD: 0.0006, input: { index: 'runbooks', limit: 4 }, output: { matches: 4, cache: 'hit' } },
+    { id: 'diff', name: 'Tool: schema.diff', startMs: 118, durationMs: 246, tone: 'warn', status: 'Drift detected',
+      tokens: 180, costUSD: 0.0004, input: { from: 'events_v2', to: 'events_v3' }, output: { changed: 2, review: 'required' } },
+    { id: 'patch', name: 'Synthesize patch', startMs: 364, durationMs: 478, tone: 'signal', status: 'Patch ready',
+      tokens: 1260, costUSD: 0.0032, input: { changes: 2, format: 'diff' }, output: { file: 'events.diff', lines: 38 } },
+  ],
+};
+
+function traceEntries(span: AgentTraceSpan, parents: readonly string[] = []): { span: AgentTraceSpan; parents: readonly string[] }[] {
+  return [{ span, parents }, ...(span.children ?? []).flatMap(child => traceEntries(child, [...parents, span.id]))];
+}
+
+export function AgentTrace({
+  id = 'agent-trace', root = exampleTrace, selected: controlled, defaultSelected = root.id, onSelectedChange,
+  expanded: controlledExpanded, defaultExpanded = [root.id], onExpandedChange,
+}: AgentTraceProps = {}) {
+  const jm = useJuiceMotion();
+  const { playSound } = useJuice();
+  const [selected, setSelected] = useControllableState({ value: controlled, defaultValue: defaultSelected, onChange: onSelectedChange });
+  const [expanded, setExpanded] = useControllableState({ value: controlledExpanded, defaultValue: defaultExpanded, onChange: onExpandedChange });
+  const entries = traceEntries(root);
+  const treeId = useId();
+  const active = entries.find(({ span, parents }) =>
+    span.id === selected && parents.every(key => expanded.includes(key)))?.span ?? root;
+  const total = Math.max(0, root.durationMs);
+  function inspect(key: string) {
+    const entry = entries.find(e => e.span.id === key);
+    if (!entry) return;
+    const missing = entry.parents.filter(parent => !expanded.includes(parent));
+    if (missing.length) setExpanded([...expanded, ...missing]);
+    setSelected(key); playSound('tap');
+  }
+  function toggle(key: string) {
+    const entry = entries.find(e => e.span.id === key);
+    if (!entry?.span.children?.length) return;
+    if (expanded.includes(key)) {
+      setExpanded(expanded.filter(parent => parent !== key));
+      if (entries.find(e => e.span.id === selected)?.parents.includes(key)) setSelected(key);
+    } else setExpanded([...expanded, key]);
+    playSound('latch');
+  }
+  function renderBranch(span: AgentTraceSpan, depth: number) {
+    const open = expanded.includes(span.id);
+    const branchId = `${treeId}-${span.id}`;
+    const start = total ? Math.max(0, Math.min(1, (span.startMs - root.startMs) / total)) : 0;
+    const length = total ? Math.min(1 - start, Math.max(0, span.durationMs / total)) : 0;
+    const hasChildren = !!span.children?.length;
+    return <div key={span.id}>
+      <div className="j-app-trace-row" data-tone={span.tone} data-selected={active.id === span.id}
+        style={{ transition: jm.active ? 'background-color 120ms ease-out' : 'none' }}>
+        <div className="j-app-trace-name" style={{ paddingInlineStart: Math.min(depth, 3) * 9 }}>
+          {hasChildren ? <IconButton label={`${open ? 'Collapse' : 'Expand'} ${span.name}`}
+            aria-expanded={open} aria-controls={branchId} onClick={() => toggle(span.id)}>
+            {open ? <ChevronDown /> : <ChevronRight />}
+          </IconButton> : <span className="j-app-branch" aria-hidden="true" />}
+          <button type="button" aria-pressed={active.id === span.id} onClick={() => inspect(span.id)}
+            title={`${span.name} · ${span.status} · ${span.durationMs} ms`}>{span.name}
+            <span className="j-app-sr">, {span.status}, {span.durationMs} milliseconds</span>
+          </button>
+        </div>
+        <div className="j-app-trace-track" aria-hidden="true"><i style={{ left: `${start * 100}%`, width: `${length * 100}%` }} /></div>
+        <span className="j-app-duration" aria-hidden="true">{span.durationMs}<small> ms</small></span>
+      </div>
+      {hasChildren && <div id={branchId} inert={!open || undefined} aria-hidden={!open}>
+        <jm.adapter.AnimatePresence initial={false}>
+          {open && <jm.adapter.div key="children" style={{ overflow: 'hidden' }}
+            initial={jm.active ? { height: 0, opacity: 0 } : false} animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }} transition={jm.spring('fluid')}>
+            {span.children?.map(child => renderBranch(child, depth + 1))}
+          </jm.adapter.div>}
+        </jm.adapter.AnimatePresence>
+      </div>}
+    </div>;
+  }
+  useJuiceAgentNode(id, 'AgentTrace', { selected: active.id, expanded, durationMs: total, tokens: active.tokens, costUSD: active.costUSD }, {
+    inspect, toggle,
+  });
+  return <section id={id} className="j-slab j-app-card j-app-trace">
+    <header className="j-app-head"><h3>Execution trace</h3><span className="j-app-mono">{entries.length} spans</span></header>
+    <div className="j-app-waterfall">
+      <div className="j-app-trace-axis" aria-hidden="true"><span>Span</span><div><span>0</span><span>{total} ms</span></div><span>Time</span></div>
+      {renderBranch(root, 0)}
+    </div>
+    <jm.adapter.div key={active.id} initial={jm.active ? { y: 2, opacity: 0.72 } : false}
+      animate={{ y: 0, opacity: 1 }} transition={{ duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] }}
+      className="j-app-inspector" data-tone={active.tone} aria-label="Span details">
+      <div className="j-app-inspect-head"><h4>{active.name}</h4>
+        <span className="j-app-status">{active.tone === 'warn' ? <TriangleAlert /> : active.tone === 'signal' ? <CircleDot /> : <CircleCheck />}{active.status}</span>
+      </div>
+      <p className="j-app-resources">{active.tokens.toLocaleString('en-US')} tokens <span>·</span> ${active.costUSD.toFixed(4)}</p>
+      <div className="j-app-payloads">{(['input', 'output'] as const).map(side => <div key={side}>
+        <h5>{side === 'input' ? 'Input' : 'Output'}</h5>
+        <pre>{JSON.stringify(active[side], null, 2)}</pre>
+      </div>)}</div>
+    </jm.adapter.div>
+  </section>;
+}
