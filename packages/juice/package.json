@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Tactile React components with built-in Motion, accessible UI primitives, and interactive AI agent blocks.",
   "license": "MIT",
   "type": "module",
