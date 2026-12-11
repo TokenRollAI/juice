@@ -67,6 +67,7 @@ export {
   type PaginationLabels,
   type AlertTone,
   type EmptyStateTone,
+  type EmptyStateVariant,
   type EmptyStateProps,
 } from './components-foundation-nav.tsx';
 
@@ -202,6 +203,7 @@ export {
   type SurfacePadding,
   type SurfaceElement,
   type SurfaceProps,
+  type TabsVariant,
   type ToastOptions,
   type ToastManager,
 } from './components-composable.tsx';
@@ -342,3 +344,41 @@ export {
   Rating, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput,
   type RatingProps, type ButtonGroupProps,
 } from './components-app-patterns.tsx';
+
+// Production composable AppShell, Sidebar, AppHeader, PageHeader, StatStrip & KeyValueList
+export {
+  AppShell,
+  useAppShell,
+  Sidebar,
+  AppHeader,
+  PageHeader,
+  StatStrip,
+  KeyValueList,
+  type AppShellContextValue,
+  type AppShellRootProps,
+  type AppShellSidebarProps,
+  type AppShellBodyProps,
+  type AppShellHeaderProps,
+  type AppShellMainProps,
+  type SidebarRootProps,
+  type SidebarHeaderProps,
+  type SidebarContentProps,
+  type SidebarGroupProps,
+  type SidebarGroupLabelProps,
+  type SidebarCollapsibleGroupProps,
+  type SidebarItemProps,
+  type SidebarSeparatorProps,
+  type SidebarFooterProps,
+  type SidebarCollapseTriggerProps,
+  type AppHeaderRootProps,
+  type AppHeaderZoneProps,
+  type AppHeaderBrandProps,
+  type AppHeaderMobileTriggerProps,
+  type AppHeaderSearchTriggerProps,
+  type PageHeaderProps,
+  type StatStripTone,
+  type StatStripRootProps,
+  type StatStripItemProps,
+  type KeyValueListRootProps,
+  type KeyValueListItemProps,
+} from './components-app-shell.tsx';

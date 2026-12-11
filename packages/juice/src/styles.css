@@ -17,6 +17,7 @@
 @import './styles-web-content.css';
 @import './styles-ambient-ai.css';
 @import './styles-app-patterns.css';
+@import './styles-app-shell.css';
 
 /* ── Porcelain + Electric Juice · Light ──────────────────────────────
  * Near-neutral porcelain surfaces (hue ~100, chroma ≤ 0.004), one electric
@@ -577,8 +578,65 @@
 /* Raised pill on a recessed well: light comes from above, so the rim is a crisp WHITE top
  * highlight (dark/solid swap to a faint white rim via --juice-shadow-pill). */
 .j-morph-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
   background: var(--fill-slab);
   box-shadow: var(--juice-shadow-pill);
+}
+.j-tabs-list[data-variant="pill"] .j-morph-pill {
+  inset: 0;
+}
+.j-tabs-list[data-variant="line"] {
+  padding: 0;
+  gap: 4px;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--juice-edge);
+}
+.j-tabs-list[data-variant="line"][data-orientation="vertical"] {
+  border-bottom: 0;
+  border-right: 1px solid var(--juice-edge);
+}
+.j-tabs-list[data-variant="line"] .j-seg-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 0;
+}
+.j-tabs-list[data-variant="line"] .j-seg-btn[data-active="true"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--fill-on);
+}
+.j-tabs-list[data-variant="line"] .j-seg-btn[data-active="true"]:not([data-motion="true"])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--juice-signal);
+}
+.j-tabs-list[data-variant="line"] .j-morph-pill {
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  top: auto;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--juice-signal);
+  box-shadow: none;
+}
+.j-tabs-list[data-variant="line"][data-orientation="vertical"] .j-morph-pill {
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: -1px;
+  width: 2px;
+  height: auto;
 }
 .j-seg-btn:active:enabled:not([data-motion="true"]):not([data-motion-press="true"]) {
   transform: scale(0.96);

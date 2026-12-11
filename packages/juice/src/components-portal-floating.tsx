@@ -297,6 +297,7 @@ function AnchoredLayer({
       id={id ?? extraId}
       role={extraRole ?? (tooltip ? 'tooltip' : undefined)}
       className={clsx(tooltip ? 'j-tooltip-pill' : 'j-floating-pop', extraClassName)}
+      data-juice-floating="true"
       data-floating-popover={interactive ? '' : undefined}
       {...(jm.adapter
         ? {

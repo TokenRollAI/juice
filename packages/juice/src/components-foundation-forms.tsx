@@ -1,7 +1,9 @@
 "use client";
 import {
+  Children,
   createContext,
   forwardRef,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -417,8 +419,22 @@ export type SelectRootProps = {
   disabled?: boolean;
   name?: string;
   size?: 'default' | 'sm';
+  labels?: Record<string, ReactNode>;
   children?: ReactNode;
 };
+
+function collectSelectItemLabels(nodes: ReactNode, map: Map<string, ReactNode>) {
+  Children.forEach(nodes, (child) => {
+    if (!isValidElement<{ value?: unknown; textValue?: string; children?: ReactNode }>(child)) return;
+    if (child.type === SelectItem && typeof child.props.value === 'string') {
+      map.set(child.props.value, child.props.textValue ?? child.props.children);
+      return;
+    }
+    if (child.props.children !== undefined) {
+      collectSelectItemLabels(child.props.children, map);
+    }
+  });
+}
 
 function SelectRoot({
   value: controlledValue,
@@ -430,6 +446,7 @@ function SelectRoot({
   disabled = false,
   name,
   size = 'default',
+  labels: explicitLabels,
   children,
 }: SelectRootProps) {
   const id = useId();
@@ -464,6 +481,20 @@ function SelectRoot({
     };
   }, []);
 
+  const mergedLabels = useMemo(() => {
+    const map = new Map<string, ReactNode>();
+    collectSelectItemLabels(children, map);
+    for (const [k, v] of labelsRef.current) {
+      map.set(k, v);
+    }
+    if (explicitLabels) {
+      for (const [k, v] of Object.entries(explicitLabels)) {
+        map.set(k, v);
+      }
+    }
+    return map;
+  }, [children, explicitLabels, labelVersion]);
+
   const setOpen = useCallback(
     (next: boolean) => {
       if (disabled && next) return;
@@ -497,11 +528,11 @@ function SelectRoot({
       size,
       triggerRef,
       contentRef,
-      labels: labelsRef.current,
+      labels: mergedLabels,
       registerLabel,
       labelVersion,
     }),
-    [disabled, id, labelVersion, name, open, registerLabel, select, setOpen, size, value],
+    [disabled, id, labelVersion, mergedLabels, name, open, registerLabel, select, setOpen, size, value],
   );
 
   return (
@@ -654,6 +685,7 @@ const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function Se
       {...rest}
       id={rest.id ?? `${ctx.id}-content`}
       ref={forwardedRef}
+      data-juice-floating="true"
       className={clsx('j-floating-pop', 'j-menu-list', 'j-select-content', className)}
       style={style}
       onKeyDown={chainEvent(onKeyDown, (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -1128,7 +1160,7 @@ function LegacySelect<T extends string>({
         </IconButton>
       </div>
       <JuicePortal open={expanded}>
-        <SelectSurface surfaceRef={popoverRef} anchorRef={anchorRef} open={expanded} placement="bottom-start" gap={6} className="j-floating-pop j-menu-list j-select-content">
+        <SelectSurface surfaceRef={popoverRef} anchorRef={anchorRef} open={expanded} placement="bottom-start" gap={6} data-juice-floating="true" className="j-floating-pop j-menu-list j-select-content">
           <div ref={listRef} id={listId} role="listbox" aria-label={label ?? placeholder} style={{ maxHeight: 184, overflowY: 'auto' }}>
             {filtered.map((option, index) => (
               <div

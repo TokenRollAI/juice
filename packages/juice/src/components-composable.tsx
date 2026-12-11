@@ -315,6 +315,27 @@ const focusableSelector = 'button:not(:disabled), a[href], input:not(:disabled):
 const menuItemSelector = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
 const menuItems = (node: HTMLElement) => itemsIn(node, '[role="menu"]', menuItemSelector);
 const openLayers = new WeakMap<Document, HTMLElement[]>();
+export const JUICE_FLOATING_LAYER_SELECTOR =
+  '.j-select-content, .j-menu-content, .j-popover-content, [data-juice-floating], [role="listbox"], [role="menu"]';
+
+export function isEventInsideFloatingLayer(path: readonly EventTarget[], selfNode: HTMLElement | null): boolean {
+  for (const entry of path) {
+    if (!entry || entry === selfNode) continue;
+    const el = entry as Partial<Element>;
+    if (typeof el.matches === 'function' && el.matches(JUICE_FLOATING_LAYER_SELECTOR)) {
+      if (!selfNode || typeof el.contains !== 'function' || !el.contains(selfNode)) {
+        return true;
+      }
+    }
+    if (typeof el.closest === 'function') {
+      const host = el.closest(JUICE_FLOATING_LAYER_SELECTOR);
+      if (host && host !== selfNode && (!selfNode || !host.contains(selfNode))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
   const latest = useRef({ layer, callbacks });
@@ -375,11 +396,19 @@ function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
         }
       }
     };
+    let pointerDownInsideFloating = false;
+    const onPointerDown = (event: Event) => {
+      if (!isModal) return;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      pointerDownInsideFloating = isEventInsideFloatingLayer(path, node);
+    };
     const outside = (event: MouseEvent) => {
       const { layer: current } = latest.current;
       const path = event.composedPath();
+      const fromFloating = pointerDownInsideFloating || (isModal && isEventInsideFloatingLayer(path, node));
+      pointerDownInsideFloating = false;
       if (
-        !top() || !current.outside || path.includes(node) ||
+        !top() || !current.outside || path.includes(node) || fromFloating ||
         (current.trigger.current && path.includes(current.trigger.current)) ||
         (current.anchor.current && path.includes(current.anchor.current))
       ) return;
@@ -396,10 +425,12 @@ function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
       }
     };
     const focus = (event: FocusEvent) => {
-      if (!top() || event.composedPath().includes(node)) return;
+      const path = event.composedPath();
+      if (!top() || path.includes(node) || (isModal && isEventInsideFloatingLayer(path, node))) return;
       if (!menu && !popover) (tabbables()[0] ?? node).focus();
     };
     doc.addEventListener('keydown', keydown);
+    doc.addEventListener('pointerdown', onPointerDown, true);
     doc.addEventListener('click', outside, true);
     doc.addEventListener('focusin', focus);
     return () => {
@@ -407,6 +438,7 @@ function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
       const idx = stack.indexOf(node);
       if (idx >= 0) stack.splice(idx, 1);
       doc.removeEventListener('keydown', keydown);
+      doc.removeEventListener('pointerdown', onPointerDown, true);
       doc.removeEventListener('click', outside, true);
       doc.removeEventListener('focusin', focus);
       if (wasTop) {
@@ -531,9 +563,10 @@ const ModalClose = forwardRef<HTMLButtonElement, TriggerProps>(function ModalClo
 ) {
   const layer = useSlot(LayerContext, 'Close');
   const mergedDisabled = Boolean(disabled || layer.pending);
-  const closeProps: ButtonProps = {
+  const closeProps: ButtonProps & Record<string, unknown> = {
     ...props,
     disabled: mergedDisabled,
+    'data-dialog-close': 'true',
     className: asChild || render ? className : clsx('j-chip', className),
     onClick: chainEvent(onClick, () => {
       if (!mergedDisabled) layer.setOpen(false);
@@ -677,6 +710,7 @@ const PopoverContent = presentSurface<PopoverContentProps>(forwardRef<HTMLDivEle
         {...props}
         ref={composeRefs(surface, forwardedRef)}
         id={layer.id}
+        data-juice-floating="true"
         className={clsx('j-floating-pop', 'j-popover-content', className)}
         inert={open ? undefined : inertValue}
         aria-hidden={!open || undefined}
@@ -749,6 +783,7 @@ const MenuContent = presentSurface<MenuContentProps>(forwardRef<HTMLDivElement, 
       id={layer.id}
       role="menu"
       tabIndex={-1}
+      data-juice-floating="true"
       className={clsx('j-floating-pop', 'j-menu-list', 'j-menu-content', className)}
       inert={open ? undefined : inertValue}
       aria-hidden={!open || undefined}
@@ -1211,14 +1246,15 @@ export const Card = Object.assign(CardRoot, {
 });
 
 // Tabs
+export type TabsVariant = 'pill' | 'line';
 const TabsContext = createContext<{
-  id: string; value: string | undefined; select: (value: string) => void; orientation: Orientation; keepMounted: boolean;
+  id: string; value: string | undefined; select: (value: string) => void; orientation: Orientation; keepMounted: boolean; variant: TabsVariant;
 } | null>(null);
 type TabsRootProps = DivProps & {
   value?: string; defaultValue?: string; onValueChange?: (value: string) => void;
-  keepMounted?: boolean; orientation?: Orientation;
+  keepMounted?: boolean; orientation?: Orientation; variant?: TabsVariant;
 };
-function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, orientation = 'horizontal', id, ...props }: TabsRootProps) {
+function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, orientation = 'horizontal', variant = 'pill', id, ...props }: TabsRootProps) {
   const generated = useId();
   const jm = useJuiceMotion();
   const [current, setCurrent] = useControllableState<string | undefined>({
@@ -1227,13 +1263,17 @@ function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, ori
     onChange: next => { if (next !== undefined) onValueChange?.(next); },
   });
   return (
-    <TabsContext.Provider value={{ id: id ?? generated, value: current, select: setCurrent, keepMounted, orientation }}>
-      <div {...props} data-motion={jm.active || undefined} id={id ?? generated} />
+    <TabsContext.Provider value={{ id: id ?? generated, value: current, select: setCurrent, keepMounted, orientation, variant }}>
+      <div {...props} data-variant={variant} data-motion={jm.active || undefined} id={id ?? generated} />
     </TabsContext.Provider>
   );
 }
-function TabList({ className, style, onKeyDown, ...props }: DivProps) {
+type TabListProps = DivProps & {
+  variant?: TabsVariant;
+};
+function TabList({ variant, className, style, onKeyDown, ...props }: TabListProps) {
   const tabs = useSlot(TabsContext, 'Tabs.List');
+  const resolvedVariant = variant ?? tabs.variant;
   const ref = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
     if (tabs.value === undefined && ref.current) {
@@ -1248,7 +1288,8 @@ function TabList({ className, style, onKeyDown, ...props }: DivProps) {
       role="tablist"
       aria-orientation={tabs.orientation}
       data-orientation={tabs.orientation}
-      className={clsx('j-seg', className)}
+      data-variant={resolvedVariant}
+      className={clsx('j-seg', 'j-tabs-list', className)}
       style={tabs.orientation === 'vertical' ? { flexDirection: 'column', ...style } : style}
       onKeyDown={chainEvent(onKeyDown, event => {
         const target = moveFocus(event, itemsIn(event.currentTarget, '[role="tablist"]', '[role="tab"]'), tabs.orientation);
@@ -1295,7 +1336,6 @@ const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTr
             layoutId={jm.active ? `j-tabs-${tabs.id}` : undefined}
             transition={jm.spring('tactile')}
             className="j-morph-pill"
-            style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none' }}
           />
         )}
         <span className="j-seg-label">{children}</span>

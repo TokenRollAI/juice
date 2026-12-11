@@ -19,4 +19,5 @@ export * from './components-web-blocks.tsx';
 export * from './components-web-content.tsx';
 export * from './components-ambient-ai.tsx';
 export * from './components-app-patterns.tsx';
+export * from './components-app-shell.tsx';
 export type { RatingCardProps } from './blocks.ts';

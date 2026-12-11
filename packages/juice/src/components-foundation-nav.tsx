@@ -544,6 +544,7 @@ export type BreadcrumbItem = {
   onClick?: () => void;
   current?: boolean;
   title?: string;
+  icon?: ReactNode;
 };
 
 export type BreadcrumbsProps = {
@@ -551,6 +552,8 @@ export type BreadcrumbsProps = {
   segments?: readonly string[];
   current?: number;
   onNavigate?: (index: number) => void;
+  renderItem?: (item: BreadcrumbItem, index: number, meta: { isCurrent: boolean }) => ReactNode;
+  separator?: ReactNode;
   ariaLabel?: string;
   className?: string;
   style?: CSSProperties;
@@ -561,16 +564,26 @@ export function Breadcrumbs({
   segments,
   current,
   onNavigate,
+  renderItem,
+  separator,
   ariaLabel = 'Breadcrumbs',
   className,
   style,
 }: BreadcrumbsProps) {
-  const resolvedItems: readonly BreadcrumbItem[] = items ?? (segments ?? []).map((segment, index) => ({
+  const normalizedSegments = (segments ?? []).filter((segment, index, arr) => {
+    if (segment === '') return false;
+    if (segment.trim() === '/' && index > 0 && arr[index - 1]?.trim() === '/') return false;
+    return true;
+  });
+
+  const resolvedItems: readonly BreadcrumbItem[] = items ?? normalizedSegments.map((segment, index) => ({
     label: segment,
     title: segment,
     current: index === current,
     onClick: onNavigate ? () => onNavigate(index) : undefined,
   }));
+
+  const isSlashSeparator = typeof separator === 'string' && separator.trim() === '/';
 
   return (
     <nav aria-label={ariaLabel} className={clsx('j-breadcrumbs', className)} style={style}>
@@ -578,10 +591,25 @@ export function Breadcrumbs({
         {resolvedItems.map((item, index) => {
           const isCurrent = item.current ?? (current !== undefined ? index === current : index === resolvedItems.length - 1);
           const itemTitle = item.title ?? (typeof item.label === 'string' ? item.label : undefined);
+          const prevItem = index > 0 ? resolvedItems[index - 1] : undefined;
+          const prevIsRootSlash = typeof prevItem?.label === 'string' && prevItem.label.trim() === '/';
+          const currIsRootSlash = typeof item.label === 'string' && item.label.trim() === '/';
+          const hideDuplicateSlash = isSlashSeparator && (prevIsRootSlash || currIsRootSlash);
+          const showSep = index > 0 && !hideDuplicateSlash;
+          const customRendered = renderItem ? renderItem(item, index, { isCurrent }) : undefined;
+
           return (
             <li key={index} className="j-breadcrumbs-item">
-              {index > 0 && <ChevronRight size={11} className="j-breadcrumbs-sep" aria-hidden="true" />}
-              {item.href ? (
+              {showSep && (
+                separator !== undefined ? (
+                  <span className="j-breadcrumbs-sep" aria-hidden="true">{separator}</span>
+                ) : (
+                  <ChevronRight size={11} className="j-breadcrumbs-sep" aria-hidden="true" />
+                )
+              )}
+              {customRendered !== undefined ? (
+                customRendered
+              ) : item.href ? (
                 <a
                   href={item.href}
                   className="j-btn j-breadcrumbs-link"
@@ -592,6 +620,7 @@ export function Breadcrumbs({
                   aria-current={isCurrent ? 'page' : undefined}
                   onClick={item.onClick}
                 >
+                  {item.icon != null && <span className="j-breadcrumbs-icon" aria-hidden="true">{item.icon}</span>}
                   <span className="j-breadcrumbs-label">{item.label}</span>
                 </a>
               ) : item.onClick ? (
@@ -605,6 +634,7 @@ export function Breadcrumbs({
                   aria-current={isCurrent ? 'page' : undefined}
                   onClick={item.onClick}
                 >
+                  {item.icon != null && <span className="j-breadcrumbs-icon" aria-hidden="true">{item.icon}</span>}
                   <span className="j-breadcrumbs-label">{item.label}</span>
                 </button>
               ) : (
@@ -614,6 +644,7 @@ export function Breadcrumbs({
                   title={itemTitle}
                   aria-current={isCurrent ? 'page' : undefined}
                 >
+                  {item.icon != null && <span className="j-breadcrumbs-icon" aria-hidden="true">{item.icon}</span>}
                   {item.label}
                 </span>
               )}
@@ -813,6 +844,7 @@ export function Alert({
 }
 
 export type EmptyStateTone = 'neutral' | 'signal' | 'ok' | 'warn' | 'danger';
+export type EmptyStateVariant = 'card' | 'inline';
 
 export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   icon?: ReactNode;
@@ -820,6 +852,7 @@ export type EmptyStateProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
   title: ReactNode;
   description?: ReactNode;
   tone?: EmptyStateTone;
+  variant?: EmptyStateVariant;
   actions?: ReactNode;
 };
 
@@ -829,13 +862,14 @@ export function EmptyState({
   title,
   description,
   tone = 'neutral',
+  variant = 'card',
   actions,
   children,
   className,
   ...rest
 }: EmptyStateProps) {
   return (
-    <div {...rest} data-tone={tone} className={clsx('j-empty-state', className)}>
+    <div {...rest} data-tone={tone} data-variant={variant} className={clsx('j-empty-state', className)}>
       {icon != null && <div className="j-empty-state-icon" aria-hidden="true">{icon}</div>}
       {kicker != null && <div className="j-empty-state-kicker">{kicker}</div>}
       <h3 className="j-empty-state-title">{title}</h3>
