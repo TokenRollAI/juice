@@ -1,330 +1,48 @@
 import {
+  cloneVNode,
   computed,
   defineComponent,
   h,
-  inject,
+  nextTick,
   onBeforeUnmount,
-  onMounted,
-  provide,
   ref,
   shallowRef,
   watch,
-  type InjectionKey,
   type PropType,
   type Ref,
   type VNodeChild,
-  type WritableComputedRef,
 } from 'vue';
 import {
-  isJuiceSoundEnabled,
-  playJuiceSound,
-  registerJuiceAgentNode,
-  setJuiceSoundEnabled,
-  subscribeJuiceSound,
-  type JuiceFill,
+  startScrubGesture,
+  startSlideGesture,
   type JuiceSoundName,
-  type JuiceTheme,
-} from '@tokenroll/juice/core';
+} from './internal/core.ts';
+import { icon, JSwitch } from './forms.ts';
+import { pressEvents, useJuice, useJuiceMotion, useJuiceAgentNode, useModel } from './runtime.ts';
+export { JProvider, useJuice, useJuiceMotion, useJuiceAgentNode, type JuiceConfig } from './runtime.ts';
+export { JSwitch, JCheckbox, JButton, JIconButton, JTextField, type JButtonVariant, type JButtonSize } from './forms.ts';
+import { JBadge, JRollingNumber, JSegmentedControl, type BadgeTone } from './primitives.ts';
+export { JBadge, JRollingNumber, JSegmentedControl, JKbd, type SegmentedOption } from './primitives.ts';
 
 export type ActionButtonStage = 'idle' | 'confirming' | 'pending' | 'success' | 'error';
 export type IslandMode = 'compact' | 'active' | 'expanded';
 
 export {
   JUICE_SOUND_CATALOG,
+  ensureJuiceAgentBridge,
   isJuiceSoundEnabled,
   playJuiceSound,
   registerJuiceAgentNode,
   setJuiceSoundEnabled,
   unregisterJuiceAgentNode,
-} from '@tokenroll/juice/core';
+} from './internal/core.ts';
 
-export type { JuiceFill, JuiceSoundName, JuiceTheme } from '@tokenroll/juice/core';
-
-function useModel<T>(readProp: () => T | undefined, initial: T, emit: (value: T) => void): WritableComputedRef<T> {
-  const internal = shallowRef(initial);
-  return computed({
-    get: () => readProp() ?? internal.value,
-    set(value: T) {
-      if (readProp() === undefined) internal.value = value;
-      emit(value);
-    },
-  });
-}
-
-type JuiceConfig = {
-  theme: Readonly<Ref<JuiceTheme>>;
-  fill: Readonly<Ref<JuiceFill>>;
-  sound: Readonly<Ref<boolean>>;
-  animate: Readonly<Ref<boolean>>;
-  setTheme: (value: JuiceTheme) => void;
-  setFill: (value: JuiceFill) => void;
-  setSound: (value: boolean) => void;
-  setAnimate: (value: boolean) => void;
-  playSound: (name: JuiceSoundName) => void;
-};
-
-const juiceKey: InjectionKey<JuiceConfig> = Symbol('Juice provider');
-
-function useSharedSound(initial = isJuiceSoundEnabled()) {
-  const sound = ref(initial);
-  let unsubscribe: (() => void) | undefined;
-  onMounted(() => {
-    sound.value = isJuiceSoundEnabled();
-    unsubscribe = subscribeJuiceSound(() => {
-      sound.value = isJuiceSoundEnabled();
-    });
-  });
-  onBeforeUnmount(() => unsubscribe?.());
-  return sound;
-}
-
-export const JProvider = defineComponent({
-  name: 'JProvider',
-  props: {
-    theme: String as PropType<JuiceTheme>,
-    fill: String as PropType<JuiceFill>,
-    sound: { type: Boolean, default: undefined },
-    animate: { type: Boolean, default: undefined },
-    defaultTheme: { type: String as PropType<JuiceTheme>, default: 'light' },
-    defaultFill: { type: String as PropType<JuiceFill>, default: 'slab' },
-    defaultSound: { type: Boolean, default: true },
-    defaultAnimate: { type: Boolean, default: true },
-  },
-  emits: ['update:theme', 'update:fill', 'update:sound', 'update:animate'],
-  setup(props, { emit, slots }) {
-    const theme = useModel(() => props.theme, props.defaultTheme, value => emit('update:theme', value));
-    const fill = useModel(() => props.fill, props.defaultFill, value => emit('update:fill', value));
-    const animate = useModel(() => props.animate, props.defaultAnimate, value => emit('update:animate', value));
-    const sharedSound = useSharedSound(props.defaultSound && isJuiceSoundEnabled());
-    const sound = computed(() => props.sound ?? sharedSound.value);
-
-    onMounted(() => {
-      if (props.sound !== undefined) setJuiceSoundEnabled(props.sound);
-      else if (!props.defaultSound) setJuiceSoundEnabled(false);
-    });
-    watch(() => props.sound, value => {
-      if (value !== undefined) setJuiceSoundEnabled(value);
-    });
-
-    provide(juiceKey, {
-      theme, fill, sound, animate,
-      setTheme: value => { theme.value = value; },
-      setFill: value => { fill.value = value; },
-      setSound: value => {
-        if (props.sound === undefined) setJuiceSoundEnabled(value);
-        emit('update:sound', value);
-      },
-      setAnimate: value => { animate.value = value; },
-      playSound: name => {
-        if (sound.value) playJuiceSound(name);
-      },
-    });
-
-    return () => h('div', {
-      class: 'juice-root',
-      'data-theme': theme.value,
-      'data-fill': fill.value === 'solid' ? 'dark' : theme.value,
-      'data-tone': fill.value,
-      'data-animate': animate.value ? 'on' : 'off',
-    }, slots.default?.());
-  },
-});
-
-export function useJuice(): JuiceConfig {
-  const context = inject(juiceKey, null);
-  if (context) return context;
-  return {
-    theme: ref('light'),
-    fill: ref('slab'),
-    sound: useSharedSound(),
-    animate: ref(true),
-    setTheme: () => {},
-    setFill: () => {},
-    setSound: setJuiceSoundEnabled,
-    setAnimate: () => {},
-    playSound: playJuiceSound,
-  };
-}
-
-export function useJuiceAgentNode(
-  id: string | undefined | (() => string | undefined),
-  type: string,
-  getState: () => Record<string, unknown>,
-  actions: Record<string, (payload?: any) => void>,
-): void {
-  let stop: (() => void) | undefined;
-  onMounted(() => {
-    stop = watch(typeof id === 'function' ? id : () => id, (nodeId, _, onCleanup) => {
-      if (!nodeId) return;
-      onCleanup(registerJuiceAgentNode({
-        id: nodeId,
-        type,
-        getState,
-        act(action, payload) {
-          if (!Object.prototype.hasOwnProperty.call(actions, action)) return false;
-          actions[action]?.(payload);
-          return true;
-        },
-      }));
-    }, { immediate: true });
-  });
-  onBeforeUnmount(() => stop?.());
-}
-
-export const JKbd = defineComponent({
-  name: 'JKbd',
-  setup(_, { slots }) {
-    return () => h('kbd', { class: 'j-kbd' }, slots.default?.());
-  },
-});
-
-type BadgeTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
-
-export const JBadge = defineComponent({
-  name: 'JBadge',
-  props: { tone: { type: String as PropType<BadgeTone>, default: 'neutral' } },
-  setup(props, { slots }) {
-    return () => h('span', { class: 'j-badge', 'data-tone': props.tone }, slots.default?.());
-  },
-});
-
-export const JSwitch = defineComponent({
-  name: 'JSwitch',
-  props: {
-    id: String,
-    modelValue: { type: Boolean, default: undefined },
-    defaultChecked: Boolean,
-    disabled: Boolean,
-  },
-  emits: { 'update:modelValue': (_value: boolean) => true },
-  setup(props, { emit }) {
-    const { playSound } = useJuice();
-    const checked = useModel(() => props.modelValue, props.defaultChecked, value => emit('update:modelValue', value));
-
-    function set(value: boolean) {
-      if (props.disabled || checked.value === value) return;
-      checked.value = value;
-      playSound(value ? 'latch' : 'tap');
-    }
-
-    const toggle = () => set(!checked.value);
-    useJuiceAgentNode(() => props.id, 'Switch', () => ({ checked: checked.value }), {
-      toggle,
-      set: (value: unknown) => { if (typeof value === 'boolean') set(value); },
-    });
-
-    return () => h('button', {
-      id: props.id,
-      type: 'button',
-      role: 'switch',
-      disabled: props.disabled,
-      'aria-checked': checked.value,
-      'data-checked': String(checked.value),
-      class: 'j-switch',
-      onClick: toggle,
-    }, [h('i', { class: 'j-switch-thumb', 'aria-hidden': 'true' })]);
-  },
-});
-
-type SegmentedOption = { value: string; label: string };
-
-export const JSegmentedControl = defineComponent({
-  name: 'JSegmentedControl',
-  props: {
-    id: String,
-    options: { type: Array as PropType<readonly SegmentedOption[]>, required: true },
-    modelValue: String,
-  },
-  emits: { 'update:modelValue': (_value: string) => true },
-  setup(props, { emit }) {
-    const { playSound } = useJuice();
-    const selection = ref<string>();
-    const selected = computed(() => {
-      const value = props.modelValue ?? selection.value;
-      return props.options.find(option => option.value === value)?.value ?? props.options[0]?.value;
-    });
-
-    function select(value: string) {
-      if (value === selected.value || !props.options.some(option => option.value === value)) return;
-      if (props.modelValue === undefined) selection.value = value;
-      emit('update:modelValue', value);
-      playSound('tap');
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      const options = props.options;
-      if (!options.length) return;
-      const current = options.findIndex(option => option.value === selected.value);
-      let next: number;
-      switch (event.key) {
-        case 'ArrowLeft': next = (current - 1 + options.length) % options.length; break;
-        case 'ArrowRight': next = (current + 1) % options.length; break;
-        case 'Home': next = 0; break;
-        case 'End': next = options.length - 1; break;
-        default: return;
-      }
-      const option = options[next];
-      if (!option) return;
-      event.preventDefault();
-      select(option.value);
-      (event.currentTarget as HTMLElement).querySelectorAll('button')[next]?.focus();
-    }
-
-    useJuiceAgentNode(() => props.id, 'SegmentedControl', () => ({ value: selected.value }), {
-      select: (value: unknown) => { if (typeof value === 'string') select(value); },
-    });
-
-    return () => h('div', { id: props.id, role: 'tablist', class: 'j-seg', onKeyDown },
-      props.options.map(option => {
-        const active = option.value === selected.value;
-        return h('button', {
-          key: option.value, type: 'button', role: 'tab', class: 'j-seg-btn',
-          'aria-selected': active, 'data-active': active ? 'true' : undefined,
-          tabindex: active ? 0 : -1, onClick: () => select(option.value),
-        }, [h('span', option.label)]);
-      }));
-  },
-});
-
-const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-
-export const JRollingNumber = defineComponent({
-  name: 'JRollingNumber',
-  props: {
-    value: { type: Number, required: true },
-    prefix: { type: String, default: '' },
-    suffix: { type: String, default: '' },
-    decimals: { type: Number, default: 0 },
-  },
-  setup(props) {
-    const formatted = computed(() => {
-      const decimals = Math.min(100, Math.max(0, Math.trunc(props.decimals)));
-      const fixed = Number.isFinite(props.value) ? props.value.toFixed(decimals) : '0';
-      return fixed.replace(/^-?\d+/, value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
-    });
-
-    return () => h('span', {
-      class: 'j-rolling-num',
-      role: 'img',
-      'aria-label': `${props.prefix}${formatted.value}${props.suffix}`,
-    }, [
-      props.prefix && h('span', { style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.prefix),
-      ...Array.from(formatted.value, (character, index) => {
-        if (!/\d/.test(character)) return h('span', { key: `sep-${index}`, 'aria-hidden': 'true' }, character);
-        return h('span', {
-          key: `col-${formatted.value.length - index}`, class: 'j-rolling-digit-col', 'aria-hidden': 'true',
-        }, [h('span', {
-          class: 'j-rolling-digit-ribbon',
-          style: { transform: `translateY(-${Number(character) * 10}%)` },
-        }, digits.map(digit => h('span', { key: digit }, String(digit))))]);
-      }),
-      props.suffix && h('span', { style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.suffix),
-    ]);
-  },
-});
+export type {
+  JuiceAgentBridge, JuiceAgentNodeEntry, JuiceAgentResult, JuiceAgentStep, JuiceFill, JuiceSoundName, JuiceTheme,
+} from './internal/core.ts';
 
 function button(label: string, className: string, onClick: () => void, attrs = {}) {
-  return h('button', { type: 'button', class: className, onClick, ...attrs }, label);
+  return h('button', { type: 'button', class: className, ...pressEvents, onClick, ...attrs }, label);
 }
 
 const stateLabels: Record<ActionButtonStage, [string, BadgeTone]> = {
@@ -346,7 +64,8 @@ export const JStateButton = defineComponent({
   },
   emits: ['update:stage'],
   setup(props, { emit }) {
-    const { playSound, animate } = useJuice();
+    const { playSound } = useJuice();
+    const { active: animate } = useJuiceMotion();
     const stage = useModel<ActionButtonStage>(() => props.stage, 'idle', value => emit('update:stage', value));
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -365,6 +84,13 @@ export const JStateButton = defineComponent({
       setStage('idle');
     }
 
+    function settle() {
+      timer = undefined;
+      if (stage.value !== 'pending') return;
+      playSound('paid');
+      stage.value = 'success';
+    }
+
     function press() {
       switch (stage.value) {
         case 'idle':
@@ -374,12 +100,7 @@ export const JStateButton = defineComponent({
         case 'confirming':
           playSound('latch');
           setStage('pending');
-          timer = setTimeout(() => {
-            timer = undefined;
-            if (stage.value !== 'pending') return;
-            playSound('paid');
-            stage.value = 'success';
-          }, animate.value ? 650 : 0);
+          timer = setTimeout(settle, animate.value ? 650 : 0);
           break;
         case 'success':
         case 'error':
@@ -389,6 +110,12 @@ export const JStateButton = defineComponent({
     }
 
     watch(stage, value => { if (value !== 'pending') clearPending(); });
+    watch(animate, value => {
+      if (!value && stage.value === 'pending' && timer !== undefined) {
+        clearPending();
+        settle();
+      }
+    });
     onBeforeUnmount(clearPending);
     useJuiceAgentNode(() => props.id, 'StateButton', () => ({
       stage: stage.value, amount: props.amount, recipient: props.recipient,
@@ -408,12 +135,12 @@ export const JStateButton = defineComponent({
       return h('div', { id: props.id, class: 'j-slab j-state-card', 'data-state': current }, [
         h('div', { class: 'j-state-meta' }, [
           h('div', [
-            h('div', { style: { color: 'var(--juice-mute)', fontSize: '12px' } }, props.title),
+            h('div', { class: 'j-state-title' }, props.title),
             h('div', { class: 'j-state-amount' }, [h(JRollingNumber, { value: props.amount, prefix: '$', decimals: 2 })]),
           ]),
           h(JBadge, { tone, role: 'status' }, () => status),
         ]),
-        h('div', { class: 'j-ai-row' }, [h('span', 'Recipient'), h('span', props.recipient)]),
+        h('div', { class: 'j-state-recipient' }, [h('span', 'Recipient'), h('span', props.recipient)]),
         h('div', { style: { display: 'flex', gap: '6px' } }, [
           button(label, 'j-state-btn', press, { 'data-state': current, disabled: current === 'pending' }),
           current === 'confirming' && button('Cancel', 'j-chip', reset),
@@ -430,20 +157,23 @@ const swatches = [
   { id: 'violet', color: '#7c3aed', label: 'Violet' },
 ];
 
-function useScrubRow(label: string, value: Ref<number>, min: number, max: number, suffix: string, onChange: (value: number) => void) {
-  const pointer = ref<number>();
-  const step = 2;
+function useScrubRow(label: string, value: Ref<number>, min: number, max: number, suffix: string, snap: Ref<boolean>, onChange: (value: number) => void) {
+  const pointer = shallowRef<ReturnType<typeof startScrubGesture>>();
 
   function move(event: PointerEvent) {
-    if (pointer.value !== event.pointerId) return;
+    const x = pointer.value?.read(event, event.type === 'pointerup');
+    if (x === undefined) return;
     const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (!width) return;
-    const ratio = Math.min(1, Math.max(0, (event.clientX - left) / width));
+    const ratio = Math.min(1, Math.max(0, (x - left) / width));
+    const step = snap.value ? 2 : 1;
     onChange(min + Math.round((ratio * (max - min)) / step) * step);
   }
 
   function stop(event: PointerEvent) {
-    if (pointer.value === event.pointerId) pointer.value = undefined;
+    if (pointer.value?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && event.pointerType === 'touch') move(event);
+    pointer.value = undefined;
   }
 
   return () => h('div', {
@@ -462,7 +192,7 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
       const row = event.currentTarget as HTMLElement;
       row.focus();
       row.setPointerCapture(event.pointerId);
-      pointer.value = event.pointerId;
+      pointer.value = startScrubGesture(event);
       move(event);
     },
     onPointermove: move,
@@ -470,18 +200,21 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
     onPointercancel: stop,
     onLostpointercapture: stop,
     onKeydown(event: KeyboardEvent) {
+      const step = snap.value ? 2 : 1;
       let next: number;
       switch (event.key) {
         case 'ArrowLeft':
         case 'ArrowDown': next = value.value - step; break;
         case 'ArrowRight':
         case 'ArrowUp': next = value.value + step; break;
+        case 'PageDown': next = value.value - Math.max(step, (max - min) / 10); break;
+        case 'PageUp': next = value.value + Math.max(step, (max - min) / 10); break;
         case 'Home': next = min; break;
         case 'End': next = max; break;
         default: return;
       }
       event.preventDefault();
-      onChange(next);
+      onChange(Math.max(min, Math.min(max, min + Math.round((next - min) / step) * step)));
     },
   }, [
     h('span', { class: 'j-scrub-fill', style: { width: `${(100 * (value.value - min)) / (max - min)}%` } }),
@@ -503,28 +236,53 @@ export const JScrubPanel = defineComponent({
   emits: ['update:tension', 'update:radius', 'update:swatch', 'update:snapGrid'],
   setup(props, { emit }) {
     const { playSound } = useJuice();
-    const tension = useModel(() => props.tension, 72, value => emit('update:tension', value));
-    const radius = useModel(() => props.radius, 14, value => emit('update:radius', value));
-    const swatch = useModel(() => props.swatch, 'cobalt', value => emit('update:swatch', value));
+    const tension = useModel(() => props.tension === undefined ? undefined :
+      Number.isFinite(props.tension) ? Math.min(100, Math.max(10, props.tension)) : 72,
+      72, value => emit('update:tension', value));
+    const radius = useModel(() => props.radius === undefined ? undefined :
+      Number.isFinite(props.radius) ? Math.min(24, Math.max(0, props.radius)) : 14,
+      14, value => emit('update:radius', value));
+    const swatch = useModel(() => props.swatch === undefined ? undefined :
+      swatches.some(item => item.id === props.swatch) ? props.swatch : 'cobalt',
+      'cobalt', value => emit('update:swatch', value));
     const snapGrid = useModel(() => props.snapGrid, true, value => emit('update:snapGrid', value));
 
     function setNumber(value: unknown, model: Ref<number>, min: number, max: number, sound: JuiceSoundName) {
-      if (typeof value !== 'number' || !Number.isFinite(value)) return;
-      const next = Math.min(max, Math.max(min, value));
-      if (next === model.value) return;
-      model.value = next;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) return false;
+      if (value === model.value) return;
+      model.value = value;
       playSound(sound);
     }
 
     const setTension = (value: unknown) => setNumber(value, tension, 10, 100, 'scrub');
     const setRadius = (value: unknown) => setNumber(value, radius, 0, 24, 'tick');
-    const tensionRow = useScrubRow('Tension', tension, 10, 100, '%', setTension);
-    const radiusRow = useScrubRow('Corner radius', radius, 0, 24, 'px', setRadius);
+    const tensionRow = useScrubRow('Tension', tension, 10, 100, '%', snapGrid, setTension);
+    const radiusRow = useScrubRow('Corner radius', radius, 0, 24, 'px', snapGrid, setRadius);
 
     function setSwatch(value: unknown) {
-      if (typeof value !== 'string' || !swatches.some(option => option.id === value) || swatch.value === value) return;
+      if (typeof value !== 'string' || !swatches.some(option => option.id === value) || swatch.value === value) return false;
       swatch.value = value;
       playSound('pop');
+    }
+
+    function swatchKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+      const group = event.currentTarget as HTMLElement;
+      const rtl = getComputedStyle(group).direction === 'rtl';
+      let index = swatches.findIndex(item => item.id === swatch.value);
+      switch (event.key) {
+        case 'Home': index = 0; break;
+        case 'End': index = swatches.length - 1; break;
+        case 'ArrowUp': index--; break;
+        case 'ArrowDown': index++; break;
+        case 'ArrowRight': index += rtl ? -1 : 1; break;
+        case 'ArrowLeft': index += rtl ? 1 : -1; break;
+        default: return;
+      }
+      event.preventDefault();
+      index = (index + swatches.length) % swatches.length;
+      group.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+      setSwatch(swatches[index]!.id);
     }
 
     function toggleSnap() {
@@ -537,24 +295,28 @@ export const JScrubPanel = defineComponent({
       tension: tension.value, radius: radius.value, swatch: swatch.value, snapGrid: snapGrid.value,
     }), { setTension, setRadius, setSwatch, toggleSnap });
 
-    return () => h('div', { id: props.id, class: 'j-slab j-scrub-panel' }, [
+    return () => h('div', {
+      id: props.id, class: 'j-slab j-scrub-panel',
+      style: { '--juice-control-active': swatches.find(option => option.id === swatch.value)?.color, '--j-scrub-radius': radius.value + 'px' },
+    }, [
       h('div', { class: 'j-scrub-rows' }, [
         tensionRow(),
         radiusRow(),
         h('div', { class: 'j-scrub-row' }, [
           h('span', { class: 'j-scrub-label' }, 'Signal'),
-          h('div', { class: 'j-swatch-group', role: 'group', 'aria-label': 'Signal color' }, swatches.map(option =>
+          h('div', { class: 'j-swatch-group', ...pressEvents, role: 'radiogroup', 'aria-label': 'Signal color', onKeydown: swatchKey }, swatches.map(option =>
             button('', 'j-swatch-dot', () => setSwatch(option.id), {
-              key: option.id, 'aria-label': option.label, 'aria-pressed': swatch.value === option.id,
+              key: option.id, role: 'radio', 'aria-label': option.label, 'aria-checked': swatch.value === option.id,
+              tabindex: swatch.value === option.id ? 0 : -1,
               'data-active': swatch.value === option.id ? 'true' : undefined,
-              style: { background: option.color },
+              style: { '--j-swatch': option.color },
             }),
           )),
         ]),
-        h('div', { class: 'j-scrub-row' }, [
+        h('label', { class: 'j-scrub-row' }, [
           h('span', { class: 'j-scrub-label' }, 'Optical Snap'),
           h(JSwitch, {
-            style: { marginLeft: 'auto' }, 'aria-label': 'Optical Snap', modelValue: snapGrid.value,
+            'aria-label': 'Optical Snap', modelValue: snapGrid.value,
             'onUpdate:modelValue': (value: boolean) => { snapGrid.value = value; },
           }),
         ]),
@@ -575,11 +337,11 @@ export const JSlideConfirm = defineComponent({
   setup(props, { emit }) {
     const { playSound } = useJuice();
     const confirmed = useModel(() => props.confirmed, false, value => emit('update:confirmed', value));
-    const track = ref<HTMLDivElement | null>(null);
+    const { active } = useJuiceMotion();
     const dragged = ref(0);
-    const pointer = ref<number>();
+    const pointer = shallowRef<ReturnType<typeof startSlideGesture>>();
     const progress = computed(() => confirmed.value ? 1 : dragged.value);
-    let startX = 0;
+    let suppressClick = false;
 
     function finishDrag() {
       pointer.value = undefined;
@@ -601,7 +363,7 @@ export const JSlideConfirm = defineComponent({
     }
 
     function cancel(event: PointerEvent) {
-      if (pointer.value !== event.pointerId) return;
+      if (pointer.value?.id !== event.pointerId) return;
       finishDrag();
       playSound('drop');
     }
@@ -610,56 +372,60 @@ export const JSlideConfirm = defineComponent({
       confirmed: confirmed.value, progress: progress.value,
     }), { confirm, reset });
 
-    return () => h('div', { id: props.id, class: 'j-slab j-slide-wrap' }, [
-      h('div', { ref: track, class: 'j-slide-track', 'data-confirmed': String(confirmed.value) }, [
-        h('div', { class: 'j-slide-progress', style: { width: `${Math.max(15, progress.value * 100)}%` } }),
-        h('div', { class: 'j-slide-label', 'aria-live': 'polite' }, confirmed.value ? props.confirmedLabel : props.label),
-        h('button', {
-          type: 'button',
-          class: 'j-slide-thumb',
-          'aria-label': confirmed.value ? 'Reset confirmation' : props.label,
-          'data-dragging': pointer.value === undefined ? undefined : 'true',
-          style: {
-            position: 'absolute',
-            left: `calc(4px + ${progress.value * 100}% - ${progress.value * 50}px)`,
-            transitionProperty: 'left, background-color',
-          },
-          onClick(event: MouseEvent) {
-            // Keyboard and assistive technology activate the button without a pointer.
-            if (event.detail === 0) {
-              if (confirmed.value) reset();
-              else confirm();
-            }
-          },
-          onKeydown(event: KeyboardEvent) {
-            if (confirmed.value && (event.key === 'Escape' || event.key === 'ArrowLeft')) reset();
-            else if (!confirmed.value && event.key === 'ArrowRight') confirm();
-            else return;
-            event.preventDefault();
-          },
-          onPointerdown(event: PointerEvent) {
-            if (event.button !== 0 || confirmed.value || pointer.value !== undefined) return;
-            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-            startX = event.clientX;
-            pointer.value = event.pointerId;
-            playSound('lift');
-          },
-          onPointermove(event: PointerEvent) {
-            if (pointer.value !== event.pointerId || !track.value) return;
-            const travel = Math.max(1, track.value.clientWidth - 50);
-            dragged.value = Math.max(0, Math.min(1, (event.clientX - startX) / travel));
-          },
-          onPointerup(event: PointerEvent) {
-            if (pointer.value === event.pointerId) {
-              if (dragged.value >= 0.85) confirm();
-              else cancel(event);
-            } else if (event.button === 0 && confirmed.value) {
-              reset();
-            }
-          },
-          onPointercancel: cancel,
-          onLostpointercapture: cancel,
-        }, confirmed.value ? '✓' : '→'),
+    return () => h('div', { id: props.id, class: 'j-slab j-slide-wrap', 'data-animate': active.value ? undefined : 'off' }, [
+      h('div', {
+        dir: 'ltr', class: 'j-slide-track', 'data-confirmed': String(confirmed.value),
+        'data-dragging': pointer.value ? 'true' : undefined, style: { '--j-slide-progress': progress.value },
+      }, [
+        h('div', { class: 'j-slide-progress' }, [
+          h('button', {
+            ...pressEvents,
+            type: 'button',
+            class: 'j-slide-thumb',
+            'aria-label': confirmed.value ? 'Reset confirmation' : props.label,
+            'data-dragging': pointer.value ? 'true' : undefined,
+            onClick(event: MouseEvent) {
+              if (event.detail === 0) {
+                if (confirmed.value) reset();
+                else confirm();
+              } else if (confirmed.value && !suppressClick) reset();
+              suppressClick = false;
+            },
+            onKeydown(event: KeyboardEvent) {
+              if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+              if (confirmed.value && (event.key === 'Escape' || event.key === 'ArrowLeft')) reset();
+              else if (!confirmed.value && event.key === 'ArrowRight') confirm();
+              else return;
+              event.preventDefault();
+            },
+            onPointerdown(event: PointerEvent) {
+              if (!event.isPrimary || event.button !== 0 || pointer.value) return;
+              suppressClick = false;
+              if (confirmed.value) return;
+              const thumb = event.currentTarget as HTMLElement;
+              pointer.value = startSlideGesture(thumb, event);
+              thumb.setPointerCapture(event.pointerId);
+              dragged.value = pointer.value.read(event.clientX);
+              playSound('lift');
+            },
+            onPointermove(event: PointerEvent) {
+              if (pointer.value?.id === event.pointerId) dragged.value = pointer.value.read(event.clientX);
+            },
+            onPointerup(event: PointerEvent) {
+              if (pointer.value?.id !== event.pointerId) return;
+              if (pointer.value.committed(event.clientX)) {
+                suppressClick = true;
+                confirm();
+              } else cancel(event);
+            },
+            onPointercancel: cancel,
+            onLostpointercapture: cancel,
+          }, [icon([h('path', { d: confirmed.value ? 'M5 12l4 4L19 6' : 'M5 12h14m-7-7 7 7-7 7' })], 17)]),
+        ]),
+        h('div', {
+          class: 'j-slide-label', dir: 'auto', 'aria-live': 'polite',
+          style: { opacity: confirmed.value ? 1 : Math.max(0.2, 1 - dragged.value * 1.15) },
+        }, confirmed.value ? props.confirmedLabel : props.label),
       ]),
     ]);
   },
@@ -670,9 +436,23 @@ const islandModes: Array<{ value: IslandMode; label: string }> = [
   { value: 'active', label: 'Active' },
   { value: 'expanded', label: 'Expanded' },
 ];
-const islandLabels: Record<IslandMode, string> = {
-  compact: 'Agent Ready', active: 'Voice Review', expanded: 'Live Design Walkthrough',
-};
+function disclosureArrow() {
+  return cloneVNode(icon([h('path', { d: 'm6 9 6 6 6-6' })], 15), { class: 'j-reveal-arrow' });
+}
+
+function checkIcon() {
+  return icon([h('path', { d: 'M5 12l4 4L19 6' })], 14);
+}
+
+function disclosure(open: boolean, id: string | undefined, content: VNodeChild) {
+  return h('div', {
+    id, class: 'j-reveal', 'data-open': open, 'aria-hidden': !open, inert: open ? undefined : '',
+  }, [h('div', [content])]);
+}
+
+function restoreDisclosureFocus(button: HTMLButtonElement | null) {
+  if (button?.nextElementSibling?.contains(button.ownerDocument.activeElement)) button.focus({ preventScroll: true });
+}
 
 export const JDynamicIsland = defineComponent({
   name: 'JDynamicIsland',
@@ -681,39 +461,80 @@ export const JDynamicIsland = defineComponent({
   setup(props, { emit }) {
     const { playSound } = useJuice();
     const mode = useModel<IslandMode>(() => props.mode, 'active', value => emit('update:mode', value));
+    const reviewed = ref(false);
+    const trigger = shallowRef<HTMLButtonElement | null>(null);
 
     function setMode(value: string) {
       const next = islandModes.find(option => option.value === value)?.value;
-      if (next === undefined || next === mode.value) return;
+      if (next === undefined) return false;
+      if (next === mode.value) return;
+      if (mode.value === 'expanded') restoreDisclosureFocus(trigger.value);
       mode.value = next;
       playSound(next === 'expanded' ? 'pop' : 'tap');
+      if (next !== 'active') reviewed.value = false;
     }
-
     useJuiceAgentNode(() => props.id, 'DynamicIsland', () => ({ mode: mode.value }), { setMode });
 
-    return () => h('div', { id: props.id, class: 'j-island-stage', 'data-mode': mode.value }, [
-      h('div', { class: 'j-island', 'data-mode': mode.value }, [
-        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' } }, [
-          h('span', islandLabels[mode.value]),
-          mode.value !== 'compact' && h('span', { class: 'j-wave-bars', 'aria-hidden': 'true' },
-            [7, 13, 9, 15, 11, 6].map((height, key) => h('span', {
-              key, class: 'j-wave-bar', style: { height: `${height}px`, animationDelay: `${key * 110}ms` },
-            })),
-          ),
-        ]),
-        mode.value === 'expanded' && button('Minimize', 'j-chip', () => setMode('compact'), {
-          style: { marginTop: '10px' },
+    return () => {
+      const compact = mode.value === 'compact';
+      const expanded = mode.value === 'expanded';
+      const detailId = props.id ? props.id + '-detail' : undefined;
+      return h('div', { id: props.id, class: 'j-island-stage', 'data-mode': mode.value, ...pressEvents }, [
+        h(JSegmentedControl, {
+          options: islandModes, modelValue: mode.value, role: 'group', 'aria-label': 'Island mode',
+          'onUpdate:modelValue': setMode,
         }),
-      ]),
-      h(JSegmentedControl, {
-        options: islandModes, modelValue: mode.value,
-        'onUpdate:modelValue': (value: string) => {
-          const next = islandModes.find(option => option.value === value);
-          if (next) mode.value = next.value;
-        },
-        'aria-label': 'Island mode',
-      }),
-    ]);
+        h('div', { class: 'j-island-well' }, [
+          h('div', {
+            class: 'j-island', 'data-mode': mode.value,
+            onKeydown(event: KeyboardEvent) {
+              if (event.key === 'Escape' && expanded) {
+                event.stopPropagation();
+                setMode('active');
+              }
+            },
+          }, [
+            h('button', {
+              ref: trigger, type: 'button', class: 'j-island-trigger j-press-row',
+              'aria-expanded': expanded, 'aria-controls': detailId,
+              onClick: () => setMode(mode.value === 'active' ? 'expanded' : 'active'),
+            }, [
+              h('span', { class: 'j-island-title' }, [
+                h('span', { 'aria-hidden': !compact }, [h('span', { class: 'j-status-dot', 'data-tone': 'ok' }), 'Agent ready']),
+                h('span', { 'aria-hidden': compact || reviewed.value }, [
+                  icon([h('rect', { x: 9, y: 2, width: 6, height: 12, rx: 3 }),
+                    h('path', { d: 'M5 10v1a7 7 0 0 0 14 0v-1M12 18v4' })], 16),
+                  'Voice review',
+                ]),
+                h('span', { 'aria-hidden': !reviewed.value }, [checkIcon(), 'Step approved']),
+              ]),
+              h('span', { class: 'j-island-signal', 'aria-hidden': true }, [
+                h('span', { 'aria-hidden': !compact }, '00:42'),
+                h('span', { class: 'j-wave-bars', 'aria-hidden': compact },
+                  [7, 13, 9, 15, 11, 6].map((height, key) => h('span', {
+                    key, class: 'j-wave-bar', style: { height: height + 'px', animationDelay: key * 110 + 'ms' },
+                  })),
+                ),
+              ]),
+              disclosureArrow(),
+            ]),
+            disclosure(expanded, detailId, h('div', { class: 'j-island-detail' }, [
+              h('strong', 'Live design walkthrough'),
+              h('span', 'Step 3 of 5 · Syncing feedback'),
+              h('div', { class: 'j-island-actions' }, [
+                button('Minimize', 'j-chip', () => setMode('compact')),
+                button('Approve step', 'j-chip', () => {
+                  trigger.value?.focus({ preventScroll: true });
+                  playSound('paid');
+                  reviewed.value = true;
+                  mode.value = 'active';
+                }),
+              ]),
+            ])),
+          ]),
+        ]),
+      ]);
+    };
   },
 });
 
@@ -729,15 +550,19 @@ export const JMorphCard = defineComponent({
     const { playSound } = useJuice();
     const opened = useModel(() => props.opened, false, value => emit('update:opened', value));
     const limit = useModel(() => props.limit, 2500, value => emit('update:limit', value));
+    const savedLimit = ref<number | null>(null);
+    const trigger = shallowRef<HTMLButtonElement | null>(null);
 
     function setOpened(value: boolean) {
       if (opened.value === value) return;
+      if (!value) restoreDisclosureFocus(trigger.value);
       opened.value = value;
       playSound(value ? 'pop' : 'tap');
     }
 
     function setLimit(value: unknown) {
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value === limit.value) return;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return false;
+      if (value === limit.value) return;
       limit.value = value;
       playSound('tick');
     }
@@ -747,159 +572,57 @@ export const JMorphCard = defineComponent({
       opened: opened.value, limit: limit.value,
     }), { open: () => setOpened(true), close: () => setOpened(false), toggle, setLimit });
 
-    return () => h('div', { id: props.id, class: 'j-slab j-morph-card', 'data-opened': String(opened.value) }, [
-      h('button', { type: 'button', class: 'j-morph-summary', 'aria-expanded': opened.value, onClick: toggle }, [
-        h('span', 'Spend Cap · Edge Workers'),
-        h(JBadge, { tone: 'signal' }, () => h(JRollingNumber, { value: limit.value, prefix: '$' })),
-      ]),
-      opened.value && h('div', { class: 'j-morph-detail' }, [
-        h('span', 'Monthly limit'),
-        h('div', { style: { display: 'flex', gap: '6px' } }, [1000, 2500, 5000].map(preset =>
-          button(`$${preset}`, 'j-chip', () => setLimit(preset), { key: preset, 'aria-pressed': limit.value === preset }),
-        )),
-        button('Done', 'j-chip', () => setOpened(false)),
-      ]),
-    ]);
-  },
-});
-
-type Toast = { id: number; title: string; detail?: string };
-const initialToasts: Toast[] = [
-  { id: 1, title: 'Theme tokens synced', detail: '6 color-mix steps active' },
-  { id: 2, title: 'Voice synthesis cached', detail: '12 procedural cues ready' },
-  { id: 3, title: 'Branch archived', detail: 'feat/concentric-slab' },
-];
-
-export const JToastStack = defineComponent({
-  name: 'JToastStack',
-  props: { id: String },
-  setup(props) {
-    const { playSound } = useJuice();
-    const toasts = shallowRef(initialToasts);
-    const expanded = ref(false);
-    let nextId = initialToasts.length + 1;
-
-    function pushToast(payload?: string | { title?: string; detail?: string }) {
-      const id = nextId++;
-      const toast = typeof payload === 'string' ? { title: payload } : payload;
-      toasts.value = [...toasts.value.slice(-2), {
-        id, title: toast?.title ?? `Snapshot #${id} exported`, detail: toast?.detail,
-      }];
-      playSound('pop');
-    }
-
-    function undoTop() {
-      if (!toasts.value.length) return;
-      toasts.value = toasts.value.slice(0, -1);
-      playSound('tap');
-    }
-
-    function setExpanded(value: unknown) {
-      if (typeof value === 'boolean') expanded.value = value;
-    }
-
-    useJuiceAgentNode(() => props.id, 'ToastStack', () => ({
-      count: toasts.value.length, expanded: expanded.value,
-    }), { pushToast, undoTop, setExpanded });
-
-    return () => h('div', { id: props.id, class: 'j-toast-stage', 'data-expanded': String(expanded.value) }, [
-      h('div', {
-        class: 'j-toast-stack', 'aria-live': 'polite',
-        onPointerenter: () => setExpanded(true), onPointerleave: () => setExpanded(false),
-      }, toasts.value.map((toast, index) => {
-        const depth = toasts.value.length - 1 - index;
-        return h('div', {
-          key: toast.id, class: 'j-toast-item',
-          'aria-hidden': depth > 0 && !expanded.value ? 'true' : undefined,
-          style: {
-            zIndex: index + 1,
-            transform: `translateY(${depth * (expanded.value ? -46 : -10)}px) scale(${expanded.value ? 1 : 1 - depth * 0.045})`,
-            opacity: 1 - depth * 0.18,
-          },
-        }, [
-          h('div', [
-            h('div', { style: { fontSize: '13px', fontWeight: '600' } }, toast.title),
-            toast.detail && h('div', { class: 'j-ai-sub' }, toast.detail),
-          ]),
-          depth === 0 && button('Undo', 'j-chip', undoTop),
-        ]);
-      })),
-      h('div', { style: { display: 'flex', justifyContent: 'space-between' } }, [
-        button('Trigger Event Toast', 'j-chip', () => pushToast()),
-        button(expanded.value ? 'Collapse Stack' : 'Expand Stack', 'j-chip', () => setExpanded(!expanded.value), {
-          'aria-expanded': expanded.value,
-        }),
-      ]),
-    ]);
-  },
-});
-
-const composerModels = ['Claude 4.6', 'Gemini 4', 'Codex'];
-
-export const JComposer = defineComponent({
-  name: 'JComposer',
-  props: { id: String, modelValue: String, model: String },
-  emits: {
-    'update:modelValue': (_value: string) => true,
-    'update:model': (_value: string) => true,
-    send: (_prompt: string) => true,
-  },
-  setup(props, { emit }) {
-    const { playSound } = useJuice();
-    const text = useModel(() => props.modelValue, '', value => emit('update:modelValue', value));
-    const model = useModel(() => props.model, composerModels[0]!, value => emit('update:model', value));
-    const sentCount = ref(0);
-
-    function type(value: unknown) {
-      if (typeof value === 'string') text.value = value;
-    }
-
-    function cycleModel() {
-      const nextIndex = (composerModels.indexOf(model.value) + 1) % composerModels.length;
-      model.value = composerModels[nextIndex]!;
-      playSound('tap');
-    }
-
-    function submit() {
-      if (!text.value.trim()) return;
-      sentCount.value++;
-      playSound('pop');
-      emit('send', text.value);
-    }
-
-    useJuiceAgentNode(() => props.id, 'Composer', () => ({
-      text: text.value, model: model.value, sentCount: sentCount.value,
-    }), { type, cycleModel, submit });
-
-    return () => h('div', { id: props.id, class: 'j-slab j-composer' }, [
-      h('textarea', {
-        class: 'j-composer-textarea',
-        'aria-label': 'Agent prompt',
-        placeholder: 'Ask an agent…',
-        value: text.value,
-        onInput(event: InputEvent) {
-          if (!event.isComposing) type((event.target as HTMLTextAreaElement).value);
-        },
+    return () => {
+      const detailId = props.id ? props.id + '-budget' : undefined;
+      return h('div', {
+        id: props.id, class: 'j-slab j-morph-card', 'data-opened': opened.value, ...pressEvents,
         onKeydown(event: KeyboardEvent) {
-          if (event.key === 'Enter' && !event.isComposing && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            submit();
+          if (event.key === 'Escape' && opened.value) {
+            event.stopPropagation();
+            setOpened(false);
           }
         },
-      }),
-      h('div', { class: 'j-composer-footer' }, [
-        h('div', { class: 'j-composer-chips' }, [
-          button(model.value, 'j-chip', cycleModel, { 'aria-label': `Change model, currently ${model.value}` }),
-          sentCount.value > 0 && h(JBadge, { tone: 'ok', role: 'status' }, () => `Sent · ${sentCount.value}`),
+      }, [
+        h('button', {
+          type: 'button', ref: trigger, class: 'j-morph-summary', 'aria-expanded': opened.value,
+          'aria-controls': detailId, onClick: toggle,
+        }, [
+          h('span', { class: 'j-morph-symbol' }, [icon([h('path', { d: 'm13 2-10 12h8l-1 8 11-13h-9l1-7Z' })], 16)]),
+          h('span', { class: 'j-morph-title' }, [
+            h('span', 'Worker budget'),
+            h('span', { 'aria-live': 'polite' }, savedLimit.value === limit.value ? 'Updated just now' : 'Edit monthly limit'),
+          ]),
+          h(JBadge, { tone: 'signal' }, () => h(JRollingNumber, { value: limit.value, prefix: '$' })),
+          disclosureArrow(),
         ]),
-        button('↑', 'j-send-circle', submit, { 'aria-label': 'Send prompt', disabled: !text.value.trim() }),
-      ]),
-    ]);
+        disclosure(opened.value, detailId, h('div', { class: 'j-morph-detail' }, [
+          h('span', 'Monthly limit'),
+          h('div', { class: 'j-morph-options', role: 'group', 'aria-label': 'Monthly limit' }, [1000, 2500, 5000].map(preset =>
+            button('$' + preset.toLocaleString('en-US'), 'j-chip', () => setLimit(preset), {
+              key: preset, 'aria-pressed': limit.value === preset,
+            }),
+          )),
+          h('button', {
+            type: 'button', class: 'j-chip',
+            onClick() {
+              trigger.value?.focus({ preventScroll: true });
+              playSound('paid');
+              savedLimit.value = limit.value;
+              opened.value = false;
+            },
+          }, [checkIcon(), 'Apply cap']),
+        ])),
+      ]);
+    };
   },
 });
 
-const thinkingLabels = ['Analyzing layout hierarchy…', 'Applying layout tokens…', 'Two steps completed'];
-const thinkingSteps = ['Inspect token contrast ramp', 'Write concentric row styles'];
+export * from './toasts.ts';
+
+export * from './composer.ts';
+
+const thinkingLabels = ['Checking contrast…', 'Applying spacing…', 'Checks complete'];
+const thinkingSteps = ['Check contrast', 'Apply spacing'];
 
 export const JThinkingMorph = defineComponent({
   name: 'JThinkingMorph',
@@ -907,42 +630,50 @@ export const JThinkingMorph = defineComponent({
   emits: ['update:step'],
   setup(props, { emit }) {
     const { playSound } = useJuice();
-    const step = useModel(() => props.step, 2, value => emit('update:step', value));
+    const requested = useModel(() => props.step, 2, value => emit('update:step', value));
+    const valid = (n: number) => Number.isInteger(n) && n >= 0 && n < thinkingLabels.length;
+    const step = computed(() => valid(requested.value) ? requested.value : 2);
     const expanded = ref(true);
 
     function setStep(value: unknown) {
-      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value >= thinkingLabels.length) return;
-      step.value = value;
+      if (typeof value !== 'number' || !valid(value)) return false;
+      if (value === step.value) return;
+      requested.value = value;
       playSound(value === 2 ? 'paid' : 'tap');
     }
-
+    function setExpanded(open: unknown) {
+      if (typeof open !== 'boolean') return false;
+      if (open !== expanded.value) playSound('tap');
+      expanded.value = open;
+    }
     const nextStep = () => setStep((step.value + 1) % thinkingLabels.length);
     useJuiceAgentNode(() => props.id, 'ThinkingMorph', () => ({
       step: step.value, expanded: expanded.value,
-    }), { nextStep, setStep });
+    }), { nextStep, setStep, setExpanded });
 
-    return () => h('div', { id: props.id, class: 'j-slab j-thinking-card', 'data-step': step.value }, [
-      h('button', {
-        type: 'button',
-        class: 'j-thinking-header',
-        'aria-expanded': expanded.value,
-        onClick: () => { expanded.value = !expanded.value; playSound('tap'); },
-      }, [
-        h('span', { class: step.value < 2 ? 'j-text-shimmer' : undefined }, thinkingLabels[step.value]),
-        h('span', { 'aria-hidden': 'true' }, expanded.value ? '⌄' : '›'),
-      ]),
-      expanded.value && h('div', { class: 'j-thinking-steps' }, thinkingSteps.map((label, index) =>
-        h('div', {
-          key: label, class: 'j-thinking-step',
-          'data-status': index < step.value ? 'done' : index === step.value ? 'running' : 'waiting',
-        }, label),
-      )),
-      step.value === 2
-        ? h('div', { class: 'j-artifact-pill' }, [
-          h('code', 'juice-tokens.css'), button('Replay', 'j-chip', nextStep),
-        ])
-        : button('Advance step', 'j-chip', nextStep),
-    ]);
+    return () => {
+      const detailId = props.id ? props.id + '-steps' : undefined;
+      return h('div', { id: props.id, class: 'j-slab j-thinking-card', 'data-step': step.value, ...pressEvents }, [
+        h('button', {
+          type: 'button', class: 'j-thinking-header', 'aria-controls': detailId, 'aria-expanded': expanded.value,
+          onClick: () => setExpanded(!expanded.value),
+        }, [
+          h('span', { class: 'j-status-dot', 'data-tone': step.value === 2 ? 'ok' : 'signal', 'data-pulse': step.value < 2 || undefined }),
+          h('span', { 'aria-live': 'polite', class: step.value < 2 ? 'j-text-shimmer' : undefined }, thinkingLabels[step.value]),
+          disclosureArrow(),
+        ]),
+        disclosure(expanded.value, detailId, h('ol', { class: 'j-thinking-steps' }, thinkingSteps.map((label, i) =>
+          h('li', {
+            key: label, class: 'j-thinking-step', 'aria-current': i === step.value ? 'step' : undefined,
+            'data-status': i < step.value ? 'done' : i === step.value ? 'running' : 'waiting',
+          }, [checkIcon(), h('span', label), h('span', i < step.value ? ['12 ms', '28 ms'][i] : i === step.value ? 'Active' : 'Waiting')]),
+        ))),
+        h('div', { class: 'j-artifact-pill' }, [
+          h('span', [h('code', 'juice-tokens.css'), h('span', step.value === 2 ? 'Ready to use' : 'In progress')]),
+          button(step.value === 2 ? 'Replay' : 'Next', 'j-chip', nextStep),
+        ]),
+      ]);
+    };
   },
 });
 
@@ -960,8 +691,9 @@ export const JToolApprovalGate = defineComponent({
   props: {
     id: String,
     status: String as PropType<ApprovalStatus>,
-    tool: { type: String, default: 'db.migrate' },
-    command: { type: String, default: 'ALTER TABLE users ADD COLUMN time_zone TEXT;' },
+    tool: { type: String, default: 'reports.export' },
+    command: { type: String, default: 'Export the weekly usage report as a CSV file.' },
+    allowAgentDecision: Boolean,
   },
   emits: ['update:status'],
   setup(props, { emit }) {
@@ -969,9 +701,18 @@ export const JToolApprovalGate = defineComponent({
     const status = useModel<ApprovalStatus>(() => props.status, 'pending', value => emit('update:status', value));
 
     function resolve(next: ApprovalStatus, sound: JuiceSoundName) {
-      if (status.value !== 'pending') return;
+      if (status.value !== 'pending') return false;
       status.value = next;
       playSound(sound);
+    }
+
+    const firstAction = ref<HTMLButtonElement | null>(null);
+    function choose(action: () => void) {
+      const before = status.value;
+      action();
+      void nextTick(() => {
+        if (status.value !== before) firstAction.value?.focus?.({ preventScroll: true });
+      });
     }
 
     const approve = () => resolve('approved', 'paid');
@@ -979,8 +720,8 @@ export const JToolApprovalGate = defineComponent({
     const reset = () => { status.value = 'pending'; playSound('tap'); };
 
     useJuiceAgentNode(() => props.id, 'ToolApprovalGate', () => ({
-      status: status.value, tool: props.tool, command: props.command,
-    }), { approve, deny, reset });
+      status: status.value, tool: props.tool,
+    }), (): Record<string, () => unknown> => props.allowAgentDecision ? { approve, deny, reset } : {});
 
     return () => {
       const [label, tone] = approvalLabels[status.value];
@@ -991,10 +732,10 @@ export const JToolApprovalGate = defineComponent({
           h('code', { class: 'j-ai-mono-box' }, props.command),
           h('div', { style: { display: 'flex', gap: '6px' } }, status.value === 'pending'
             ? [
-              button('Approve', 'j-ai-pill-btn', approve, { 'data-primary': 'true' }),
-              button('Deny', 'j-ai-pill-btn', deny, { 'data-tone': 'danger' }),
+              button('Approve', 'j-ai-pill-btn', () => choose(approve), { ref: firstAction, 'data-primary': 'true' }),
+              button('Deny', 'j-ai-pill-btn', () => choose(deny), { 'data-tone': 'danger' }),
             ]
-            : [button('Reset', 'j-ai-pill-btn', reset)],
+            : [button('Reset', 'j-ai-pill-btn', () => choose(reset), { ref: firstAction })],
           ),
         ]),
       ]);
@@ -1120,6 +861,9 @@ export const JSubagentSwarmBoard = defineComponent({
     const { playSound } = useJuice();
     const allDone = useModel(() => props.allDone, false, value => emit('update:allDone', value));
     const selected = ref<string>();
+    const workerState = computed(() =>
+      workers.map(worker => ({ name: worker.name, progress: allDone.value ? 100 : worker.progress })),
+    );
 
     function setAllDone(value: boolean) {
       if (allDone.value === value) return;
@@ -1127,13 +871,20 @@ export const JSubagentSwarmBoard = defineComponent({
       playSound(value ? 'landed' : 'tap');
     }
 
+    function selectWorker(id: unknown) {
+      const worker = workers.find(item => item.name.toLowerCase() === id);
+      if (!worker) return false;
+      selected.value = worker.name;
+      playSound('tap');
+    }
     const completeAll = () => setAllDone(true);
     const resetSwarm = () => { selected.value = undefined; setAllDone(false); };
 
     useJuiceAgentNode(() => props.id, 'SubagentSwarmBoard', () => ({
       allDone: allDone.value,
-      workers: workers.map(worker => ({ name: worker.name, progress: allDone.value ? 100 : worker.progress })),
-    }), { completeAll, resetSwarm });
+      workers: workerState.value,
+      selected: selected.value?.toLowerCase() ?? null,
+    }), { completeAll, resetSwarm, selectWorker });
 
     return () => h('div', {
       id: props.id, class: 'j-slab j-ai-card', 'data-state': allDone.value ? 'done' : 'working',
@@ -1161,3 +912,18 @@ export const JSubagentSwarmBoard = defineComponent({
     ]);
   },
 });
+
+export { JChangeReview, type ReviewChange, type ChangeReviewLabels } from "./review.ts";
+
+export { JErrorSummary, JSaveBar, type ErrorSummaryItem, type SaveBarStatus, type SaveBarLabels } from './settings.ts';
+export { JResourceTable, type ResourceTableColumn, type ResourceTableSort, type ResourceTableLabels, type ResourceTableProps } from './library.ts';
+export { JProse, JCallout, JPageOutline, type PageOutlineItem, type PageOutlineHandle } from './reading.ts';
+
+export * from './inbox.ts';
+export * from './actions.ts';
+export * from './stream.ts';
+export * from './wheel.ts';
+export * from './agent.ts';
+export * from './delight.ts';
+export * from './workspace.ts';
+export * from './swipe.ts';

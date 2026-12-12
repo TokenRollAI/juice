@@ -1,0 +1,42 @@
+{
+  "title": "Reading",
+  "summary": "Read a motion guide, try the examples and change the text size without losing your place.",
+  "components": ["Prose", "PageOutline", "Callout", "Button", "SegmentedControl"],
+  "actions": [
+    {
+      "label": "Star the guide",
+      "action": "setStarred",
+      "payload": true,
+      "expect": "The star fills in and its button is pressed.",
+      "matches": { "starred": true }
+    },
+    {
+      "label": "Jump to the range",
+      "action": "goToSection",
+      "payload": "bounds",
+      "expect": "“Keep it in bounds” is now the current section.",
+      "matches": { "section": "bounds" }
+    },
+    {
+      "label": "Select Month",
+      "action": "setRange",
+      "payload": "month",
+      "expect": "The highlight moves to Month within the track.",
+      "matches": { "section": "bounds", "range": "month" }
+    },
+    {
+      "label": "Enlarge text",
+      "action": "setTextSize",
+      "payload": "large",
+      "expect": "The text grows while “Keep it in bounds” stays in view.",
+      "matches": { "textSize": "large", "section": "bounds" }
+    },
+    {
+      "label": "Jump to the last section",
+      "action": "goToSection",
+      "payload": "settings",
+      "expect": "“Respect user settings” is in view with larger text.",
+      "matches": { "section": "settings", "textSize": "large" }
+    }
+  ]
+}

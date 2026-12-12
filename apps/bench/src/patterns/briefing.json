@@ -1,0 +1,16 @@
+{
+  "title": "Weekly briefing",
+  "summary": "See which article led on the busiest day. Replay the recap, pin a topic and prepare a calendar reminder.",
+  "components": ["MetricCard", "StreamingText", "QuickActions", "DurationPicker", "Button"],
+  "actions": [
+    { "label": "Review shares", "action": "select", "payload": "shares", "expect": "Friday accounts for 22 of 98 shares. The article on async work led with 10.", "matches": { "topic": "shares", "total": 98, "peak": 22 } },
+    { "label": "Review saves", "action": "select", "payload": "saves", "expect": "The article about reviewing updates earned 32 of Friday’s 65 saves.", "matches": { "topic": "saves", "total": 243, "peak": 65 } },
+    { "label": "Replay the recap", "action": "replay", "expect": "The text starts playing from the beginning.", "matches": { "phase": "streaming" } },
+    { "label": "Show the full recap", "action": "finish", "expect": "The whole recap is available to read.", "matches": { "phase": "done" } },
+    { "label": "Open the actions", "action": "setOpen", "payload": true, "expect": "Three actions appear beside the title.", "matches": { "open": true } },
+    { "label": "Keep the saves recap", "action": "pin", "expect": "A shortcut keeps this recap at hand while you explore other topics.", "matches": { "pinned": "saves", "open": false } },
+    { "label": "Pick a reminder time", "action": "editReminder", "expect": "The reminder starts at 15 minutes and stays linked to saves if you switch topics.", "matches": { "editing": true, "minutes": 15 } },
+    { "label": "Set half an hour", "action": "setMinutes", "payload": 30, "expect": "The wheels show 0 hours and 30 minutes.", "matches": { "minutes": 30, "editing": true } },
+    { "label": "Prepare the file", "action": "prepare", "expect": "A calendar file for the saves recap is ready. Only you can download it.", "matches": { "editing": false, "minutes": 30, "prepared": "saves" } }
+  ]
+}

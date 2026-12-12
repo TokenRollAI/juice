@@ -31,7 +31,7 @@ import {
   type Ref,
 } from 'react';
 import { clsx } from 'clsx';
-import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import {
   chainEvent,
   renderSlottedElement,
@@ -40,7 +40,8 @@ import {
   type SlottableProps,
 } from './behaviors.tsx';
 import { Kbd } from './components.tsx';
-import { Button, type ButtonProps } from './components-foundation-forms.tsx';
+import { pressEvents } from './press.ts';
+import { Button, type ButtonProps } from './button.tsx';
 import { Collapsible, Separator } from './components-radix-primitives.tsx';
 import { Tooltip } from './components-portal-floating.tsx';
 import { Sheet } from './components-composable.tsx';
@@ -363,10 +364,11 @@ const AppHeaderSearchTrigger = forwardRef<HTMLButtonElement, AppHeaderSearchTrig
   ) {
     return (
       <button
+        {...pressEvents}
         {...rest}
         ref={forwardedRef}
         type={type}
-        className={clsx('j-app-header-search', className)}
+        className={clsx('j-app-header-search j-press-row', className)}
       >
         <span className="j-app-header-search-icon" aria-hidden="true">
           {icon ?? <Search size={14} />}
@@ -585,7 +587,8 @@ function SidebarCollapsibleGroup({
       const triggerBtn = (
         <button
           type="button"
-          className="j-sidebar-item j-sidebar-collapsible-compact"
+          {...pressEvents}
+          className="j-sidebar-item j-sidebar-collapsible-compact j-press-row"
           aria-label={tooltipText}
           aria-expanded={open}
           onClick={() => {
@@ -629,12 +632,7 @@ function SidebarCollapsibleGroup({
       <Collapsible.Trigger className="j-sidebar-collapsible-trigger">
         {icon != null && <span className="j-sidebar-item-icon" aria-hidden="true">{icon}</span>}
         <span className="j-sidebar-collapsible-label">{label}</span>
-        <ChevronRight
-          size={13}
-          aria-hidden="true"
-          className="j-sidebar-collapsible-chevron"
-          data-open={open ? 'true' : undefined}
-        />
+        <ChevronDown size={16} aria-hidden="true" className="j-sidebar-collapsible-chevron j-reveal-arrow" />
       </Collapsible.Trigger>
       <Collapsible.Content className="j-sidebar-collapsible-content">
         <div className="j-sidebar-collapsible-items">{children}</div>
@@ -693,7 +691,7 @@ const SidebarItem = forwardRef<HTMLElement, SidebarItemProps>(function SidebarIt
       className="j-sidebar-item-indicator"
       initial={false}
       layoutId={jm.active ? `j-sidebar-indicator-${groupId}` : undefined}
-      transition={jm.spring('tactile')}
+      transition={jm.spring('tactile', { bounded: true })}
     />
   ) : null;
 
@@ -701,14 +699,18 @@ const SidebarItem = forwardRef<HTMLElement, SidebarItemProps>(function SidebarIt
     <>
       {indicator}
       {icon != null && <span className="j-sidebar-item-icon" aria-hidden="true">{icon}</span>}
+      {collapsed && icon == null && resolvedLabel && (
+        <span className="j-sidebar-item-short" aria-hidden="true">{Array.from(resolvedLabel.trim()).slice(0, 3).join('')}</span>
+      )}
       {!collapsed && <span className="j-sidebar-item-label">{inner}</span>}
       {!collapsed && badge != null && <span className="j-sidebar-item-badge">{badge}</span>}
     </>
   );
 
   const itemProps: Record<string, unknown> = {
+    ...pressEvents,
     ...rest,
-    className: clsx('j-sidebar-item', className),
+    className: clsx('j-sidebar-item j-press-row', className),
     'data-active': active ? 'true' : undefined,
     'data-collapsed': collapsed ? 'true' : undefined,
     'aria-current': active ? (rest['aria-current'] ?? 'page') : rest['aria-current'],
@@ -827,8 +829,8 @@ const SidebarCollapseTrigger = forwardRef<HTMLButtonElement, SidebarCollapseTrig
       >
         {children ?? (
           <>
-            <span className="j-sidebar-item-icon" aria-hidden="true">
-              {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            <span className="j-sidebar-item-icon j-sidebar-collapse-icon" aria-hidden="true">
+              <PanelLeftOpen size={16} /><PanelLeftClose size={16} />
             </span>
             {!collapsed && <span className="j-sidebar-item-label">{collapseLabel}</span>}
           </>
@@ -836,16 +838,13 @@ const SidebarCollapseTrigger = forwardRef<HTMLButtonElement, SidebarCollapseTrig
       </Button>
     );
 
-    if (collapsed) {
-      return (
-        <Tooltip.Root>
-          <Tooltip.Trigger asChild>{buttonEl}</Tooltip.Trigger>
-          <Tooltip.Content side="right" sideOffset={8}>{expandLabel}</Tooltip.Content>
-        </Tooltip.Root>
-      );
-    }
-
-    return buttonEl;
+    // Keep the same trigger mounted so Space/Enter can reverse a collapse.
+    return (
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>{buttonEl}</Tooltip.Trigger>
+        {collapsed && <Tooltip.Content side="right" sideOffset={8}>{expandLabel}</Tooltip.Content>}
+      </Tooltip.Root>
+    );
   },
 );
 

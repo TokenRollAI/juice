@@ -50,8 +50,12 @@ import {
   useJuiceMotion,
   useRovingFocus,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { pressEvents } from './press.ts';
+import { Button } from './button.tsx';
 import { JuicePortal } from './components-composable.tsx';
-import { useFloatingPosition } from './components-portal-floating.tsx';
+import { floatingEntrance, floatingRest, useFloatingPosition } from './components-portal-floating.tsx';
 import { Badge } from './components.tsx';
 
 // ---------------------------------------------------------------------------
@@ -131,7 +135,7 @@ export function SiteHeader({
   useEffect(() => {
     if (menuOpen) {
       const drawer = drawerRef.current;
-      (drawer?.querySelector<HTMLButtonElement>('[aria-current]') ?? drawer?.querySelector('button') ?? drawer)?.focus();
+      (drawer?.querySelector<HTMLButtonElement>('[aria-current]') ?? drawer?.querySelector('button') ?? drawer)?.focus({ preventScroll: true });
     }
   }, [menuOpen]);
   const searchChipRef = useRef<HTMLButtonElement>(null);
@@ -146,7 +150,7 @@ export function SiteHeader({
 
   useEffect(() => {
     if (searchOpen) {
-      searchInputRef.current?.focus();
+      searchInputRef.current?.focus({ preventScroll: true });
     }
   }, [searchOpen]);
 
@@ -392,6 +396,8 @@ export function SiteHeader({
   return (
     <div
       id={id}
+      {...pressEvents}
+      data-animate={jm.active ? undefined : 'off'}
       className={clsx('j-slab j-wb-card', className)}
       data-width="wide"
       data-full-width={fullWidth ? 'true' : undefined}
@@ -399,8 +405,7 @@ export function SiteHeader({
       <header className="j-hdr-bar">
         <button
           type="button"
-          className="j-hdr-brand"
-          style={{ minWidth: 0, minHeight: 40, flexShrink: 1, overflow: 'hidden' }}
+          className="j-hdr-brand j-press-row" data-motion-press="true"
           aria-label={`${brand} home`}
           title={brand}
           onClick={() => navigate(fallbackFirst)}
@@ -412,7 +417,7 @@ export function SiteHeader({
           {brandTag && <span className="j-hdr-tag">{brandTag}</span>}
         </button>
 
-        <nav className="j-hdr-nav" style={{ overflowX: 'auto', scrollbarWidth: 'none' }} aria-label="Primary navigation" onKeyDown={onNavKeyDown}>
+        <nav className="j-hdr-nav" style={{ overflowX: 'auto' }} aria-label="Primary navigation" onKeyDown={onNavKeyDown}>
           {links.map((item) => {
             const isActive = item.id === activeLink;
             return (
@@ -435,7 +440,7 @@ export function SiteHeader({
                     aria-hidden="true"
                     className="j-hdr-pill"
                     layoutId={jm.active ? `j-hdr-pill-${navUid}` : undefined}
-                    transition={jm.spring('tactile')}
+                    transition={jm.spring('tactile', { bounded: true })}
                   />
                 )}
                 <span className="j-hdr-link-text">
@@ -451,8 +456,7 @@ export function SiteHeader({
           <button
             ref={searchChipRef}
             type="button"
-            className="j-hdr-search-chip"
-            style={{ minWidth: 40, minHeight: 40, justifyContent: 'center' }}
+            className="j-hdr-search-chip j-press-icon" data-motion-press="true"
             aria-label="Open quick search"
             aria-expanded={searchOpen}
             aria-controls={searchPanelId}
@@ -462,12 +466,10 @@ export function SiteHeader({
             <Search size={12} aria-hidden="true" />
           </button>
 
-          <button
-            type="button"
-            className="j-btn j-hdr-cta"
-            data-variant="signal"
-            data-size="xs"
-            style={{ height: 'auto', minHeight: 40, maxWidth: '34cqw', padding: '4px 8px', whiteSpace: 'normal', lineHeight: 1.2 }}
+          <Button
+            className="j-hdr-cta"
+            variant="signal"
+            size="xs"
             onClick={triggerCta}
           >
             {ctaDone ? (
@@ -478,13 +480,12 @@ export function SiteHeader({
             ) : (
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{ctaLabel}</span>
             )}
-          </button>
+          </Button>
 
           <button
             ref={menuBtnRef}
             type="button"
-            className="j-hdr-menu-btn"
-            style={{ minWidth: 40, minHeight: 40 }}
+            className="j-hdr-menu-btn j-press-icon" data-motion-press="true"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
             aria-controls={drawerId}
@@ -499,15 +500,15 @@ export function SiteHeader({
       {(['search', 'drawer'] as const).map((panel) => {
         const open = panel === 'search' ? searchOpen : menuOpen;
         return (
-          <div key={panel} inert={!open} style={{ display: 'contents' }}>
+          <div key={panel} aria-hidden={!open || undefined} inert={open ? undefined : inertValue} style={{ display: 'contents' }}>
             <Presence initial={false}>
               {open && (
                 <MotionDiv
                   key={panel}
-                  initial={jm.active ? { height: 0, opacity: 0, y: -6 } : false}
-                  animate={{ height: 'auto', opacity: 1, y: 0 }}
-                  exit={{ height: 0, opacity: 0, y: -4 }}
-                  transition={jm.spring('sheet')}
+                  initial={jm.active ? { height: 0, opacity: 0 } : false}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0, transition: { duration: jm.active ? juiceTiming.collapse.duration / 1000 : 0, ease: [0.32, 0, 0.28, 1] } }}
+                  transition={{ duration: jm.active ? juiceTiming.expand.duration / 1000 : 0, ease: [0.32, 0, 0.2, 1] }}
                   style={{ overflow: 'hidden' }}
                 >
                   {panel === 'search' ? searchContent : drawerContent}
@@ -724,7 +725,7 @@ export function SiteFooter({
           </div>
         </div>
 
-        <div className="j-ftr-columns" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 118px), 1fr))' }} role="navigation" aria-label="Footer navigation">
+        <div className="j-ftr-columns" role="navigation" aria-label="Footer navigation">
           {columns.map((col) => (
             <div key={col.title} className="j-ftr-col">
               <span className="j-ftr-col-title">{col.title}</span>
@@ -792,9 +793,7 @@ export function SiteFooter({
                     }}
                   />
                 </div>
-                <button type="submit" className="j-btn" data-variant="primary" data-size="sm" style={{ height: 32 }}>
-                  Subscribe
-                </button>
+                <Button type="submit">Subscribe</Button>
               </form>
             )}
 
@@ -839,7 +838,7 @@ export type CalendarRangePickerProps = {
   className?: string;
 };
 
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 const MONTH_NAMES = [
   'January',
   'February',
@@ -860,73 +859,69 @@ function pad2(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
 }
 
-function toIsoDate(year: number, monthIndex: number, day: number): string {
-  const d = new Date(year, monthIndex, day);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+// Keep local time only for "today". UTC calendar arithmetic avoids DST gaps and the
+// numeric Date constructor's interpretation of years 01–99 as 1901–1999.
+function getTodayIso(): string {
+  const now = new Date();
+  return [String(now.getFullYear()).padStart(4, '0'), pad2(now.getMonth() + 1), pad2(now.getDate())].join('-');
 }
 
-function parseIsoDate(iso: string): { year: number; monthIndex: number; day: number } | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return null;
-  const year = Number(m[1]);
-  const monthIndex = Number(m[2]) - 1;
-  const day = Number(m[3]);
-  const d = new Date(year, monthIndex, day);
-  if (d.getFullYear() !== year || d.getMonth() !== monthIndex || d.getDate() !== day) return null;
-  return { year, monthIndex, day };
+function utcDay(iso: string) {
+  return new Date(iso + 'T00:00:00Z');
+}
+
+function calendarIso(date: Date): string | null {
+  const year = date.getUTCFullYear();
+  return year >= 1 && year <= 9999 ? date.toISOString().slice(0, 10) : null;
+}
+
+function isCalendarDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && calendarIso(utcDay(value)) === value;
+}
+
+function validCalendarRange(range: DateRange | null): DateRange {
+  return {
+    start: isCalendarDay(range?.start) ? range.start : null,
+    end: isCalendarDay(range?.end) ? range.end : null,
+  };
 }
 
 function addDaysIso(iso: string, delta: number): string {
-  const parsed = parseIsoDate(iso);
-  if (!parsed) return iso;
-  return toIsoDate(parsed.year, parsed.monthIndex, parsed.day + delta);
+  const date = utcDay(iso);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return calendarIso(date) ?? (delta < 0 ? '0001-01-01' : '9999-12-31');
 }
 
-function diffDaysInclusive(startIso: string, endIso: string): number {
-  const a = parseIsoDate(startIso);
-  const b = parseIsoDate(endIso);
-  if (!a || !b) return 0;
-  const utcA = Date.UTC(a.year, a.monthIndex, a.day);
-  const utcB = Date.UTC(b.year, b.monthIndex, b.day);
-  return Math.round(Math.abs(utcB - utcA) / 86_400_000) + 1;
+function firstCalendarDay(initialMonth: string | undefined, range: DateRange | undefined, today: string) {
+  const { start, end } = range ? validCalendarRange(range) : { start: addDaysIso(today, -6), end: today };
+  const anchor = range ? start ?? end ?? today : today;
+  const month = initialMonth && isCalendarDay(initialMonth + '-01') ? initialMonth : anchor.slice(0, 7);
+  return [start, end, today].find((iso) => iso?.slice(0, 7) === month) ?? month + '-01';
+}
+
+function moveCalendarMonth(iso: string, delta: number): string | null {
+  const date = utcDay(iso);
+  const day = date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth() + delta + 1, 0);
+  date.setUTCDate(Math.min(day, date.getUTCDate()));
+  return calendarIso(date);
 }
 
 function formatShortDate(iso: string): string {
-  const p = parseIsoDate(iso);
-  if (!p) return iso;
-  const mon = MONTH_SHORT[p.monthIndex] ?? '';
-  return `${mon} ${p.day}`;
+  return MONTH_SHORT[Number(iso.slice(5, 7)) - 1] + ' ' + Number(iso.slice(8));
 }
 
-function getTodayIso(): string {
-  const now = new Date();
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+function buildMonthGrid(month: string) {
+  const first = utcDay(month + '-01');
+  const offset = first.getUTCDay();
+  return Array.from({ length: 6 }, (_, row) =>
+    Array.from({ length: 7 }, (_, col) => {
+      const date = new Date(first);
+      date.setUTCDate(1 - offset + row * 7 + col);
+      return calendarIso(date);
+    }),
+  );
 }
-
-type CalendarCell = {
-  iso: string;
-  day: number;
-  inCurrentMonth: boolean;
-  col: number;
-};
-
-function buildMonthGrid(year: number, monthIndex: number): CalendarCell[] {
-  const firstDayOfWeek = new Date(year, monthIndex, 1).getDay(); // 0 = Sunday
-  const cells: CalendarCell[] = [];
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(year, monthIndex, 1 - firstDayOfWeek + i);
-    const iso = toIsoDate(d.getFullYear(), d.getMonth(), d.getDate());
-    cells.push({
-      iso,
-      day: d.getDate(),
-      inCurrentMonth: d.getFullYear() === year && d.getMonth() === monthIndex,
-      col: i % 7,
-    });
-  }
-  return cells;
-}
-
-type PresetId = 'last-7d' | 'last-14d' | 'this-month';
 
 export function CalendarRangePicker({
   id = 'calendar-range-picker',
@@ -938,190 +933,156 @@ export function CalendarRangePicker({
 }: CalendarRangePickerProps = {}) {
   const { playSound } = useJuice();
   const jm = useJuiceMotion();
-  const todayIso = useMemo(() => getTodayIso(), []);
-
-  const computedDefault = useMemo<DateRange>(() => {
-    if (defaultValue) return defaultValue;
-    return { start: addDaysIso(todayIso, -6), end: todayIso };
-  }, [defaultValue, todayIso]);
-
-  const [range, setRange] = useControllableState<DateRange>({
-    value: controlledValue,
-    defaultValue: computedDefault,
-    onChange,
+  const gridId = useId();
+  const summaryId = gridId + '-summary';
+  // Hydrate the server's calendar even when the browser is on a different local day.
+  const [todayIso, setTodayIso] = useState(() => {
+    const rendered = typeof document !== 'undefined' && document.getElementById(gridId)?.dataset.todayIso;
+    return isCalendarDay(rendered) ? rendered : getTodayIso();
   });
 
-  const initialYM = useMemo(() => {
-    if (initialMonth) {
-      const m = /^(\d{4})-(\d{2})$/.exec(initialMonth);
-      if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return { year: Number(m[1]), monthIndex: Number(m[2]) - 1 };
-    }
-    const anchor = parseIsoDate((defaultValue || controlledValue ? range.start : todayIso) ?? todayIso);
-    if (anchor) return { year: anchor.year, monthIndex: anchor.monthIndex };
-    const now = new Date();
-    return { year: now.getFullYear(), monthIndex: now.getMonth() };
-  }, [controlledValue, defaultValue, initialMonth, range.start, todayIso]);
-
-  const [viewYear, setViewYear] = useState(initialYM.year);
-  const [viewMonth, setViewMonth] = useState(initialYM.monthIndex);
-  const [monthDir, setMonthDir] = useState<1 | -1>(1);
-  const [hoverIso, setHoverIso] = useState<string | null>(null);
-  const [focusedIso, setFocusedIso] = useState<string>(range.start ?? todayIso);
-
-  const dayButtonRefs = useRef(new Map<string, HTMLButtonElement>());
-  const pendingFocusIso = useRef<string | null>(null);
-
-  const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
-
-  useEffect(() => {
-    if (!pendingFocusIso.current) return;
-    const target = pendingFocusIso.current;
-    pendingFocusIso.current = null;
-    dayButtonRefs.current.get(target)?.focus();
-  }, [viewYear, viewMonth, focusedIso]);
-
-  const presets = useMemo((): Array<{ id: PresetId; label: string; range: DateRange }> => {
-    const t = parseIsoDate(todayIso);
-    const monthStart = t ? toIsoDate(t.year, t.monthIndex, 1) : todayIso;
-    const monthEnd = t ? toIsoDate(t.year, t.monthIndex + 1, 0) : todayIso;
+  const presets = useMemo(() => {
+    const last = utcDay(todayIso);
+    last.setUTCMonth(last.getUTCMonth() + 1, 0);
     return [
       { id: 'last-7d', label: 'Last 7d', range: { start: addDaysIso(todayIso, -6), end: todayIso } },
       { id: 'last-14d', label: 'Last 14d', range: { start: addDaysIso(todayIso, -13), end: todayIso } },
-      { id: 'this-month', label: 'This month', range: { start: monthStart, end: monthEnd } },
-    ];
+      { id: 'this-month', label: 'This month', range: { start: todayIso.slice(0, 7) + '-01', end: calendarIso(last) } },
+    ] as const;
   }, [todayIso]);
 
-  const activePreset = useMemo<PresetId | null>(() => {
-    const match = presets.find((p) => p.range.start === range.start && p.range.end === range.end);
-    return match ? match.id : null;
-  }, [presets, range.end, range.start]);
-
-  const jumpToMonth = useCallback(
-    (nextYear: number, nextMonth: number) => {
-      const currentOrdinal = viewYear * 12 + viewMonth;
-      const nextOrdinal = nextYear * 12 + nextMonth;
-      setMonthDir(nextOrdinal >= currentOrdinal ? 1 : -1);
-      setViewYear(nextYear);
-      setViewMonth(nextMonth);
+  // A null value means the untouched default preset. An explicitly cleared range
+  // is an object with both endpoints null, and must stay cleared.
+  const [value, setRange] = useControllableState<DateRange | null>({
+    value: controlledValue,
+    defaultValue: defaultValue ?? null,
+    onChange: (next) => {
+      if (next) onChange?.(next);
     },
-    [viewMonth, viewYear],
-  );
+  });
+  const { start, end } = validCalendarRange(value ?? presets[0].range);
+  const anchor = start ?? end;
+  const picking = !!anchor && !(start && end);
+  const activePreset = presets.find((p) => p.range.start === start && p.range.end === end)?.id ?? null;
+  const dayCount = start && end
+    ? Math.abs(utcDay(end).getTime() - utcDay(start).getTime()) / 86_400_000 + 1
+    : anchor ? 1 : 0;
 
-  const shiftMonth = useCallback(
-    (delta: number) => {
-      const d = new Date(viewYear, viewMonth + delta, 1);
-      setMonthDir(delta >= 0 ? 1 : -1);
-      setViewYear(d.getFullYear());
-      setViewMonth(d.getMonth());
-      playSound('tap');
-    },
-    [playSound, viewMonth, viewYear],
-  );
+  // The tab stop owns the visible month. Moving it never commits a selection.
+  const [cursor, setCursor] = useState(() => firstCalendarDay(initialMonth, controlledValue ?? defaultValue, todayIso));
+  const month = cursor.slice(0, 7);
+  const viewYear = Number(month.slice(0, 4));
+  const viewMonth = Number(month.slice(5));
+  const monthTitle = MONTH_NAMES[viewMonth - 1] + ' ' + month.slice(0, 4);
+  const weeks = useMemo(() => buildMonthGrid(month), [month]);
+  const [preview, setPreview] = useState<string | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const activeDay = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef(false);
+  const latestCursor = useRef(cursor);
 
-  const goToday = useCallback(() => {
-    const t = parseIsoDate(todayIso);
-    if (!t) return;
-    jumpToMonth(t.year, t.monthIndex);
-    setFocusedIso(todayIso);
-    pendingFocusIso.current = todayIso;
-    dayButtonRefs.current.get(todayIso)?.focus();
-    playSound('pop');
-  }, [jumpToMonth, playSound, todayIso]);
+  useIsomorphicLayoutEffect(() => {
+    const local = getTodayIso();
+    if (local === todayIso) return;
+    setTodayIso(local);
+    latestCursor.current = firstCalendarDay(initialMonth, controlledValue ?? defaultValue, local);
+    setCursor(latestCursor.current);
+  }, []);
 
-  const selectDate = useCallback(
-    (iso: string) => {
-      const parsed = parseIsoDate(iso);
-      if (!parsed) return;
-      if (parsed.year !== viewYear || parsed.monthIndex !== viewMonth) {
-        pendingFocusIso.current = iso;
-        jumpToMonth(parsed.year, parsed.monthIndex);
-      }
-      setFocusedIso(iso);
+  useIsomorphicLayoutEffect(() => {
+    if (!pendingFocus.current) return;
+    pendingFocus.current = false;
+    activeDay.current?.focus();
+  }, [cursor]);
 
-      if (!range.start || (range.start && range.end)) {
-        setRange({ start: iso, end: null });
-        playSound('tick');
-        return;
-      }
+  function moveTo(iso: string, focus = false) {
+    const grid = gridRef.current;
+    const focusGrid = focus || !!grid?.contains(grid.ownerDocument.activeElement);
+    // Read the latest target even for consecutive bridge actions in one React batch.
+    latestCursor.current = iso;
+    setPreview(null);
+    setCursor(iso);
+    pendingFocus.current = focusGrid && cursor !== iso;
+    if (focusGrid && cursor === iso) activeDay.current?.focus();
+  }
 
-      if (iso < range.start) {
-        setRange({ start: iso, end: range.start });
-      } else {
-        setRange({ start: range.start, end: iso });
-      }
-      setHoverIso(null);
-      playSound('latch');
-    },
-    [jumpToMonth, playSound, range.end, range.start, setRange, viewMonth, viewYear],
-  );
-
-  const applyPreset = useCallback(
-    (presetId: PresetId) => {
-      const target = presets.find((p) => p.id === presetId);
-      if (!target) return;
-      setRange(target.range);
-      setHoverIso(null);
-      const anchor = parseIsoDate(target.range.start ?? todayIso);
-      if (anchor) {
-        jumpToMonth(anchor.year, anchor.monthIndex);
-        setFocusedIso(target.range.start ?? todayIso);
-      }
-      playSound('pop');
-    },
-    [jumpToMonth, playSound, presets, setRange, todayIso],
-  );
-
-  const clearRange = useCallback(() => {
-    setRange({ start: null, end: null });
-    setHoverIso(null);
+  function shiftMonth(delta: number) {
+    const target = moveCalendarMonth(latestCursor.current, delta);
+    if (!target) return false;
+    moveTo(target);
     playSound('tap');
-  }, [playSound, setRange]);
+  }
 
-  const moveFocusByDays = useCallback(
-    (fromIso: string, delta: number) => {
-      const nextIso = addDaysIso(fromIso, delta);
-      const parsed = parseIsoDate(nextIso);
-      if (!parsed) return;
-      if (parsed.year !== viewYear || parsed.monthIndex !== viewMonth) {
-        jumpToMonth(parsed.year, parsed.monthIndex);
-      }
-      setFocusedIso(nextIso);
-      pendingFocusIso.current = nextIso;
-      playSound('tick');
-    },
-    [jumpToMonth, playSound, viewMonth, viewYear],
-  );
+  function goToday() {
+    moveTo(todayIso, true);
+    playSound('pop');
+  }
 
-  const dayCount = useMemo(() => {
-    if (range.start && range.end) return diffDaysInclusive(range.start, range.end);
-    if (range.start) return 1;
-    return 0;
-  }, [range.end, range.start]);
+  function selectDate(iso: unknown, focus = false) {
+    if (!isCalendarDay(iso)) return false;
+    moveTo(iso, focus);
+    setRange((previous) => {
+      const { start, end } = validCalendarRange(previous);
+      const anchor = start ?? end;
+      if (!anchor || (start && end)) return { start: iso, end: null };
+      return iso < anchor ? { start: iso, end: anchor } : { start: anchor, end: iso };
+    });
+    playSound(picking ? 'latch' : 'tick');
+  }
+
+  function applyPreset(id: unknown) {
+    const presetId = id === '7d' || id === '14d' ? 'last-' + id : id;
+    const preset = presets.find((p) => p.id === presetId);
+    if (!preset) return false;
+    moveTo(preset.range.start);
+    setRange({ ...preset.range });
+    playSound('pop');
+  }
+
+  function clearRange() {
+    setRange({ start: null, end: null });
+    setPreview(null);
+    playSound('tap');
+  }
+
+  function handleDayKey(event: ReactKeyboardEvent<HTMLButtonElement>, iso: string, col: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+    let target: string | null;
+    switch (event.key) {
+      case 'ArrowRight': target = addDaysIso(iso, rtl ? -1 : 1); break;
+      case 'ArrowLeft': target = addDaysIso(iso, rtl ? 1 : -1); break;
+      case 'ArrowUp': target = addDaysIso(iso, -7); break;
+      case 'ArrowDown': target = addDaysIso(iso, 7); break;
+      case 'Home': target = addDaysIso(iso, -col); break;
+      case 'End': target = addDaysIso(iso, 6 - col); break;
+      case 'PageUp': target = moveCalendarMonth(iso, event.shiftKey ? -12 : -1); break;
+      case 'PageDown': target = moveCalendarMonth(iso, event.shiftKey ? 12 : 1); break;
+      default:
+        if (event.key === 'Enter' && event.repeat) event.preventDefault();
+        return;
+    }
+    event.preventDefault();
+    if (!target || target === iso) return;
+    moveTo(target, true);
+    playSound(event.key.startsWith('Page') ? 'tap' : 'tick');
+  }
 
   useJuiceAgentNode(
     id,
     'CalendarRangePicker',
+    { start, end, viewYear, viewMonth, dayCount, activePreset },
     {
-      start: range.start,
-      end: range.end,
-      viewYear,
-      viewMonth: viewMonth + 1,
-      dayCount,
-      activePreset,
-    },
-    {
-      selectDate: (iso?: string) => {
-        if (typeof iso === 'string') selectDate(iso);
-      },
+      selectDate: (iso?: string) => selectDate(iso),
       setRange: (next?: DateRange) => {
-        if (next && ('start' in next || 'end' in next)) {
-          setRange({ start: next.start ?? null, end: next.end ?? null });
-          playSound('latch');
-        }
+        if (!next || typeof next !== 'object' || !('start' in next || 'end' in next)) return false;
+        const { start = null, end = null } = next;
+        if ((start !== null && !isCalendarDay(start)) || (end !== null && !isCalendarDay(end))) return false;
+        setRange({ start, end });
+        setPreview(null);
+        playSound('latch');
       },
-      applyPreset: (presetId?: PresetId) => {
-        if (presetId) applyPreset(presetId);
-      },
+      applyPreset,
       prevMonth: () => shiftMonth(-1),
       nextMonth: () => shiftMonth(1),
       goToday,
@@ -1129,51 +1090,71 @@ export function CalendarRangePicker({
     },
   );
 
-  // Determine visual range including live hover preview while picking end date
-  const previewBounds = useMemo(() => {
-    if (range.start && !range.end && hoverIso) {
-      return range.start <= hoverIso
-        ? { lo: range.start, hi: hoverIso, isPreview: true }
-        : { lo: hoverIso, hi: range.start, isPreview: true };
-    }
-    if (range.start && range.end) {
-      return range.start <= range.end
-        ? { lo: range.start, hi: range.end, isPreview: false }
-        : { lo: range.end, hi: range.start, isPreview: false };
-    }
-    return null;
-  }, [hoverIso, range.end, range.start]);
+  const bound = picking ? preview : end;
+  const lo = anchor && bound && bound < anchor ? bound : anchor;
+  const hi = anchor && bound && bound > anchor ? bound : anchor;
 
-  const monthKey = `${viewYear}-${pad2(viewMonth + 1)}`;
-  const monthTitle = `${MONTH_NAMES[viewMonth] ?? ''} ${viewYear}`;
-  const GridWrap = jm.adapter.div;
+  function renderDay(iso: string | null, col: number) {
+    if (!iso) return <div key={col} role="gridcell" aria-disabled="true" />;
+    const isToday = iso === todayIso;
+    const outside = iso.slice(0, 7) !== month;
+    const selected = iso === start || iso === end;
+    const between = !!lo && !!hi && iso >= lo && iso <= hi;
+    const inRange = between && !picking && !selected;
+    const inPreview = between && picking && !selected;
+    const edge = !selected ? undefined : lo === hi ? 'single' : iso === lo ? 'start' : 'end';
 
-  const summaryText = useMemo(() => {
-    if (range.start && range.end) {
-      const startParsed = parseIsoDate(range.start);
-      const endParsed = parseIsoDate(range.end);
-      const yearSuffix = endParsed ? `, ${endParsed.year}` : '';
-      if (range.start === range.end) return `${formatShortDate(range.start)}${yearSuffix}`;
-      if (startParsed && endParsed && startParsed.year !== endParsed.year) {
-        return `${formatShortDate(range.start)}, ${startParsed.year} – ${formatShortDate(range.end)}, ${endParsed.year}`;
-      }
-      return `${formatShortDate(range.start)} – ${formatShortDate(range.end)}${yearSuffix}`;
-    }
-    if (range.start) {
-      return `${formatShortDate(range.start)} – Pick end date`;
-    }
-    return 'Select start & end date';
-  }, [range.end, range.start]);
+    return (
+      <div key={iso} role="gridcell" aria-selected={selected || inRange}>
+        <button
+          type="button"
+          ref={iso === cursor ? activeDay : undefined}
+          tabIndex={iso === cursor ? 0 : -1}
+          className="j-cal-day"
+          aria-current={isToday ? 'date' : undefined}
+          aria-label={formatShortDate(iso) + ', ' + iso.slice(0, 4) + (isToday ? ', today' : '')}
+          aria-pressed={selected || inRange}
+          data-outside={outside ? 'true' : undefined}
+          data-col={col}
+          data-edge={edge}
+          data-in-range={inRange ? 'true' : undefined}
+          data-preview={inPreview ? 'true' : undefined}
+          data-preview-edge={inPreview && iso === preview ? iso === lo ? 'start' : 'end' : undefined}
+          onPointerMove={(event) => {
+            if (picking && event.pointerType !== 'touch' && preview !== iso) setPreview(iso);
+          }}
+          onFocus={(event) => {
+            if (!outside && cursor !== iso) {
+              latestCursor.current = iso;
+              setCursor(iso);
+            }
+            if (picking && event.currentTarget.matches(':focus-visible')) setPreview(iso);
+          }}
+          onBlur={() => setPreview(null)}
+          onClick={() => selectDate(iso, true)}
+          onKeyDown={(event) => handleDayKey(event, iso, col)}
+        >
+          <span>{Number(iso.slice(8))}</span>
+          {isToday && <span className="j-cal-today-dot" aria-hidden="true" />}
+        </button>
+      </div>
+    );
+  }
 
-  const focusableIso = useMemo(() => {
-    if (cells.some((c) => c.iso === focusedIso)) return focusedIso;
-    if (range.start && cells.some((c) => c.iso === range.start)) return range.start;
-    if (cells.some((c) => c.iso === todayIso)) return todayIso;
-    return cells.find((c) => c.inCurrentMonth)?.iso ?? cells[0]?.iso ?? todayIso;
-  }, [cells, focusedIso, range.start, todayIso]);
+  let summaryText = 'Select start & end date';
+  if (start && end) {
+    const firstYear = start.slice(0, 4);
+    const lastYear = end.slice(0, 4);
+    const last = formatShortDate(end) + ', ' + lastYear;
+    const first = formatShortDate(start) + (firstYear === lastYear ? '' : ', ' + firstYear);
+    summaryText = start === end ? last : first + ' – ' + last;
+  } else if (anchor) {
+    const picked = formatShortDate(anchor) + ', ' + anchor.slice(0, 4);
+    summaryText = start ? picked + ' – Pick end date' : 'Pick start date – ' + picked;
+  }
 
   return (
-    <div id={id} className={clsx('j-slab j-wb-card', className)} data-width="compact">
+    <div id={id} className={clsx('j-slab j-wb-card j-cal', className)} data-width="compact">
       <div className="j-wb-head">
         <span className="j-wb-title">
           <Calendar size={14} aria-hidden="true" style={{ color: 'var(--juice-signal)' }} />
@@ -1181,7 +1162,7 @@ export function CalendarRangePicker({
         </span>
         {dayCount > 0 ? (
           <Badge tone="signal" size="xs">
-            <span className="j-wb-num">
+            <span className="j-wb-num" dir="auto">
               {dayCount} {dayCount === 1 ? 'day' : 'days'}
             </span>
           </Badge>
@@ -1209,19 +1190,21 @@ export function CalendarRangePicker({
         ))}
       </div>
 
-      <div className="j-cal-body" onMouseLeave={() => setHoverIso(null)}>
+      <div className="j-cal-body">
         <div className="j-cal-nav">
-          <span className="j-cal-month-label" aria-live="polite">
+          <span className="j-cal-month-label" aria-live="polite" aria-atomic="true">
             {monthTitle}
           </span>
           <div className="j-cal-nav-controls">
-            <button type="button" className="j-cal-nav-btn" onClick={goToday}>
+            <button type="button" className="j-cal-nav-btn" aria-controls={gridId} onClick={goToday}>
               Today
             </button>
             <button
               type="button"
               className="j-cal-nav-btn"
+              aria-controls={gridId}
               aria-label="Previous month"
+              aria-disabled={month === '0001-01' || undefined}
               onClick={() => shiftMonth(-1)}
             >
               <ChevronLeft size={14} aria-hidden="true" />
@@ -1229,7 +1212,9 @@ export function CalendarRangePicker({
             <button
               type="button"
               className="j-cal-nav-btn"
+              aria-controls={gridId}
               aria-label="Next month"
+              aria-disabled={month === '9999-12' || undefined}
               onClick={() => shiftMonth(1)}
             >
               <ChevronRight size={14} aria-hidden="true" />
@@ -1237,129 +1222,47 @@ export function CalendarRangePicker({
           </div>
         </div>
 
-        <div className="j-cal-weekdays" aria-hidden="true">
-          {WEEKDAYS.map((wd) => (
-            <span key={wd} className="j-cal-weekday">
-              {wd}
-            </span>
+        <div
+          ref={gridRef}
+          id={gridId}
+          data-today-iso={todayIso}
+          className="j-cal-grid"
+          role="grid"
+          aria-label={monthTitle}
+          aria-describedby={summaryId}
+          aria-multiselectable="true"
+          onPointerLeave={() => setPreview(null)}
+        >
+          <div className="j-cal-weekdays" role="row">
+            {WEEKDAYS.map((weekday) => (
+              <span key={weekday} className="j-cal-weekday" role="columnheader" aria-label={weekday}>
+                {weekday.slice(0, 2)}
+              </span>
+            ))}
+          </div>
+          {weeks.map((week) => (
+            <div key={week[0] ?? week[6] ?? 'empty'} className="j-cal-week" role="row">
+              {week.map(renderDay)}
+            </div>
           ))}
         </div>
-
-        <jm.adapter.AnimatePresence initial={false}>
-          <GridWrap
-            key={monthKey}
-            className="j-cal-grid"
-            role="grid"
-            aria-label={monthTitle}
-            initial={jm.active ? { opacity: 0, x: monthDir * 14 } : false}
-            animate={{ opacity: 1, x: 0 }}
-            transition={jm.spring('snappy')}
-          >
-            {cells.map((cell) => {
-              const isToday = cell.iso === todayIso;
-              const isStart = range.start === cell.iso;
-              const isEnd = range.end === cell.iso;
-
-              let edge: 'start' | 'end' | 'single' | undefined;
-              if (isStart && isEnd) edge = 'single';
-              else if (isStart && !range.end && (!previewBounds || previewBounds.lo === previewBounds.hi)) edge = 'single';
-              else if (previewBounds && !previewBounds.isPreview && cell.iso === previewBounds.lo) edge = 'start';
-              else if (previewBounds && !previewBounds.isPreview && cell.iso === previewBounds.hi) edge = 'end';
-              else if (isStart) edge = previewBounds && cell.iso === previewBounds.hi ? 'end' : 'start';
-
-              const inRange = Boolean(
-                previewBounds &&
-                  !previewBounds.isPreview &&
-                  cell.iso > previewBounds.lo &&
-                  cell.iso < previewBounds.hi,
-              );
-              const inPreview = Boolean(
-                previewBounds &&
-                  previewBounds.isPreview &&
-                  cell.iso >= previewBounds.lo &&
-                  cell.iso <= previewBounds.hi &&
-                  !edge,
-              );
-
-              return (
-                <button
-                  key={cell.iso}
-                  ref={(el) => {
-                    if (el) dayButtonRefs.current.set(cell.iso, el);
-                    else dayButtonRefs.current.delete(cell.iso);
-                  }}
-                  type="button"
-                  tabIndex={cell.iso === focusableIso ? 0 : -1}
-                  className="j-cal-day"
-                  aria-current={isToday ? 'date' : undefined}
-                  style={{
-                    transform: 'none',
-                    boxShadow: edge ? 'none' : undefined,
-                    borderTopRightRadius: edge === 'start' && cell.col !== 6 ? 0 : undefined,
-                    borderBottomRightRadius: edge === 'start' && cell.col !== 6 ? 0 : undefined,
-                    borderTopLeftRadius: edge === 'end' && cell.col !== 0 ? 0 : undefined,
-                    borderBottomLeftRadius: edge === 'end' && cell.col !== 0 ? 0 : undefined,
-                  }}
-                  aria-label={`${formatShortDate(cell.iso)}, ${cell.iso.slice(0, 4)}${isToday ? ', today' : ''}`}
-                  aria-pressed={Boolean(edge || inRange)}
-                  data-outside={cell.inCurrentMonth ? undefined : 'true'}
-                  data-col={cell.col}
-                  data-edge={edge}
-                  data-in-range={inRange ? 'true' : undefined}
-                  data-preview={inPreview ? 'true' : undefined}
-                  onMouseEnter={() => {
-                    if (range.start && !range.end) setHoverIso(cell.iso);
-                  }}
-                  onFocus={() => setFocusedIso(cell.iso)}
-                  onClick={() => selectDate(cell.iso)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'ArrowRight') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, 1);
-                    } else if (e.key === 'ArrowLeft') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, -1);
-                    } else if (e.key === 'ArrowDown') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, 7);
-                    } else if (e.key === 'ArrowUp') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, -7);
-                    } else if (e.key === 'Home') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, -cell.col);
-                    } else if (e.key === 'End') {
-                      e.preventDefault();
-                      moveFocusByDays(cell.iso, 6 - cell.col);
-                    } else if (e.key === 'PageUp' || e.key === 'PageDown') {
-                      e.preventDefault();
-                      const delta = e.key === 'PageUp' ? -1 : 1;
-                      const parsed = parseIsoDate(cell.iso)!;
-                      const first = new Date(parsed.year, parsed.monthIndex + delta, 1);
-                      const lastDay = new Date(parsed.year, parsed.monthIndex + delta + 1, 0).getDate();
-                      const target = toIsoDate(first.getFullYear(), first.getMonth(), Math.min(cell.day, lastDay));
-                      pendingFocusIso.current = target;
-                      setFocusedIso(target);
-                      jumpToMonth(first.getFullYear(), first.getMonth());
-                      playSound('tap');
-                    }
-                  }}
-                >
-                  <span>{cell.day}</span>
-                  {isToday && <span className="j-cal-today-dot" aria-hidden="true" />}
-                </button>
-              );
-            })}
-          </GridWrap>
-        </jm.adapter.AnimatePresence>
       </div>
 
       <div className="j-cal-footer">
-        <div className="j-cal-summary">
-          <span className={!range.start ? 'j-cal-summary-empty' : undefined}>{summaryText}</span>
+        <div id={summaryId} className="j-cal-summary" role="status" aria-atomic="true">
+          <span className={!anchor ? 'j-cal-summary-empty' : undefined}>{summaryText}</span>
         </div>
-        {range.start && (
-          <button type="button" className="j-btn" data-variant="ghost" data-size="xs" onClick={clearRange}>
+        {anchor && (
+          <button
+            type="button"
+            className="j-btn"
+            data-variant="ghost"
+            data-size="xs"
+            onClick={() => {
+              clearRange();
+              activeDay.current?.focus();
+            }}
+          >
             Clear
           </button>
         )}
@@ -1430,9 +1333,10 @@ function MultiSelectList({ anchor, surface, children, label, id }: {
   return (
     <jm.adapter.div ref={surface} id={id} role="listbox" aria-label={label} aria-multiselectable="true"
       className="j-msel-list"
-      initial={jm.active ? { opacity: 0, y: -4, scale: 0.985 } : false}
-      animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.985 }}
-      transition={jm.spring('snappy')}
+      initial={jm.active ? floatingEntrance : false}
+      animate={floatingRest}
+      exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
+      transition={jm.spring('sheet', { bounded: true })}
       style={{ position: 'fixed', zIndex: 1002, maxWidth: 'calc(100vw - 16px)', maxHeight: 'min(192px, calc(100dvh - 16px))', boxSizing: 'border-box' }}>
       {children}
     </jm.adapter.div>
@@ -1601,7 +1505,7 @@ export function MultiSelect({
   const TagSpan = jm.adapter.span;
 
   return (
-    <div id={id} ref={rootRef} className={clsx('j-slab j-wb-card', className)} data-width="compact">
+    <div id={id} {...pressEvents} ref={rootRef} className={clsx('j-slab j-wb-card', className)} data-width="compact" data-animate={jm.active ? undefined : 'off'}>
       <div className="j-wb-head">
         <label htmlFor={inputId} className="j-wb-title">
           {label}
@@ -1641,7 +1545,7 @@ export function MultiSelect({
                   <span className="j-msel-tag-label">{opt.label}</span>
                   <button
                     type="button"
-                    className="j-msel-tag-remove"
+                    className="j-msel-tag-remove j-press-icon" data-motion-press="true"
                     aria-label={`Remove ${opt.label}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -1733,7 +1637,7 @@ export function MultiSelect({
           )}
           <button
             type="button"
-            className="j-msel-icon-btn"
+            className="j-msel-icon-btn j-press-row" data-motion-press="true"
             aria-label={open ? 'Collapse options' : 'Expand options'}
             aria-expanded={open}
             onClick={(e) => {
@@ -1743,13 +1647,13 @@ export function MultiSelect({
               playSound(open ? 'tap' : 'pop');
             }}
           >
-            <ChevronDown size={14} aria-hidden="true" className="j-msel-chevron" data-open={open ? 'true' : undefined} />
+            <ChevronDown size={16} aria-hidden="true" className="j-reveal-arrow" />
           </button>
         </div>
       </div>
 
       <JuicePortal>
-        <div inert={!open} style={{ display: 'contents' }}>
+        <div inert={open ? undefined : inertValue} aria-hidden={!open || undefined} style={{ display: 'contents' }}>
           <jm.adapter.AnimatePresence initial={false}>
             {open && <MultiSelectList key="options" anchor={anchorRef} surface={surfaceRef} id={listboxId} label={label}>
               {filtered.length === 0 ? (
@@ -1770,7 +1674,7 @@ export function MultiSelect({
                       role="option"
                       tabIndex={-1}
                       aria-selected={isSelected}
-                      className="j-msel-option"
+                      className="j-msel-option j-press-row"
                       data-selected={isSelected ? 'true' : undefined}
                       data-highlighted={isHighlighted ? 'true' : undefined}
                       onMouseEnter={() => setHighlightedIndex(idx)}
@@ -2003,7 +1907,7 @@ export function StepWizard({
   const cleanSlug = data.workspaceName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'workspace';
 
   return (
-    <div id={id} className={clsx('j-slab j-wb-card', className)}>
+    <div id={id} {...pressEvents} className={clsx('j-slab j-wb-card', className)} data-animate={jm.active ? undefined : 'off'}>
       <div className="j-wb-head">
         <span className="j-wb-title">{title}</span>
         <span className="j-wb-sub">
@@ -2017,7 +1921,7 @@ export function StepWizard({
             className="j-wiz-rail-fill"
             initial={false}
             animate={{ width: `${progressPct}%` }}
-            transition={jm.spring('tactile')}
+            transition={jm.spring('tactile', { bounded: true })}
             style={{ transition: 'none' }}
           />
         </div>
@@ -2064,8 +1968,8 @@ export function StepWizard({
                     <Check size={16} strokeWidth={2.5} />
                   </span>
                   <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600 }}>Workspace ready</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>
+                    <div style={{ font: 'var(--juice-type-item)' }}>Workspace ready</div>
+                    <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>
                       Provisioned in {regionLabel} · {data.environment}
                     </div>
                   </div>
@@ -2239,37 +2143,24 @@ export function StepWizard({
       <div className="j-wiz-footer">
         {completed ? (
           <>
-            <button type="button" className="j-btn" data-variant="ghost" data-size="sm" onClick={handleBack}>
-              Edit
-            </button>
-            <button type="button" className="j-btn" data-variant="secondary" data-size="sm" onClick={handleReset}>
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>Start over</span>
-            </button>
+            <Button variant="ghost" size="sm" onClick={handleBack}>Edit</Button>
+            <Button variant="secondary" leftIcon={<RotateCcw size={13} aria-hidden="true" />} onClick={handleReset}>
+              Start over
+            </Button>
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className="j-btn"
-              data-variant="ghost"
-              data-size="sm"
-              disabled={step === 0}
-              onClick={handleBack}
-            >
+            <Button variant="ghost" size="sm" disabled={step === 0} onClick={handleBack}>
               Back
-            </button>
+            </Button>
             <div className="j-wiz-footer-actions">
-              <button
-                type="button"
-                className="j-btn"
-                data-variant={step === 2 ? 'signal' : 'primary'}
-                data-size="sm"
+              <Button
+                variant={step === 2 ? 'signal' : 'primary'}
                 onClick={handleNext}
+                rightIcon={step < 2 && <ArrowRight size={13} aria-hidden="true" />}
               >
                 <span>{step === 2 ? 'Complete setup' : 'Continue'}</span>
-                {step < 2 && <ArrowRight size={13} aria-hidden="true" />}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -2614,7 +2505,7 @@ export function Carousel({
                 {isActive ? (
                   <jm.adapter.span className="j-car-dot-pill"
                     layoutId={jm.active ? `j-car-dot-${dotGroupId}` : undefined}
-                    transition={jm.spring('tactile')}
+                    transition={jm.spring('tactile', { bounded: true })}
                     style={{ width: 22, background: 'var(--juice-signal)', transition: 'none' }} />
                 ) : <span className="j-car-dot-pill" />}
               </button>

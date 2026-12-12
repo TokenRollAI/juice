@@ -1,115 +1,22 @@
-import { useState, type ReactNode } from 'react';
-import {
-  AccordionKit,
-  ActivityTimeline,
-  AdaptiveToolbarKit,
-  AgentMemoryStore,
-  AgentPlanChecklist,
-  AlertDialogKit,
-  AlertProgress,
-  AreaChart,
-  ArtifactCanvas,
-  AspectRatioKit,
-  AudioWaveTrim,
-  AutocompleteKit,
-  AvatarProfile,
-  BackgroundTaskMenu,
-  Badge,
-  BreadcrumbDropdownBar,
-  ButtonKit,
-  CalendarRangePicker,
-  Carousel,
-  CheckboxGroupKit,
-  ChoiceCards,
-  CodeDiffReveal,
-  CollapsibleRangeKit,
-  CommandPalette,
-  CommentThread,
-  Composer,
-  ContextBudgetMeter,
-  ContextMenuKit,
-  CopySnippetFlash,
-  DataGrid,
-  DialogModal,
-  DraggableSnapOrb,
-  DrawerSheet,
-  DropdownMenuKit,
-  DynamicIsland,
-  EmptyStateCard,
-  FieldsetFormKit,
-  FileDropzone,
-  FilterBar,
-  FloatingInspectorSheet,
-  FloatingPopoverKit,
-  GroundedAnswer,
-  HoverPreviewList,
-  IdleFullscreenPill,
-  InputFields,
-  MaskedSecretManager,
-  McpServerRoster,
-  MediaTransportDock,
-  MenubarKit,
-  MessageBranchThread,
-  MeterProgressKit,
-  MetricRibbon,
-  ModelArenaCompare,
-  ModelEffortPicker,
-  MorphCard,
-  MultiSelect,
-  NavigationMenuKit,
-  NavPagination,
-  NotificationCenter,
-  NumberScrubFieldKit,
-  OtpField,
-  PassStrength,
-  PopoverTooltipKit,
-  PreviewCardKit,
-  RadialDial,
-  RangeNumberKit,
-  RateLimitBanner,
-  ResizableSplit,
-  RichTextEditor,
-  RollingNumber,
-  ScrollAreaKit,
-  ScrubPanel,
-  SelectCombobox,
-  SelectionToolbar,
-  SettingsRows,
-  SiteFooter,
-  SiteHeader,
-  SkeletonMorph,
-  SlashMentionComposer,
-  SlideConfirm,
-  SplitCompare,
-  StateButton,
-  StepWizard,
-  SubagentSwarmBoard,
-  SwatchPreviewMatrix,
-  SwipeCard,
-  TabsMorph,
-  TagCalendarKit,
-  TerminalStreamCard,
-  ThinkingMorph,
-  TimeSlotPicker,
-  ToastStack,
-  ToggleToolbarKit,
-  ToolApprovalGate,
-  TransferList,
-  TreeExplorer,
-  VisionRegionAsk,
-  VoiceOrbSession,
-  AgentTrace,
-  AppSidebar,
-  BeamCard,
-  InputButtonGroupKit,
-  Questionnaire,
-  RatingCard,
-  SortableList,
-  ThinkingOrbShowcase,
-  VoiceGlowCard,
-  VoiceWordsCaption,
-  WorkingArcShowcase,
-} from '@tokenroll/juice';
+import NotificationCenterExample from './studio/notification-center.tsx?raw';
+import QuickActionsExample from './studio/quick-actions.tsx?raw';
+import StreamingTextExample from './studio/streaming-text.tsx?raw';
+import WheelPickerExample from './studio/wheel-picker.tsx?raw';
+import DurationPickerExample from './studio/duration-picker.tsx?raw';
+import ToastStackExample from './studio/toast-stack.tsx?raw';
+import SwipeCardExample from './studio/swipe-card.tsx?raw';
+import ComposerExample from './studio/composer.tsx?raw';
+import NotificationBellExample from './studio/notification-bell.tsx?raw';
+import NotificationBadgeExample from './studio/notification-badge.tsx?raw';
+import ReactionButtonExample from './studio/reaction-button.tsx?raw';
+import ReactionBarExample from './studio/reaction-bar.tsx?raw';
+import ProgressButtonExample from './studio/progress-button.tsx?raw';
+import HoldToConfirmExample from './studio/hold-to-confirm.tsx?raw';
+import MetricCardExample from './studio/metric-card.tsx?raw';
+import TrendChartExample from './studio/trend-chart.tsx?raw';
+import AgentRunExample from './studio/agent-run.tsx?raw';
+import RunTimelineExample from './studio/run-timeline.tsx?raw';
+import RunCheckpointExample from './studio/run-checkpoint.tsx?raw';
 
 export type GestureCategory = 'all' | 'foundation' | 'ai' | 'press' | 'drag' | 'hover' | 'workspace';
 
@@ -118,26 +25,247 @@ export type CodeTab = 'react' | 'vue';
 export type BlockSpec = {
   id: string;
   demoId?: string;
-  source: { symbol: keyof typeof import('@tokenroll/juice'); module: string };
+  source: { symbol: keyof typeof import('./block-view.tsx').views; module: string };
   name: string;
   gesture: Exclude<GestureCategory, 'all'>;
   gestureLabel: string;
+  /** A short task for the gallery. Keep full instructions in the detail view. */
+  caption: string;
   summary: string;
   agentActions: Array<{ label: string; action: string; payload?: unknown }>;
   /** JSX fragment (literal props only) or a complete self-contained module starting with 'use client' / import. */
   reactCode: string;
   vueCode?: string;
-  render: () => ReactNode;
 };
 
-/** @deprecated Use buildVueExampleCode(entry) from component-meta.ts. */
-export function deriveVueSnippet(block: BlockSpec): string {
-  return block.vueCode ?? '';
-}
-
 export const BLOCK_CATALOG: BlockSpec[] = [
+  {
+    id: 'quick-actions',
+    source: { symbol: 'QuickActions', module: 'components-actions' },
+    name: 'QuickActions',
+    gesture: 'press',
+    gestureLabel: 'Quick actions · Quick actions',
+    caption: 'Pin, save or mute a release from one menu.',
+    summary: 'Open the actions beside the release notes. Pin, save or mute the update without leaving the page.',
+    agentActions: [
+      { label: 'Open actions', action: 'setOpen', payload: true },
+      { label: 'Pin this release', action: 'activate', payload: 'pin' },
+      { label: 'Save this release', action: 'activate', payload: 'save' },
+      { label: 'Mute updates', action: 'activate', payload: 'mute' },
+    ],
+    reactCode: QuickActionsExample,
+  },
+  {
+    id: 'streaming-text',
+    source: { symbol: 'StreamingText', module: 'components-stream' },
+    name: 'StreamingText',
+    gesture: 'ai',
+    gestureLabel: 'Streaming responses · Streaming text',
+    caption: 'Pause a reply and resume where you left off.',
+    summary: 'Read an answer as it arrives. Pause, scroll back and reconnect from the same place.',
+    agentActions: [
+      { label: 'Play from start', action: 'restart' },
+      { label: 'Pause text', action: 'pause' },
+      { label: 'Resume text', action: 'resume' },
+      { label: 'Simulate disconnect', action: 'disconnect' },
+      { label: 'Retry connection', action: 'retry' },
+      { label: 'Stop text', action: 'stop' },
+    ],
+    reactCode: StreamingTextExample,
+  },
+  {
+    id: 'wheel-picker',
+    source: { symbol: 'WheelPicker', module: 'components-wheel' },
+    name: 'WheelPicker',
+    gesture: 'drag',
+    gestureLabel: 'Duration and wheel input · Wheel picker',
+    caption: 'Scroll, drag or type an exact number.',
+    summary: 'Drag or scroll through the values. Use the arrow keys for a single step, or type a precise number.',
+    agentActions: [
+      { label: 'Choose 36', action: 'setValue', payload: 36 },
+      { label: 'Step up', action: 'increment' },
+      { label: 'Step down', action: 'decrement' },
+    ],
+    reactCode: WheelPickerExample,
+  },
+  {
+    id: 'duration-picker',
+    source: { symbol: 'DurationPicker', module: 'components-wheel' },
+    name: 'DurationPicker',
+    gesture: 'drag',
+    gestureLabel: 'Duration and wheel input · Duration picker',
+    caption: 'Set hours and minutes on two linked wheels.',
+    summary: 'Pick a duration in hours and minutes. Move past 55 minutes to roll into the next hour.',
+    agentActions: [
+      { label: 'Set 2 h 5 min', action: 'setValue', payload: 125 },
+      { label: 'Add a step', action: 'increment' },
+      { label: 'Subtract a step', action: 'decrement' },
+    ],
+    reactCode: DurationPickerExample,
+  },
+  {
+    id: 'notification-bell',
+    source: { symbol: 'NotificationBell', module: 'components-inbox' },
+    name: 'NotificationBell',
+    gesture: 'press',
+    gestureLabel: 'Notifications · Notification bell',
+    caption: 'Mute alerts and keep the unread count.',
+    summary: 'Add a notification or read one. Tap the bell to mute it without losing the unread count.',
+    agentActions: [
+      { label: 'Add one', action: 'add' },
+      { label: 'Read one', action: 'read' },
+      { label: 'Clear all', action: 'clear' },
+      { label: 'Toggle mute', action: 'toggleMute' },
+    ],
+    reactCode: NotificationBellExample,
+  },
+  {
+    id: 'notification-badge',
+    source: { symbol: 'NotificationBadge', module: 'components-inbox' },
+    name: 'NotificationBadge',
+    gesture: 'press',
+    gestureLabel: 'Notifications · Notification badge',
+    caption: 'Watch the count roll past 99 and clear it.',
+    summary: 'Add a message to see the count roll past 99. Open the inbox to clear it.',
+    agentActions: [
+      { label: 'Increase count', action: 'add' },
+      { label: 'Clear count', action: 'clear' },
+    ],
+    reactCode: NotificationBadgeExample,
+  },
+  {
+    id: 'reaction-button',
+    source: { symbol: 'ReactionButton', module: 'components-delight' },
+    name: 'ReactionButton',
+    gesture: 'press',
+    gestureLabel: 'Actions · Reaction button',
+    caption: 'React to a post or take it back.',
+    summary: 'React to a post and take it back. The icon and total respond together.',
+    agentActions: [
+      { label: 'Toggle reaction', action: 'toggle' },
+    ],
+    reactCode: ReactionButtonExample,
+  },
+  {
+    id: 'reaction-bar',
+    source: { symbol: 'ReactionBar', module: 'components-delight' },
+    name: 'ReactionBar',
+    gesture: 'press',
+    gestureLabel: 'Actions · Reaction bar',
+    caption: 'Pick an emoji and see the count change.',
+    summary: 'Add or remove a reaction. Open the picker to choose another with the arrow keys.',
+    agentActions: [
+      { label: 'Toggle love', action: 'toggle', payload: 'heart' },
+      { label: 'Open picker', action: 'setOpen', payload: true },
+      { label: 'Toggle spark', action: 'toggle', payload: 'spark' },
+    ],
+    reactCode: ReactionBarExample,
+  },
+  {
+    id: 'progress-button',
+    source: { symbol: 'ProgressButton', module: 'components-delight' },
+    name: 'ProgressButton',
+    gesture: 'press',
+    gestureLabel: 'Actions · Progress button',
+    caption: 'Track an export, cancel it or download the file.',
+    summary: 'Prepare a Markdown export in batches. Cancel while it runs, then try again and download the finished file.',
+    agentActions: [
+      { label: 'Start export', action: 'start' },
+      { label: 'Cancel export', action: 'cancel' },
+    ],
+    reactCode: ProgressButtonExample,
+  },
+  {
+    id: 'hold-to-confirm',
+    source: { symbol: 'HoldToConfirm', module: 'components-delight' },
+    name: 'HoldToConfirm',
+    gesture: 'press',
+    gestureLabel: 'Actions · Hold to confirm',
+    caption: 'Hold to archive a draft. Release early to cancel.',
+    summary: 'Hold to archive, release early to cancel, or use the keyboard. You can restore the draft afterwards.',
+    agentActions: [
+      { label: 'Archive locally', action: 'confirm' },
+      { label: 'Restore', action: 'undo' },
+    ],
+    reactCode: HoldToConfirmExample,
+  },
+  {
+    id: 'metric-card',
+    source: { symbol: 'MetricCard', module: 'components-workspace' },
+    name: 'MetricCard',
+    gesture: 'workspace',
+    gestureLabel: 'Analytics · Metric card',
+    caption: 'Compare this week’s reads with last week’s.',
+    summary: 'Explore daily reads and reveal the exact change from last week.',
+    agentActions: [
+      { label: 'Show comparison', action: 'setSelected', payload: true },
+      { label: 'Hide comparison', action: 'setSelected', payload: false },
+    ],
+    reactCode: MetricCardExample,
+  },
+  {
+    id: 'trend-chart',
+    source: { symbol: 'TrendChart', module: 'components-workspace' },
+    name: 'TrendChart',
+    gesture: 'workspace',
+    gestureLabel: 'Analytics · Trend chart',
+    caption: 'Select a date range and inspect it in a table.',
+    summary: 'Select one day or drag across several. Switch to a table to inspect the same values by keyboard.',
+    agentActions: [
+      { label: 'Focus Tue–Thu', action: 'selectRange', payload: [1, 3] },
+      { label: 'Show table', action: 'setView', payload: 'table' },
+      { label: 'Show chart', action: 'setView', payload: 'chart' },
+      { label: 'Clear selection', action: 'clearSelection' },
+    ],
+    reactCode: TrendChartExample,
+  },
+  {
+    id: 'agent-run',
+    source: { symbol: 'AgentRun', module: 'components-agent' },
+    name: 'AgentRun',
+    gesture: 'ai',
+    gestureLabel: 'Agent activity · Agent run',
+    caption: 'Pause a run without losing completed steps.',
+    summary: 'Resume a paused run, check how far it got and pause without losing completed steps.',
+    agentActions: [
+      { label: 'Resume', action: 'resume' },
+      { label: 'Pause', action: 'pause' },
+      { label: 'Restart', action: 'restart' },
+    ],
+    reactCode: AgentRunExample,
+  },
+  {
+    id: 'run-timeline',
+    source: { symbol: 'RunTimeline', module: 'components-agent' },
+    name: 'RunTimeline',
+    gesture: 'ai',
+    gestureLabel: 'Agent activity · Run timeline',
+    caption: 'Open a step to check its inputs and sources.',
+    summary: 'Open a step to inspect its inputs and evidence without losing your place in the run.',
+    agentActions: [
+      { label: 'Inspect sources', action: 'toggle', payload: 'read' },
+      { label: 'Inspect group', action: 'toggle', payload: 'group' },
+      { label: 'Inspect review', action: 'toggle', payload: 'review' },
+    ],
+    reactCode: RunTimelineExample,
+  },
+  {
+    id: 'run-checkpoint',
+    source: { symbol: 'RunCheckpoint', module: 'components-agent' },
+    name: 'RunCheckpoint',
+    gesture: 'ai',
+    gestureLabel: 'Agent activity · Run checkpoint',
+    caption: 'Review options before an agent continues.',
+    summary: 'Review the options and choose a time period before the next step.',
+    agentActions: [
+      { label: 'Choose this month', action: 'select', payload: 'month' },
+      { label: 'Choose this week', action: 'select', payload: 'week' },
+      { label: 'Toggle details', action: 'toggle' },
+    ],
+    reactCode: RunCheckpointExample,
+  },
   // ═══════════════════════════════════════════════════════════════════════
-  // I. Everyday Foundation UI Components (16 Complete Families)
+  // I. Everyday controls
   // ═══════════════════════════════════════════════════════════════════════
   {
     id: 'button-kit',
@@ -145,30 +273,36 @@ export const BLOCK_CATALOG: BlockSpec[] = [
     name: 'ButtonKit',
     gesture: 'foundation',
     gestureLabel: 'Buttons · Variants & Sizes',
-    summary: 'Primary, signal, secondary, outline, ghost, danger and link buttons in four sizes, with a loading state that keeps the label readable.',
+    caption: 'Save an article and try the loading state.',
+    summary: 'Tap to save an article. Tap again to remove it. Try all seven styles and four sizes, or turn on loading to see how the button handles a pending action.',
     agentActions: [
-      { label: 'Variant: Primary', action: 'setVariant', payload: 'primary' },
-      { label: 'Variant: Danger', action: 'setVariant', payload: 'danger' },
-      { label: 'Toggle Loading', action: 'toggleLoading' },
-      { label: 'Trigger Press', action: 'triggerPress' },
+      { label: 'Toggle bookmark', action: 'triggerPress' },
+      { label: 'Use signal', action: 'setVariant', payload: 'signal' },
+      { label: 'Use large size', action: 'setSize', payload: 'lg' },
+      { label: 'Toggle loading', action: 'toggleLoading' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `'use client';
+
+import '@tokenroll/juice/styles.css';
+import { useState } from 'react';
 import { Button } from '@tokenroll/juice';
 
 export default function Example() {
+  const [saved, setSaved] = useState(false);
+
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      <Button variant="primary">Deploy</Button>
-      <Button variant="signal">Publish</Button>
-      <Button variant="secondary">Preview</Button>
-      <Button variant="outline">Share</Button>
-      <Button variant="ghost">Cancel</Button>
-      <Button variant="danger" size="sm">Delete</Button>
-      <Button variant="primary" loading>Deploying</Button>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      <Button
+        variant="secondary"
+        pressed={saved}
+        onClick={() => setSaved(current => !current)}
+      >
+        Save article
+      </Button>
+      <span role="status">{saved ? 'In your reading list' : 'Not saved'}</span>
     </div>
   );
 }`,
-    render: () => <ButtonKit id="button-kit" />,
   },
   {
     id: 'input-fields',
@@ -176,6 +310,7 @@ export default function Example() {
     name: 'InputFields',
     gesture: 'foundation',
     gestureLabel: 'Forms · Text Input',
+    caption: 'Enter a value, check it and clear it in place.',
     summary: 'Labelled text field with inline validation, hint text, prefix/suffix slots and a clear button.',
     agentActions: [
       { label: 'Trigger Validation Error', action: 'triggerError' },
@@ -184,7 +319,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { TextField } from '@tokenroll/juice';
 
@@ -205,7 +340,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <InputFields id="input-fields" />,
   },
   {
     id: 'select-combobox',
@@ -213,6 +347,7 @@ export default function Example() {
     name: 'SelectCombobox',
     gesture: 'foundation',
     gestureLabel: 'Forms · Searchable Select',
+    caption: 'Filter a list and choose one result.',
     summary: 'Searchable single-value select with keyboard navigation, type-to-filter and an empty state.',
     agentActions: [
       { label: 'Filter "Tokyo"', action: 'filterQuery', payload: 'Tokyo' },
@@ -221,7 +356,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Select } from '@tokenroll/juice';
 
@@ -243,7 +378,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <SelectCombobox id="select-combobox" />,
   },
   {
     id: 'choice-cards',
@@ -251,6 +385,7 @@ export default function Example() {
     name: 'ChoiceCards',
     gesture: 'foundation',
     gestureLabel: 'Forms · Radio & Checkbox',
+    caption: 'Choose a plan and add optional features.',
     summary: 'Selectable plan cards built on RadioCard, paired with add-on checkboxes.',
     agentActions: [
       { label: 'Plan: Pro ($20)', action: 'selectPlan', payload: 'pro' },
@@ -260,7 +395,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Checkbox, RadioCard } from '@tokenroll/juice';
 
@@ -289,7 +424,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <ChoiceCards id="choice-cards" />,
   },
   {
     id: 'range-number-kit',
@@ -297,6 +431,7 @@ export default function Example() {
     name: 'RangeNumberKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Stepper & Slider',
+    caption: 'Drag a slider or type the exact value.',
     summary: 'Number field with −/+ steppers paired with a draggable, keyboard-friendly slider.',
     agentActions: [
       { label: 'Instances → 16', action: 'setInstances', payload: 16 },
@@ -305,7 +440,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { NumberField, Slider } from '@tokenroll/juice';
 
@@ -320,7 +455,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <RangeNumberKit id="range-number-kit" />,
   },
   {
     id: 'tag-calendar-kit',
@@ -328,6 +462,7 @@ export default function Example() {
     name: 'TagCalendarKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Tags & Dates',
+    caption: 'Add tags and select a range of dates.',
     summary: 'Removable tag chips with an inline add input, plus a compact week strip for picking a date range.',
     agentActions: [
       { label: '+ Add Tag "cloudflare"', action: 'addTag', payload: 'cloudflare' },
@@ -336,7 +471,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Tag, TextField } from '@tokenroll/juice';
 
@@ -370,7 +505,46 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <TagCalendarKit id="tag-calendar-kit" />,
+  },
+  {
+    id:'segmented-control',
+    source:{symbol:'SegmentedControl',module:'components'},
+    name:'SegmentedControl',
+    gesture:'foundation',
+    gestureLabel:'Selection · Time period',
+    caption: 'Switch between day, week and month.',
+    summary:'Choose one time range. Reverse direction mid-slide or use the arrow keys to move between options.',
+    agentActions:[
+      {label:'View month',action:'select',payload:'month'},
+      {label:'View week',action:'select',payload:'week'},
+      {label:'View day',action:'select',payload:'day'},
+    ],
+    reactCode: `'use client';
+
+import '@tokenroll/juice/styles.css';
+import { useState } from 'react';
+import { SegmentedControl } from '@tokenroll/juice';
+
+const periods = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const;
+
+export default function Example() {
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
+  return (
+    <SegmentedControl
+      id="segmented-control"
+      role="group"
+      aria-label="Time period"
+      options={periods}
+      value={period}
+      onChange={setPeriod}
+      spring="bouncy"
+    />
+  );
+}`,
   },
   {
     id: 'settings-rows',
@@ -378,6 +552,7 @@ export default function Example() {
     name: 'SettingsRows',
     gesture: 'foundation',
     gestureLabel: 'Forms · Switch Rows',
+    caption: 'Toggle settings and count active options.',
     summary: 'Dense settings list built from Switch rows with a live count of enabled options.',
     agentActions: [
       { label: 'Toggle Preview Comments', action: 'toggleSetting', payload: 'preview-comments' },
@@ -385,7 +560,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Switch } from '@tokenroll/juice';
 
@@ -411,7 +586,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <SettingsRows id="settings-rows" />,
   },
   {
     id: 'file-dropzone',
@@ -419,13 +593,13 @@ export default function Example() {
     name: 'FileDropzone',
     gesture: 'foundation',
     gestureLabel: 'Forms · File Upload',
+    caption: 'Drop files and track each upload.',
     summary: 'Drag-and-drop uploader with per-file progress, size labels and remove actions.',
     agentActions: [
       { label: 'Simulate Upload', action: 'simulateUpload' },
       { label: 'Clear Files', action: 'clearFiles' },
     ],
     reactCode: `<FileDropzone />`,
-    render: () => <FileDropzone id="file-dropzone" />,
   },
   {
     id: 'dialog-modal',
@@ -433,6 +607,7 @@ export default function Example() {
     name: 'DialogModal',
     gesture: 'foundation',
     gestureLabel: 'Overlays · Modal Dialog',
+    caption: 'Archive a project or return to the page.',
     summary: 'Modal dialog with backdrop, focus trap, Escape to close and focus returned to the trigger.',
     agentActions: [
       { label: 'Confirm Archive', action: 'confirmArchive' },
@@ -441,42 +616,43 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
+import { useState } from 'react';
 import { Button, Dialog } from '@tokenroll/juice';
 
 export default function Example() {
-  const archiveProject = () => {
-    // Call your API here.
-  };
+  const [archived, setArchived] = useState(false);
 
   return (
-    <Dialog.Root>
-      <Dialog.Trigger asChild>
-        <Button variant="secondary">Archive project</Button>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay />
-        <Dialog.Content>
-          <Dialog.Header>
-            <Dialog.Title>Archive this project?</Dialog.Title>
-            <Dialog.Description>
-              Deployments stop and the project becomes read-only. You can restore it later.
-            </Dialog.Description>
-          </Dialog.Header>
-          <Dialog.Footer>
-            <Dialog.Close asChild>
-              <Button variant="ghost">Cancel</Button>
-            </Dialog.Close>
-            <Dialog.Close asChild>
-              <Button variant="danger" onClick={archiveProject}>Archive</Button>
-            </Dialog.Close>
-          </Dialog.Footer>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <>
+      <Dialog.Root>
+        <Dialog.Trigger asChild>
+          <Button variant="secondary">Archive project</Button>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay />
+          <Dialog.Content>
+            <Dialog.Header>
+              <Dialog.Title>Archive this project?</Dialog.Title>
+              <Dialog.Description>
+                Deployments stop and the project becomes read-only. You can restore it later.
+              </Dialog.Description>
+            </Dialog.Header>
+            <Dialog.Footer>
+              <Dialog.Close asChild>
+                <Button variant="ghost">Cancel</Button>
+              </Dialog.Close>
+              <Dialog.Close asChild>
+                <Button variant="danger" onClick={() => setArchived(true)}>Archive</Button>
+              </Dialog.Close>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      {archived && <p role="status">Project archived.</p>}
+    </>
   );
 }`,
-    render: () => <DialogModal id="dialog-modal" />,
   },
   {
     id: 'dropdown-menu-kit',
@@ -485,6 +661,7 @@ export default function Example() {
     name: 'DropdownMenuKit',
     gesture: 'foundation',
     gestureLabel: 'Overlays · Dropdown Menu',
+    caption: 'Toggle menu options with the keyboard.',
     summary: 'Keyboard-navigable dropdown menu with checkable items, shortcut hints and a destructive action.',
     agentActions: [
       { label: 'Toggle Grid Guides', action: 'toggleGuides' },
@@ -493,37 +670,40 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, DropdownMenu } from '@tokenroll/juice';
 
 export default function Example() {
   const [showGrid, setShowGrid] = useState(true);
+  const [status, setStatus] = useState('');
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <Button variant="secondary">Edit</Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content>
-          <DropdownMenu.Item onSelect={() => console.log('duplicate')}>
-            Duplicate
-            <DropdownMenu.Shortcut>⌘D</DropdownMenu.Shortcut>
-          </DropdownMenu.Item>
-          <DropdownMenu.CheckboxItem checked={showGrid} onCheckedChange={setShowGrid}>
-            Show grid
-          </DropdownMenu.CheckboxItem>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item tone="danger" onSelect={() => console.log('delete')}>
-            Delete
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    <>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <Button variant="secondary">Edit</Button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content>
+            <DropdownMenu.Item onSelect={() => setStatus('Draft duplicated.')}>
+              Duplicate
+              <DropdownMenu.Shortcut>⌘D</DropdownMenu.Shortcut>
+            </DropdownMenu.Item>
+            <DropdownMenu.CheckboxItem checked={showGrid} onCheckedChange={setShowGrid}>
+              Show grid
+            </DropdownMenu.CheckboxItem>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item tone="danger" onSelect={() => setStatus('Draft deleted.')}>
+              Delete
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      {status && <p role="status">{status}</p>}
+    </>
   );
 }`,
-    render: () => <DropdownMenuKit id="dropdown-menu" />,
   },
   {
     id: 'popover-tooltip-kit',
@@ -532,6 +712,7 @@ export default function Example() {
     name: 'PopoverTooltipKit',
     gesture: 'foundation',
     gestureLabel: 'Overlays · Popover & Tooltip',
+    caption: 'Set link permissions and copy a share link.',
     summary: 'Share popover with a public-link switch, role picker and copy button, plus a tooltip with a shortcut hint.',
     agentActions: [
       { label: 'Toggle Public Link', action: 'togglePublic' },
@@ -540,7 +721,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, Popover, Switch, Tooltip } from '@tokenroll/juice';
 
@@ -568,7 +749,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <PopoverTooltipKit id="popover-tooltip" />,
   },
   {
     id: 'accordion-kit',
@@ -576,13 +756,14 @@ export default function Example() {
     name: 'AccordionKit',
     gesture: 'foundation',
     gestureLabel: 'Layout · Accordion',
+    caption: 'Open one section or expand them all.',
     summary: 'Disclosure accordion with single or multiple open items and an expand/collapse-all action.',
     agentActions: [
       { label: 'Open second item', action: 'openItem', payload: 'audio' },
       { label: 'Open third item', action: 'openItem', payload: 'bridge' },
       { label: 'Toggle All Items', action: 'toggleAll' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Accordion } from '@tokenroll/juice';
 
 const faqs = [
@@ -605,7 +786,6 @@ export default function Example() {
     </Accordion.Root>
   );
 }`,
-    render: () => <AccordionKit id="accordion-kit" />,
   },
   {
     id: 'nav-pagination',
@@ -613,6 +793,7 @@ export default function Example() {
     name: 'NavPagination',
     gesture: 'foundation',
     gestureLabel: 'Navigation · Breadcrumbs & Pagination',
+    caption: 'Follow a path and step through results.',
     summary: 'Clickable breadcrumb trail paired with a pagination bar and an item range readout.',
     agentActions: [
       { label: 'Next Page →', action: 'nextPage' },
@@ -621,7 +802,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Breadcrumbs, Pagination } from '@tokenroll/juice';
 
@@ -635,7 +816,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <NavPagination id="nav-pagination" />,
   },
   {
     id: 'alert-progress',
@@ -643,13 +823,14 @@ export default function Example() {
     name: 'AlertProgress',
     gesture: 'foundation',
     gestureLabel: 'Feedback · Alert & Progress',
+    caption: 'See when storage use triggers a warning.',
     summary: 'Storage quota bar that switches its alert from OK to warning to critical as usage grows.',
     agentActions: [
       { label: 'Normal Quota (66%)', action: 'setUsage', payload: 66 },
       { label: 'Warning Quota (84%)', action: 'setUsage', payload: 84 },
       { label: 'Critical Quota (95%)', action: 'setUsage', payload: 95 },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Alert, Progress } from '@tokenroll/juice';
 
 const usage = 84;
@@ -664,7 +845,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <AlertProgress id="alert-progress" />,
   },
   {
     id: 'avatar-profile',
@@ -672,13 +852,14 @@ export default function Example() {
     name: 'AvatarProfile',
     gesture: 'foundation',
     gestureLabel: 'Data · Avatars',
+    caption: 'Check who is online and assign a reviewer.',
     summary: 'Overlapping avatar stack with member selection, presence status and reviewer assignment.',
     agentActions: [
       { label: 'Select RF', action: 'selectMember', payload: 'RF' },
       { label: 'Select EK', action: 'selectMember', payload: 'EK' },
       { label: 'Toggle Reviewer', action: 'toggleReviewer' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Avatar } from '@tokenroll/juice';
 
 const team = [
@@ -698,7 +879,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <AvatarProfile id="avatar-profile" />,
   },
   {
     id: 'empty-state-card',
@@ -707,12 +887,13 @@ export default function Example() {
     name: 'EmptyStateCard',
     gesture: 'foundation',
     gestureLabel: 'Feedback · Empty State',
+    caption: 'Create the first item in an empty list.',
     summary: 'Empty state with a single clear action that turns into a populated list row.',
     agentActions: [
       { label: '+ Populate Webhook', action: 'populate' },
       { label: 'Reset to Empty', action: 'resetEmpty' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Button, EmptyState } from '@tokenroll/juice';
 
 export default function Example() {
@@ -724,7 +905,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <EmptyStateCard id="empty-state" />,
   },
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -736,6 +916,7 @@ export default function Example() {
     name: 'SlashMentionComposer',
     gesture: 'ai',
     gestureLabel: 'AI Chat · Slash Commands & Mentions',
+    caption: 'Attach a file with @ or choose a /command.',
     summary: 'Prompt input with /command suggestions, @file mentions and attachment chips.',
     agentActions: [
       { label: 'Skill: /architect', action: 'selectSkill', payload: '/architect' },
@@ -745,7 +926,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SlashMentionComposer } from '@tokenroll/juice';
 
@@ -763,7 +944,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <SlashMentionComposer id="slash-mention-composer" />,
   },
   {
     id: 'model-effort-picker',
@@ -771,6 +951,7 @@ export default function Example() {
     name: 'ModelEffortPicker',
     gesture: 'ai',
     gestureLabel: 'AI Chat · Model & Effort',
+    caption: 'Balance reasoning effort against response time.',
     summary: 'Pick a model tier and reasoning effort (low → max) with live latency and throughput estimates.',
     agentActions: [
       { label: 'Model: Fast Vision', action: 'setModel', payload: 'Fast Vision' },
@@ -783,7 +964,6 @@ export default function Example() {
   defaultEffort="high"
   onEffortChange={(effort) => console.log(effort)}
 />`,
-    render: () => <ModelEffortPicker id="model-effort-picker" />,
   },
   {
     id: 'context-budget-meter',
@@ -791,13 +971,13 @@ export default function Example() {
     name: 'ContextBudgetMeter',
     gesture: 'ai',
     gestureLabel: 'AI Chat · Context Budget',
+    caption: 'See what uses tokens and compact the chat.',
     summary: 'Segmented token budget (system, files, chat, reserve) with a one-click compact action.',
     agentActions: [
       { label: 'Run /compact (94k → 42k)', action: 'compact' },
       { label: 'Restore Full Context', action: 'restore' },
     ],
     reactCode: `<ContextBudgetMeter />`,
-    render: () => <ContextBudgetMeter id="context-budget-meter" />,
   },
   {
     id: 'grounded-answer',
@@ -805,6 +985,7 @@ export default function Example() {
     name: 'GroundedAnswer',
     gesture: 'ai',
     gestureLabel: 'AI Answers · Citations',
+    caption: 'Open a citation to read the source in context.',
     summary: 'AI answer with numbered citation pills that expand the quoted source inline.',
     agentActions: [
       { label: 'Cite [1] bencho.dev', action: 'selectCitation', payload: 1 },
@@ -812,7 +993,6 @@ export default function Example() {
       { label: 'Cite [3] aisdkagents.com', action: 'selectCitation', payload: 3 },
     ],
     reactCode: `<GroundedAnswer defaultCitation={1} />`,
-    render: () => <GroundedAnswer id="grounded-answer" />,
   },
   {
     id: 'message-branch-thread',
@@ -820,6 +1000,7 @@ export default function Example() {
     name: 'MessageBranchThread',
     gesture: 'ai',
     gestureLabel: 'AI Answers · Branches',
+    caption: 'Compare replies and resume an interrupted one.',
     summary: 'Assistant reply with version paging (1/3 → 3/3) and a resume banner for interrupted streams.',
     agentActions: [
       { label: 'Branch 1/3', action: 'setBranch', payload: 1 },
@@ -828,7 +1009,6 @@ export default function Example() {
       { label: 'Continue Stream', action: 'continueStream' },
     ],
     reactCode: `<MessageBranchThread />`,
-    render: () => <MessageBranchThread id="message-branch-thread" />,
   },
   {
     id: 'model-arena-compare',
@@ -836,6 +1016,7 @@ export default function Example() {
     name: 'ModelArenaCompare',
     gesture: 'ai',
     gestureLabel: 'AI Answers · Side-by-Side',
+    caption: 'Compare two models and vote for a reply.',
     summary: 'Two-column model comparison of latency, throughput and output, with a vote for the better answer.',
     agentActions: [
       { label: 'Vote for model A', action: 'pickWinner', payload: 'A' },
@@ -843,7 +1024,6 @@ export default function Example() {
       { label: 'Reset Vote', action: 'pickWinner', payload: null },
     ],
     reactCode: `<ModelArenaCompare />`,
-    render: () => <ModelArenaCompare id="model-arena-compare" />,
   },
   {
     id: 'vision-region-ask',
@@ -851,6 +1031,7 @@ export default function Example() {
     name: 'VisionRegionAsk',
     gesture: 'ai',
     gestureLabel: 'AI Vision · Region Questions',
+    caption: 'Ask about a marked part of a screenshot.',
     summary: 'Screenshot review canvas with labelled regions you can ask about and fix individually.',
     agentActions: [
       { label: 'Inspect Contrast Box', action: 'selectRegion', payload: 'contrast' },
@@ -858,7 +1039,6 @@ export default function Example() {
       { label: 'Auto-Fix Region', action: 'fixRegion' },
     ],
     reactCode: `<VisionRegionAsk />`,
-    render: () => <VisionRegionAsk id="vision-region-ask" />,
   },
   {
     id: 'voice-orb-session',
@@ -866,6 +1046,7 @@ export default function Example() {
     name: 'VoiceOrbSession',
     gesture: 'ai',
     gestureLabel: 'AI Voice · Live Session',
+    caption: 'Follow voice levels and the live transcript.',
     summary: 'Voice session card with a level meter, listening/speaking states and a running transcript.',
     agentActions: [
       { label: 'State: Listening', action: 'setVoiceState', payload: 'listening' },
@@ -874,7 +1055,6 @@ export default function Example() {
       { label: 'Toggle Mute', action: 'toggleMute' },
     ],
     reactCode: `<VoiceOrbSession />`,
-    render: () => <VoiceOrbSession id="voice-orb-session" />,
   },
   {
     id: 'tool-approval-gate',
@@ -882,32 +1062,37 @@ export default function Example() {
     name: 'ToolApprovalGate',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Tool Approval',
-    summary: 'Approve or deny a risky tool call (SQL, shell) with a dry-run / execute mode switch; your app receives the decision.',
+    caption: 'Inspect a tool request before approving it.',
+    summary: 'Review a proposed tool call before execution. Only this local demo accepts approval through agent actions.',
     agentActions: [
-      { label: 'Approve Migration', action: 'approve' },
+      { label: 'Approve Export', action: 'approve' },
       { label: 'Deny Tool Call', action: 'deny' },
       { label: 'Reset Gate', action: 'reset' },
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
-import { ToolApprovalGate } from '@tokenroll/juice';
+import '@tokenroll/juice/styles.css';
+import { useState } from 'react';
+import { ToolApprovalGate, type ToolApprovalDecision } from '@tokenroll/juice';
 
 export default function Example() {
+  const [result, setResult] = useState<ToolApprovalDecision>();
+
   return (
-    <ToolApprovalGate
-      tool="db.migrate"
-      command="ALTER TABLE users DROP COLUMN legacy_token;"
-      risk="High risk"
-      onDecision={({ decision, mode }) => {
-        if (decision === 'approved' && mode === 'execute') {
-          // Run the migration in your backend.
-        }
-      }}
-    />
+    <>
+      <ToolApprovalGate
+        tool="release.publish"
+        command="Publish the v2.4.0 release to production"
+        risk="Production release"
+        onDecision={setResult}
+        onStatusChange={(status) => {
+          if (status === 'pending') setResult(undefined);
+        }}
+      />
+      {result && <p role="status">Decision: {result.decision} ({result.mode})</p>}
+    </>
   );
 }`,
-    render: () => <ToolApprovalGate id="tool-approval-gate" />,
   },
   {
     id: 'subagent-swarm-board',
@@ -915,6 +1100,7 @@ export default function Example() {
     name: 'SubagentSwarmBoard',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Parallel Workers',
+    caption: 'Track parallel tasks and open individual logs.',
     summary: 'Board tracking parallel worker agents with progress bars and a log inspector.',
     agentActions: [
       { label: 'Complete All Workers', action: 'completeAll' },
@@ -922,7 +1108,6 @@ export default function Example() {
       { label: 'Inspect worker 2', action: 'selectWorker', payload: 'sol-1' },
     ],
     reactCode: `<SubagentSwarmBoard />`,
-    render: () => <SubagentSwarmBoard id="subagent-swarm-board" />,
   },
   {
     id: 'agent-plan-checklist',
@@ -930,6 +1115,7 @@ export default function Example() {
     name: 'AgentPlanChecklist',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Step Plan',
+    caption: 'Check off steps and follow overall progress.',
     summary: 'Agent execution plan with checkable steps, a progress bar and percent complete.',
     agentActions: [
       { label: 'Advance Next Step', action: 'advanceStep' },
@@ -937,7 +1123,6 @@ export default function Example() {
       { label: 'Reset Plan', action: 'resetPlan' },
     ],
     reactCode: `<AgentPlanChecklist />`,
-    render: () => <AgentPlanChecklist id="agent-plan-checklist" />,
   },
   {
     id: 'artifact-canvas',
@@ -945,6 +1130,7 @@ export default function Example() {
     name: 'ArtifactCanvas',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Artifact Viewer',
+    caption: 'Compare versions in preview, code or diff.',
     summary: 'Generated artifact with Preview, Code and Diff views across versions.',
     agentActions: [
       { label: 'View: Preview', action: 'setView', payload: 'preview' },
@@ -953,7 +1139,6 @@ export default function Example() {
       { label: 'Version: v3', action: 'setVersion', payload: 'v3' },
     ],
     reactCode: `<ArtifactCanvas />`,
-    render: () => <ArtifactCanvas id="artifact-canvas" />,
   },
   {
     id: 'agent-memory-store',
@@ -961,13 +1146,13 @@ export default function Example() {
     name: 'AgentMemoryStore',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Memory',
+    caption: 'Pin or remove remembered preferences.',
     summary: 'Inspect, pin, delete or add long-term preferences and project rules the agent remembers.',
     agentActions: [
       { label: '+ Add Memory Fact', action: 'addMemory', payload: 'Support both React 19 and Vue 3' },
       { label: 'Reset Memories', action: 'resetMemories' },
     ],
     reactCode: `<AgentMemoryStore />`,
-    render: () => <AgentMemoryStore id="agent-memory-store" />,
   },
   {
     id: 'terminal-stream-card',
@@ -975,6 +1160,7 @@ export default function Example() {
     name: 'TerminalStreamCard',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Terminal Output',
+    caption: 'Follow command output and run it again.',
     summary: 'Streaming command output with exit-code status and a one-click rerun.',
     agentActions: [
       { label: 'Simulate Fail (Exit 1)', action: 'runFail' },
@@ -982,7 +1168,6 @@ export default function Example() {
       { label: 'Rerun Command', action: 'rerun' },
     ],
     reactCode: `<TerminalStreamCard />`,
-    render: () => <TerminalStreamCard id="terminal-stream-card" />,
   },
   {
     id: 'rate-limit-banner',
@@ -990,13 +1175,13 @@ export default function Example() {
     name: 'RateLimitBanner',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Rate Limits',
+    caption: 'Wait for the timer or switch models.',
     summary: 'Inline rate-limit notice with a countdown and a switch to a fallback model.',
     agentActions: [
       { label: 'Switch to fallback model', action: 'triggerFallback' },
       { label: 'Simulate 429 Limit', action: 'resetLimit' },
     ],
     reactCode: `<RateLimitBanner />`,
-    render: () => <RateLimitBanner id="rate-limit-banner" />,
   },
   {
     id: 'mcp-server-roster',
@@ -1004,13 +1189,13 @@ export default function Example() {
     name: 'McpServerRoster',
     gesture: 'ai',
     gestureLabel: 'AI Agents · MCP Servers',
+    caption: 'Check server health and enable connections.',
     summary: 'List of connected MCP servers with health status, tool counts and enable toggles.',
     agentActions: [
       { label: 'Toggle cloudflare-workers', action: 'toggleServer', payload: 'cloudflare-workers' },
       { label: 'Enable All MCP Servers', action: 'enableAll' },
     ],
     reactCode: `<McpServerRoster />`,
-    render: () => <McpServerRoster id="mcp-server-roster" />,
   },
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -1020,9 +1205,10 @@ export default function Example() {
     id: 'state-button',
     demoId: 'confirm-send',
     source: { symbol: 'StateButton', module: 'components' },
-    name: 'ConfirmSend',
+    name: 'StateButton',
     gesture: 'press',
     gestureLabel: 'Press · Multi-Step Button',
+    caption: 'Review a payment and follow it to completion.',
     summary: 'Payment button that moves through idle → confirm → pending → settled without layout shift.',
     agentActions: [
       { label: 'Step: Press()', action: 'press' },
@@ -1034,14 +1220,14 @@ export default function Example() {
   recipient="billing@acme.dev"
   amount={1280}
 />`,
-    render: () => <StateButton id="confirm-send" />,
   },
   {
     id: 'scrub-panel',
     source: { symbol: 'ScrubPanel', module: 'components' },
-    name: 'PathPanel',
+    name: 'ScrubPanel',
     gesture: 'drag',
     gestureLabel: 'Drag · Scrub Rows',
+    caption: 'Drag a setting to adjust its value.',
     summary: 'Settings panel where each row doubles as a drag-to-adjust slider with tick marks.',
     agentActions: [
       { label: 'Tension → 92%', action: 'setTension', payload: 92 },
@@ -1054,15 +1240,15 @@ export default function Example() {
   defaultRadius={14}
   defaultSwatch="cobalt"
 />`,
-    render: () => <ScrubPanel id="scrub-panel" />,
   },
   {
     id: 'slide-confirm',
     source: { symbol: 'SlideConfirm', module: 'components' },
-    name: 'WakeSlider',
+    name: 'SlideConfirm',
     gesture: 'drag',
     gestureLabel: 'Drag · Slide to Confirm',
-    summary: 'Slide-to-confirm track for high-stakes actions; snaps back on early release and supports Enter.',
+    caption: 'Slide to confirm or drag back to cancel.',
+    summary: 'Drag the handle to the end and release to confirm. Slide back to cancel, or use Enter or Space from the keyboard.',
     agentActions: [
       { label: 'Commit Deploy', action: 'confirm' },
       { label: 'Reset Track', action: 'reset' },
@@ -1071,7 +1257,6 @@ export default function Example() {
   label="Slide to deploy production"
   confirmedLabel="Production deployed · v2.4.0"
 />`,
-    render: () => <SlideConfirm id="slide-confirm" />,
   },
   {
     id: 'dynamic-island',
@@ -1079,6 +1264,7 @@ export default function Example() {
     name: 'DynamicIsland',
     gesture: 'press',
     gestureLabel: 'Press · Expanding Status Pill',
+    caption: 'Expand a compact status to see more detail.',
     summary: 'Status capsule that morphs between compact, active and expanded layouts.',
     agentActions: [
       { label: 'Mode: Compact', action: 'setMode', payload: 'compact' },
@@ -1086,7 +1272,6 @@ export default function Example() {
       { label: 'Mode: Expanded', action: 'setMode', payload: 'expanded' },
     ],
     reactCode: `<DynamicIsland defaultMode="active" />`,
-    render: () => <DynamicIsland id="dynamic-island" />,
   },
   {
     id: 'morph-card',
@@ -1094,6 +1279,7 @@ export default function Example() {
     name: 'MorphCard',
     gesture: 'press',
     gestureLabel: 'Press · Inline Expand',
+    caption: 'Open a budget editor right in the summary.',
     summary: 'Summary row that expands in place into a budget editor without opening a modal.',
     agentActions: [
       { label: 'Expand Inline', action: 'open' },
@@ -1101,14 +1287,14 @@ export default function Example() {
       { label: 'Collapse', action: 'close' },
     ],
     reactCode: `<MorphCard defaultOpened={false} />`,
-    render: () => <MorphCard id="morph-card" />,
   },
   {
     id: 'metric-ribbon',
     source: { symbol: 'MetricRibbon', module: 'components' },
-    name: 'IncomeFlow',
+    name: 'MetricRibbon',
     gesture: 'hover',
     gestureLabel: 'Data · Metric Bars',
+    caption: 'Inspect a month to see volume and change.',
     summary: 'Monthly volume bars with a rolling number readout and change badge on hover.',
     agentActions: [
       { label: 'Inspect Aug ($53.9k)', action: 'selectMonth', payload: 'Aug' },
@@ -1116,16 +1302,16 @@ export default function Example() {
       { label: 'Inspect Nov ($89.6k)', action: 'selectMonth', payload: 'Nov' },
     ],
     reactCode: `<MetricRibbon defaultMonth="Nov" />`,
-    render: () => <MetricRibbon id="metric-ribbon" />,
   },
   {
     id: 'composer',
     demoId: 'ai-composer',
-    source: { symbol: 'Composer', module: 'components' },
-    name: 'AiComposer',
+    source: { symbol: 'Composer', module: 'components-composer' },
+    name: 'Composer',
     gesture: 'ai',
     gestureLabel: 'AI Chat · Prompt Input',
-    summary: 'Prompt input with context attachments, a model switcher and quick rewrite chips.',
+    caption: 'Attach files, pick a model and edit a message.',
+    summary: 'Attach context, choose a model, and edit or recall a sent message. Drafts and files stay on this page.',
     agentActions: [
       { label: 'Cycle Model', action: 'cycleModel' },
       {
@@ -1135,10 +1321,7 @@ export default function Example() {
       },
       { label: 'Dispatch Prompt', action: 'submit' },
     ],
-    reactCode: `<Composer
-  onSend={(prompt) => console.log(prompt)}
-/>`,
-    render: () => <Composer id="ai-composer" />,
+    reactCode: ComposerExample,
   },
   {
     id: 'thinking-morph',
@@ -1146,14 +1329,16 @@ export default function Example() {
     name: 'ThinkingMorph',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Reasoning Trace',
-    summary: 'Shimmering reasoning trace with a step list that settles into a result pill.',
+    caption: 'Follow reasoning steps through to the result.',
+    summary: 'Open the steps, check the status of each task and replay the run without losing keyboard focus.',
     agentActions: [
-      { label: 'Step 1: Analyzing', action: 'setStep', payload: 0 },
-      { label: 'Step 2: Patching', action: 'setStep', payload: 1 },
-      { label: 'Step 3: Artifact Ready', action: 'setStep', payload: 2 },
+      { label: 'Show steps', action: 'setExpanded', payload: true },
+      { label: 'Check contrast', action: 'setStep', payload: 0 },
+      { label: 'Apply spacing', action: 'setStep', payload: 1 },
+      { label: 'Complete checks', action: 'setStep', payload: 2 },
+      { label: 'Hide steps', action: 'setExpanded', payload: false },
     ],
     reactCode: `<ThinkingMorph defaultStep={2} />`,
-    render: () => <ThinkingMorph id="thinking-morph" />,
   },
   {
     id: 'command-palette',
@@ -1161,6 +1346,7 @@ export default function Example() {
     name: 'CommandPalette',
     gesture: 'hover',
     gestureLabel: 'Overlays · Command Menu',
+    caption: 'Find a command by name and undo it.',
     summary: 'Searchable command menu with grouped commands, shortcut hints, keyboard navigation and undo.',
     agentActions: [
       { label: 'Filter "Audio"', action: 'search', payload: 'Audio' },
@@ -1169,7 +1355,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { CommandPalette } from '@tokenroll/juice';
 
 const commands = [
@@ -1187,23 +1373,22 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <CommandPalette id="command-palette" />,
   },
   {
     id: 'toast-stack',
-    source: { symbol: 'ToastStack', module: 'components' },
+    source: { symbol: 'ToastStack', module: 'components-toasts' },
     name: 'ToastStack',
-    gesture: 'hover',
+    gesture: 'press',
     gestureLabel: 'Feedback · Toasts',
-    summary: 'Stacked toast notifications that fan out on hover, with inline Undo.',
+    caption: 'Review notices, undo actions or swipe to close.',
+    summary: 'Expand notifications, restore a draft, or swipe away a notice.',
     agentActions: [
-      { label: '+ Push Event Toast', action: 'pushToast' },
-      { label: 'Fan Out Stack', action: 'setExpanded', payload: true },
+      { label: 'Add notification', action: 'pushToast' },
+      { label: 'Expand stack', action: 'setExpanded', payload: true },
       { label: 'Collapse Stack', action: 'setExpanded', payload: false },
       { label: 'Undo Latest', action: 'undoTop' },
     ],
-    reactCode: `<ToastStack />`,
-    render: () => <ToastStack id="toast-stack" />,
+    reactCode: ToastStackExample,
   },
   {
     id: 'split-compare',
@@ -1211,6 +1396,7 @@ export default function Example() {
     name: 'SplitCompare',
     gesture: 'drag',
     gestureLabel: 'Drag · Before / After',
+    caption: 'Drag the divider to compare two designs.',
     summary: 'Draggable before-and-after slider for comparing two versions of a design.',
     agentActions: [
       { label: 'Reveal 25%', action: 'setSplit', payload: 25 },
@@ -1218,20 +1404,24 @@ export default function Example() {
       { label: 'Reveal 80%', action: 'setSplit', payload: 80 },
     ],
     reactCode: `<SplitCompare defaultSplit={54} />`,
-    render: () => <SplitCompare id="split-compare" />,
   },
   {
     id: 'rolling-number',
     demoId: 'rolling-odometer',
     source: { symbol: 'RollingNumber', module: 'components' },
-    name: 'RollingOdometer',
+    name: 'RollingNumber',
     gesture: 'press',
     gestureLabel: 'Data · Rolling Number',
+    caption: 'Watch individual digits change as totals update.',
     summary: 'Per-digit rolling number for live metrics such as revenue or counters.',
-    agentActions: [],
+    agentActions: [
+      {label:'Add order',action:'adjust',payload:4800},
+      {label:'Issue refund',action:'adjust',payload:-1250},
+      {label:'Reset revenue',action:'reset'},
+    ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, RollingNumber } from '@tokenroll/juice';
 
@@ -1249,43 +1439,43 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <OdometerPlayground />,
   },
   {
     id: 'otp-field',
     source: { symbol: 'OtpField', module: 'components-extended' },
-    name: 'OneTimeCode',
+    name: 'OtpField',
     gesture: 'hover',
     gestureLabel: 'Forms · One-Time Code',
+    caption: 'Type or paste a six-digit code.',
     summary: 'Six-digit verification code input with auto-advance, backspace navigation and paste support.',
     agentActions: [
       { label: 'Paste 428-910', action: 'fill', payload: '428910' },
       { label: 'Clear Slots', action: 'clear' },
     ],
     reactCode: `<OtpField defaultCode="4289" />`,
-    render: () => <OtpField id="otp-field" />,
   },
   {
     id: 'pass-strength',
     source: { symbol: 'PassStrength', module: 'components-extended' },
-    name: 'PassReveal',
-    gesture: 'hover',
+    name: 'PassStrength',
+    gesture: 'press',
     gestureLabel: 'Forms · Password Strength',
+    caption: 'Check a password against each requirement.',
     summary: 'Password field with reveal toggle, a four-step strength meter and rule checklist.',
     agentActions: [
-      { label: 'Toggle Peek/Blur', action: 'toggleReveal' },
+      { label: 'Show / hide password', action: 'toggleReveal' },
       { label: 'Weak Password', action: 'setPassword', payload: 'short' },
       { label: 'Vault Password', action: 'setPassword', payload: 'Juice#Craft2026!' },
     ],
     reactCode: `<PassStrength defaultValue="correct-horse-battery" />`,
-    render: () => <PassStrength id="pass-strength" />,
   },
   {
     id: 'time-slot-picker',
     source: { symbol: 'TimeSlotPicker', module: 'components-extended' },
-    name: 'StandingCalendar',
+    name: 'TimeSlotPicker',
     gesture: 'press',
     gestureLabel: 'Forms · Booking Slots',
+    caption: 'Book a time or reschedule it.',
     summary: 'Pick a date and time slot for a booking, then confirm or reschedule in one tap.',
     agentActions: [
       { label: 'Select Thu 21', action: 'selectDay', payload: 'thu' },
@@ -1293,14 +1483,14 @@ export default function Example() {
       { label: 'Confirm Booking', action: 'book' },
     ],
     reactCode: `<TimeSlotPicker defaultDay="wed" defaultSlot="14:00" />`,
-    render: () => <TimeSlotPicker id="time-slot-picker" />,
   },
   {
     id: 'radial-dial',
     source: { symbol: 'RadialDial', module: 'components-extended' },
-    name: 'ContextGauge',
+    name: 'RadialDial',
     gesture: 'drag',
     gestureLabel: 'Drag · Rotary Dial',
+    caption: 'Drag the dial or step with the arrow keys.',
     summary: '270° dial with drag and keyboard steps, colored zones and a live value readout.',
     agentActions: [
       { label: 'Optimal (32%)', action: 'setValue', payload: 32 },
@@ -1308,29 +1498,29 @@ export default function Example() {
       { label: 'Critical (92%)', action: 'setValue', payload: 92 },
     ],
     reactCode: `<RadialDial defaultValue={68} />`,
-    render: () => <RadialDial id="radial-dial" />,
   },
   {
     id: 'swipe-card',
-    source: { symbol: 'SwipeCard', module: 'components-extended' },
-    name: 'SwipeActions',
-    gesture: 'press',
+    source: { symbol: 'SwipeCard', module: 'components-swipe' },
+    name: 'SwipeCard',
+    gesture: 'drag',
     gestureLabel: 'Swipe · Row Actions',
-    summary: 'Inbox rows that swipe to reveal Approve and Archive actions, with Undo.',
+    caption: 'Swipe to reveal actions, then approve or archive.',
+    summary: 'Swipe in either direction or use the keyboard to reveal row actions. Approve or archive locally, then undo.',
     agentActions: [
-      { label: 'Peek Approve', action: 'peekApprove' },
-      { label: 'Merge First PR', action: 'approveFirst' },
+      { label: 'Reveal actions', action: 'peekApprove' },
+      { label: 'Approve first', action: 'approveFirst' },
       { label: 'Reset Rows', action: 'reset' },
     ],
-    reactCode: `<SwipeCard />`,
-    render: () => <SwipeCard id="swipe-card" />,
+    reactCode: SwipeCardExample,
   },
   {
     id: 'selection-toolbar',
     source: { symbol: 'SelectionToolbar', module: 'components-extended' },
-    name: 'FormatBar',
+    name: 'SelectionToolbar',
     gesture: 'press',
     gestureLabel: 'Press · Floating Toolbar',
+    caption: 'Format a selection or ask AI to rewrite it.',
     summary: 'Floating text toolbar that switches between formatting controls and AI rewrite options.',
     agentActions: [
       { label: 'Toggle Code Style', action: 'toggleFormat', payload: 'code' },
@@ -1338,14 +1528,14 @@ export default function Example() {
       { label: 'Apply AI Tighten', action: 'applyAiPolish' },
     ],
     reactCode: `<SelectionToolbar />`,
-    render: () => <SelectionToolbar id="selection-toolbar" />,
   },
   {
     id: 'data-grid',
     source: { symbol: 'DataGrid', module: 'components-extended' },
-    name: 'InlineDataGrid',
+    name: 'DataGrid',
     gesture: 'workspace',
     gestureLabel: 'Data · Editable Table',
+    caption: 'Edit values and act on several rows at once.',
     summary: 'Dense table with row selection, click-to-edit numeric cells and bulk actions.',
     agentActions: [
       { label: 'Edit Row 2 Quota', action: 'editSecondRow' },
@@ -1353,7 +1543,6 @@ export default function Example() {
       { label: 'Batch +200 RPS', action: 'boostSelected' },
     ],
     reactCode: `<DataGrid />`,
-    render: () => <DataGrid id="data-grid" />,
   },
   {
     id: 'tree-explorer',
@@ -1361,6 +1550,7 @@ export default function Example() {
     name: 'TreeExplorer',
     gesture: 'workspace',
     gestureLabel: 'Data · File Tree',
+    caption: 'Browse files and spot changed lines.',
     summary: 'Collapsible file tree with active file selection and changed-line badges.',
     agentActions: [
       { label: 'Select behaviors.tsx', action: 'selectFile', payload: 'behaviors.tsx' },
@@ -1368,14 +1558,14 @@ export default function Example() {
       { label: 'Toggle src/ Folder', action: 'toggleFolder', payload: 'src' },
     ],
     reactCode: `<TreeExplorer />`,
-    render: () => <TreeExplorer id="tree-explorer" />,
   },
   {
     id: 'resizable-split',
     source: { symbol: 'ResizableSplit', module: 'components-extended' },
-    name: 'ResizablePanels',
+    name: 'ResizableSplit',
     gesture: 'drag',
     gestureLabel: 'Layout · Resizable Panes',
+    caption: 'Drag the divider or reset it with a double click.',
     summary: 'Two-pane layout with a draggable divider, arrow-key resizing and double-click reset.',
     agentActions: [
       { label: 'Sidebar 28%', action: 'setRatio', payload: 28 },
@@ -1383,14 +1573,14 @@ export default function Example() {
       { label: 'Wide Nav 64%', action: 'setRatio', payload: 64 },
     ],
     reactCode: `<ResizableSplit defaultRatio={42} />`,
-    render: () => <ResizableSplit id="resizable-split" />,
   },
   {
     id: 'filter-bar',
     source: { symbol: 'FilterBar', module: 'components-extended' },
-    name: 'FilterTokens',
+    name: 'FilterBar',
     gesture: 'workspace',
     gestureLabel: 'Data · Filter Bar',
+    caption: 'Change a filter and see how many items match.',
     summary: 'Query filter tokens whose operators cycle on click, with live match counts.',
     agentActions: [
       { label: 'Cycle Status', action: 'cycleStatus' },
@@ -1398,64 +1588,64 @@ export default function Example() {
       { label: 'Toggle Region Token', action: 'toggleRegion' },
     ],
     reactCode: `<FilterBar />`,
-    render: () => <FilterBar id="filter-bar" />,
   },
   {
     id: 'drawer-sheet',
     source: { symbol: 'DrawerSheet', module: 'components-extended' },
-    name: 'VaulSheet',
+    name: 'DrawerSheet',
     gesture: 'workspace',
     gestureLabel: 'Overlays · Bottom Sheet',
+    caption: 'Open a bottom sheet and drag it down to close.',
     summary: 'Bottom sheet that slides over the page and can be dragged down to dismiss.',
     agentActions: [
       { label: 'Open Rollback Sheet', action: 'open' },
       { label: 'Dismiss Sheet', action: 'close' },
     ],
     reactCode: `<DrawerSheet defaultOpen={false} />`,
-    render: () => <DrawerSheet id="drawer-sheet" />,
   },
   {
     id: 'tabs-morph',
     source: { symbol: 'TabsMorph', module: 'components-extended' },
-    name: 'WorkspaceTabs',
+    name: 'TabsMorph',
     gesture: 'workspace',
     gestureLabel: 'Layout · Tabs',
+    caption: 'Switch panels without a jump in height.',
     summary: 'Tabs with arrow-key navigation and height-stable panels.',
     agentActions: [
       { label: 'Tab: Overview', action: 'setTab', payload: 'overview' },
       { label: 'Tab: Bindings', action: 'setTab', payload: 'bindings' },
-      { label: 'Tab: Live Tail', action: 'setTab', payload: 'logs' },
+      { label: 'Tab: Logs', action: 'setTab', payload: 'logs' },
     ],
     reactCode: `<TabsMorph />`,
-    render: () => <TabsMorph id="tabs-morph" />,
   },
   {
     id: 'audio-wave-trim',
     source: { symbol: 'AudioWaveTrim', module: 'components-extended' },
-    name: 'WaveTrim',
+    name: 'AudioWaveTrim',
     gesture: 'ai',
     gestureLabel: 'Media · Audio Trim',
-    summary: 'Audio waveform with draggable in/out handles for trimming a clip.',
+    caption: 'Trim a loop and play the selected audio.',
+    summary: 'Drag either handle or use the arrow keys to trim a sample loop. Play the selection, then unmute to hear it.',
     agentActions: [
       { label: 'Tighten Trim (5.6s→12.8s)', action: 'tightenTrim' },
-      { label: 'Reset Full Window', action: 'resetTrim' },
+      { label: 'Play or stop preview', action: 'togglePreview' },
+      { label: 'Reset selection', action: 'resetTrim' },
     ],
     reactCode: `<AudioWaveTrim />`,
-    render: () => <AudioWaveTrim id="audio-wave-trim" />,
   },
   {
     id: 'code-diff-reveal',
     source: { symbol: 'CodeDiffReveal', module: 'components-extended' },
-    name: 'CodePatchMorph',
+    name: 'CodeDiffReveal',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Code Diff',
+    caption: 'Review a patch, apply it or undo the change.',
     summary: 'Suggested code change shown as a diff that collapses into the applied result, with Undo.',
     agentActions: [
       { label: 'Apply AI Patch', action: 'apply' },
       { label: 'Revert to Diff', action: 'revert' },
     ],
     reactCode: `<CodeDiffReveal defaultApplied={false} />`,
-    render: () => <CodeDiffReveal id="code-diff-reveal" />,
   },
   {
     id: 'skeleton-morph',
@@ -1463,27 +1653,27 @@ export default function Example() {
     name: 'SkeletonMorph',
     gesture: 'ai',
     gestureLabel: 'Feedback · Loading Skeleton',
+    caption: 'Keep the card layout steady as content loads.',
     summary: 'Loading skeleton shaped like the final card that fades into real content.',
     agentActions: [
       { label: 'Show Loading Shimmer', action: 'setLoading', payload: true },
       { label: 'Resolve Loaded Card', action: 'setLoading', payload: false },
     ],
     reactCode: `<SkeletonMorph defaultLoading={false} />`,
-    render: () => <SkeletonMorph id="skeleton-morph" />,
   },
   {
     id: 'transfer-list',
     source: { symbol: 'TransferList', module: 'components-extended' },
-    name: 'SourceTransfer',
+    name: 'TransferList',
     gesture: 'workspace',
     gestureLabel: 'Data · Transfer List',
+    caption: 'Move items between two lists.',
     summary: 'Move items between Available and Active lists with a live count.',
     agentActions: [
       { label: 'Toggle Postgres', action: 'toggleSource', payload: 'Postgres' },
       { label: 'Connect All Sources', action: 'connectAll' },
     ],
     reactCode: `<TransferList />`,
-    render: () => <TransferList id="transfer-list" />,
   },
 
   // ── 7. RADIX PRIMITIVES (8 Blocks) ────────────────────────────
@@ -1493,6 +1683,7 @@ export default function Example() {
     name: 'ContextMenuKit',
     gesture: 'foundation',
     gestureLabel: 'Menus · Right-Click Menu',
+    caption: 'Right-click to open actions for an item.',
     summary: 'Right-click context menu with checkbox items, a radio group, typeahead and a destructive action.',
     agentActions: [
       { label: 'Open Context Menu', action: 'openContextMenu' },
@@ -1501,7 +1692,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ContextMenu } from '@tokenroll/juice';
 
@@ -1533,7 +1724,6 @@ export default function Example() {
     </ContextMenu.Root>
   );
 }`,
-    render: () => <ContextMenuKit id="context-menu-kit" />,
   },
   {
     id: 'menubar-kit',
@@ -1541,13 +1731,14 @@ export default function Example() {
     name: 'MenubarKit',
     gesture: 'foundation',
     gestureLabel: 'Menus · App Menubar',
+    caption: 'Use the arrow keys to move between menus.',
     summary: 'Desktop-style menubar (File, Edit, View) with arrow-key switching and shortcut hints.',
     agentActions: [
       { label: 'Open File Menu', action: 'openMenu', payload: 'File' },
       { label: 'Toggle Rulers', action: 'runCommand', payload: 'toggle-rulers' },
       { label: 'New Window (⌘N)', action: 'runCommand', payload: 'new-window' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Menubar } from '@tokenroll/juice';
 
 const menus = [
@@ -1574,7 +1765,6 @@ const menus = [
 export default function Example() {
   return <Menubar label="Editor" menus={menus} />;
 }`,
-    render: () => <MenubarKit id="menubar-kit" />,
   },
   {
     id: 'navigation-menu-kit',
@@ -1582,13 +1772,14 @@ export default function Example() {
     name: 'NavigationMenuKit',
     gesture: 'foundation',
     gestureLabel: 'Navigation · Site Menu',
+    caption: 'Explore grouped links in a dropdown.',
     summary: 'Top navigation with dropdown panels of rich links.',
     agentActions: [
       { label: 'Open Primitives', action: 'selectSection', payload: 'Primitives' },
       { label: 'Open Patterns', action: 'selectSection', payload: 'Patterns' },
       { label: 'Collapse Viewport', action: 'selectSection', payload: null },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { NavigationMenu } from '@tokenroll/juice';
 
 const sections = [
@@ -1617,7 +1808,6 @@ const sections = [
 export default function Example() {
   return <NavigationMenu label="Main" sections={sections} />;
 }`,
-    render: () => <NavigationMenuKit id="navigation-menu-kit" />,
   },
   {
     id: 'toggle-toolbar-kit',
@@ -1625,6 +1815,7 @@ export default function Example() {
     name: 'ToggleToolbarKit',
     gesture: 'foundation',
     gestureLabel: 'Layout · Toolbar & Toggles',
+    caption: 'Toggle formatting, alignment and pinning.',
     summary: 'Accessible toolbar combining formatting toggles, an alignment group and a pin toggle.',
     agentActions: [
       { label: 'Toggle Code Style', action: 'toggleStyle', payload: 'code' },
@@ -1633,7 +1824,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Toggle, ToggleGroup, ToggleGroupItem, Toolbar } from '@tokenroll/juice';
 
@@ -1654,7 +1845,6 @@ export default function Example() {
     </Toolbar>
   );
 }`,
-    render: () => <ToggleToolbarKit id="toggle-toolbar-kit" />,
   },
   {
     id: 'scroll-area-kit',
@@ -1662,13 +1852,14 @@ export default function Example() {
     name: 'ScrollAreaKit',
     gesture: 'foundation',
     gestureLabel: 'Layout · Scroll Area',
+    caption: 'Scroll a list and track your position.',
     summary: 'Scroll container with a custom scrollbar, edge fade masks and scroll progress.',
     agentActions: [
       { label: 'Jump to Top', action: 'scrollToPos', payload: 'top' },
       { label: 'Jump to 50%', action: 'scrollToPos', payload: 'mid' },
       { label: 'Jump to Bottom', action: 'scrollToPos', payload: 'bottom' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { ScrollArea } from '@tokenroll/juice';
 
 const releases = Array.from({ length: 20 }, (_, i) => 'Release v2.' + (20 - i) + '.0');
@@ -1684,7 +1875,6 @@ export default function Example() {
     </ScrollArea>
   );
 }`,
-    render: () => <ScrollAreaKit id="scroll-area-kit" />,
   },
   {
     id: 'aspect-ratio-kit',
@@ -1692,27 +1882,30 @@ export default function Example() {
     name: 'AspectRatioKit',
     gesture: 'foundation',
     gestureLabel: 'Layout · Aspect Ratio',
+    caption: 'Preview the same media at different ratios.',
     summary: 'Media frame that keeps 16:9, 4:3, 1:1 or 9:16 proportions at any width.',
     agentActions: [
       { label: '16:9 Widescreen', action: 'setRatio', payload: '16:9' },
       { label: '1:1 Square', action: 'setRatio', payload: '1:1' },
       { label: '9:16 Vertical', action: 'setRatio', payload: '9:16' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { AspectRatio } from '@tokenroll/juice';
 
 export default function Example() {
   return (
-    <AspectRatio ratio={16 / 9}>
-      <img
-        src="https://images.example.com/cover.jpg"
-        alt="Product cover"
-        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-      />
+    <AspectRatio ratio={16 / 9} style={{ maxWidth: 480, borderRadius: 12 }}>
+      <div style={{
+        display: 'grid',
+        placeItems: 'center',
+        height: '100%',
+        background: 'var(--juice-w6)',
+      }}>
+        16:9 preview
+      </div>
     </AspectRatio>
   );
 }`,
-    render: () => <AspectRatioKit id="aspect-ratio-kit" />,
   },
   {
     id: 'alert-dialog-kit',
@@ -1720,6 +1913,7 @@ export default function Example() {
     name: 'AlertDialogKit',
     gesture: 'foundation',
     gestureLabel: 'Overlays · Alert Dialog',
+    caption: 'Confirm or cancel a destructive action.',
     summary: 'Confirmation dialog for destructive actions that requires an explicit Cancel or Confirm.',
     agentActions: [
       { label: 'Open Revoke Alert', action: 'openAlert' },
@@ -1728,7 +1922,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { AlertDialog } from '@tokenroll/juice';
 
 export default function Example() {
@@ -1742,7 +1936,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <AlertDialogKit id="alert-dialog-kit" />,
   },
   {
     id: 'collapsible-range-kit',
@@ -1750,6 +1943,7 @@ export default function Example() {
     name: 'CollapsibleRangeKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Range & Collapsible',
+    caption: 'Set upper and lower limits with two handles.',
     summary: 'Two-thumb range slider for min/max values, inside a collapsible advanced section.',
     agentActions: [
       { label: 'Set Band 20–75ms', action: 'setRange', payload: [20, 75] },
@@ -1757,7 +1951,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Collapsible, DualRangeSlider } from '@tokenroll/juice';
 
@@ -1778,7 +1972,6 @@ export default function Example() {
     </Collapsible>
   );
 }`,
-    render: () => <CollapsibleRangeKit id="collapsible-range-kit" />,
   },
 
   // ── 8. BASE UI COMPOUND PRIMITIVES (6 Blocks) ─────────────────
@@ -1788,6 +1981,7 @@ export default function Example() {
     name: 'FieldsetFormKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Validated Form',
+    caption: 'Fix a field using the error beside it.',
     summary: 'Form fields with labels, descriptions and server-side error messages.',
     agentActions: [
       { label: 'Validate & Submit', action: 'submitValid' },
@@ -1796,7 +1990,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, Field, Fieldset, Form } from '@tokenroll/juice';
 
@@ -1825,7 +2019,6 @@ export default function Example() {
     </Form>
   );
 }`,
-    render: () => <FieldsetFormKit id="fieldset-form-kit" />,
   },
   {
     id: 'autocomplete-kit',
@@ -1833,6 +2026,7 @@ export default function Example() {
     name: 'AutocompleteKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Autocomplete',
+    caption: 'Choose a suggestion or type a custom value.',
     summary: 'Free-text input with suggestions; accepts custom values not in the list.',
     agentActions: [
       { label: 'Type Cache-Control', action: 'setInput', payload: 'Cache-Control' },
@@ -1840,7 +2034,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Autocomplete } from '@tokenroll/juice';
 
@@ -1864,7 +2058,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <AutocompleteKit id="autocomplete-kit" />,
   },
   {
     id: 'checkbox-group-kit',
@@ -1872,6 +2065,7 @@ export default function Example() {
     name: 'CheckboxGroupKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Checkbox Group',
+    caption: 'Select all, none or a few options.',
     summary: 'Checkbox group with a "Select all" parent that shows a mixed state.',
     agentActions: [
       { label: 'Toggle Select All', action: 'toggleParent' },
@@ -1880,7 +2074,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CheckboxGroup } from '@tokenroll/juice';
 
@@ -1903,7 +2097,6 @@ export default function Example() {
     </CheckboxGroup.Root>
   );
 }`,
-    render: () => <CheckboxGroupKit id="checkbox-group-kit" />,
   },
   {
     id: 'number-scrub-field-kit',
@@ -1911,6 +2104,7 @@ export default function Example() {
     name: 'NumberScrubFieldKit',
     gesture: 'drag',
     gestureLabel: 'Forms · Scrub Number',
+    caption: 'Drag a field label to tune its number.',
     summary: 'Number field you can adjust by dragging its label (Shift ×10, Alt ×0.1).',
     agentActions: [
       { label: 'Set 120 FPS', action: 'setFps', payload: 120 },
@@ -1919,7 +2113,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ScrubNumberField } from '@tokenroll/juice';
 
@@ -1934,7 +2128,6 @@ export default function Example() {
     </ScrubNumberField.Root>
   );
 }`,
-    render: () => <NumberScrubFieldKit id="number-scrub-field-kit" />,
   },
   {
     id: 'meter-progress-kit',
@@ -1942,13 +2135,14 @@ export default function Example() {
     name: 'MeterProgressKit',
     gesture: 'foundation',
     gestureLabel: 'Feedback · Meter & Progress',
+    caption: 'Compare a usage limit with task progress.',
     summary: 'Threshold-aware meter next to determinate and indeterminate progress bars.',
     agentActions: [
       { label: 'Spike Meter to 92%', action: 'setMeterLoad', payload: 92 },
       { label: 'Indeterminate Progress', action: 'setProgressVal', payload: 'indeterminate' },
       { label: 'Complete Progress 100%', action: 'setProgressVal', payload: 100 },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Meter, Progress } from '@tokenroll/juice';
 
 export default function Example() {
@@ -1960,7 +2154,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <MeterProgressKit id="meter-progress-kit" />,
   },
   {
     id: 'preview-card-kit',
@@ -1968,13 +2161,14 @@ export default function Example() {
     name: 'PreviewCardKit',
     gesture: 'hover',
     gestureLabel: 'Overlays · Link Preview',
+    caption: 'Hover or focus a link to preview it.',
     summary: 'Hover or focus a link to see a preview card, with delays that prevent flicker.',
     agentActions: [
       { label: 'Preview @juice-ui/react', action: 'previewTarget', payload: '@juice-ui/react' },
       { label: 'Preview @juice-ui/vue', action: 'previewTarget', payload: '@juice-ui/vue' },
       { label: 'Preview joplo-core', action: 'previewTarget', payload: 'joplo-core' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { PreviewCard } from '@tokenroll/juice';
 
 export default function Example() {
@@ -1988,7 +2182,6 @@ export default function Example() {
     </PreviewCard.Root>
   );
 }`,
-    render: () => <PreviewCardKit id="preview-card-kit" />,
   },
 
   // ── 9. PORTAL, FLOATING & STUDIO PRIMITIVES (6 Blocks) ────────
@@ -1998,6 +2191,7 @@ export default function Example() {
     name: 'FloatingPopoverKit',
     gesture: 'workspace',
     gestureLabel: 'Overlays · Floating Popover',
+    caption: 'Keep a popover in view near the screen edge.',
     summary: 'Anchored popover that flips to stay on screen and returns focus on close.',
     agentActions: [
       { label: 'Open Floating Popover', action: 'openPopover' },
@@ -2006,7 +2200,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, FloatingPopover } from '@tokenroll/juice';
 
@@ -2025,7 +2219,6 @@ export default function Example() {
     </>
   );
 }`,
-    render: () => <FloatingPopoverKit id="floating-popover-kit" />,
   },
   {
     id: 'hover-preview-list',
@@ -2033,13 +2226,13 @@ export default function Example() {
     name: 'HoverPreviewList',
     gesture: 'hover',
     gestureLabel: 'Overlays · Hover Preview',
+    caption: 'Preview a choice before committing to it.',
     summary: 'Option list that previews each choice on hover and reverts unless you commit.',
     agentActions: [
       { label: 'Hover Preview Queue', action: 'previewOption', payload: 'queue' },
       { label: 'Commit Stream Worker', action: 'selectOption', payload: 'worker' },
     ],
     reactCode: `<HoverPreviewList />`,
-    render: () => <HoverPreviewList id="hover-preview-list" />,
   },
   {
     id: 'breadcrumb-dropdown-bar',
@@ -2047,6 +2240,7 @@ export default function Example() {
     name: 'BreadcrumbDropdownBar',
     gesture: 'workspace',
     gestureLabel: 'Navigation · Breadcrumb Switcher',
+    caption: 'Switch to a sibling page from the path.',
     summary: 'Breadcrumb bar where each segment opens a list of sibling pages.',
     agentActions: [
       { label: 'Toggle Project Menu', action: 'toggleMenu' },
@@ -2054,7 +2248,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { BreadcrumbSelect } from '@tokenroll/juice';
 
@@ -2075,7 +2269,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <BreadcrumbDropdownBar id="breadcrumb-dropdown-bar" />,
   },
   {
     id: 'adaptive-toolbar-kit',
@@ -2083,12 +2276,13 @@ export default function Example() {
     name: 'AdaptiveToolbarKit',
     gesture: 'workspace',
     gestureLabel: 'Layout · Responsive Toolbar',
+    caption: 'Keep frequent actions visible as space shrinks.',
     summary: 'Toolbar that collapses lower-priority actions into icons or an overflow menu as space shrinks.',
     agentActions: [
       { label: 'Compact Width (190px)', action: 'setToolbarWidth', payload: 190 },
       { label: 'Full Width (288px)', action: 'setToolbarWidth', payload: 288 },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { AdaptiveToolbar } from '@tokenroll/juice';
 
 const actions = [
@@ -2100,7 +2294,6 @@ const actions = [
 export default function Example() {
   return <AdaptiveToolbar label="Document actions" actions={actions} />;
 }`,
-    render: () => <AdaptiveToolbarKit id="adaptive-toolbar-kit" />,
   },
   {
     id: 'swatch-preview-matrix',
@@ -2108,6 +2301,7 @@ export default function Example() {
     name: 'SwatchPreviewMatrix',
     gesture: 'hover',
     gestureLabel: 'Forms · Theme Swatches',
+    caption: 'Preview theme colors before picking one.',
     summary: 'Theme swatch grid with live preview on hover and commit on click.',
     agentActions: [
       { label: 'Hover Preview Midnight', action: 'previewPalette', payload: 'midnight' },
@@ -2116,13 +2310,13 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SwatchGridPicker } from '@tokenroll/juice';
 
 const palettes = [
-  { id: 'porcelain', label: 'Porcelain', colors: ['#f6f6f4', '#0f0f0e', '#ff5a1f'] as const },
-  { id: 'night', label: 'Night', colors: ['#0c0c0b', '#f3f3f0', '#6484ff'] as const },
+  { id: 'porcelain', label: 'Porcelain', colors: ['#fcfcfa', '#1a1a18', '#ff5817'] as const },
+  { id: 'night', label: 'Night', colors: ['#141413', '#f5f4ef', '#ff6a2b'] as const },
   { id: 'mint', label: 'Mint', colors: ['#effaf3', '#0f2a1a', '#2fbf5b'] as const },
 ];
 
@@ -2141,7 +2335,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <SwatchPreviewMatrix id="swatch-preview-matrix" />,
   },
   {
     id: 'floating-inspector-sheet',
@@ -2149,13 +2342,14 @@ export default function Example() {
     name: 'FloatingInspectorSheet',
     gesture: 'workspace',
     gestureLabel: 'Overlays · Inspector Panel',
+    caption: 'Inspect a component and copy its source path.',
     summary: 'Side inspector panel showing a component source path, copy action and property checks.',
     agentActions: [
       { label: 'Inspect TokenButton', action: 'selectTarget', payload: 'TokenButton' },
       { label: 'Toggle Rule Filter', action: 'toggleRuleMode' },
       { label: 'Copy Source Path', action: 'copySource' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { InspectorSheet } from '@tokenroll/juice';
 
 const rules = [
@@ -2174,7 +2368,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <FloatingInspectorSheet id="floating-inspector-sheet" />,
   },
 
   // ── 10. MEDIA, TIMELINE & WORKBENCH PRIMITIVES (6 Blocks) ─────
@@ -2184,6 +2377,7 @@ export default function Example() {
     name: 'MediaTransportDock',
     gesture: 'workspace',
     gestureLabel: 'Media · Playback Controls',
+    caption: 'Play, step through or zoom into media.',
     summary: 'Playback bar with play/pause, previous/next step, speed and zoom controls.',
     agentActions: [
       { label: 'Play / Pause', action: 'togglePlay' },
@@ -2192,7 +2386,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { MediaTransport } from '@tokenroll/juice';
 
@@ -2211,7 +2405,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <MediaTransportDock id="media-transport-dock" />,
   },
   {
     id: 'idle-fullscreen-pill',
@@ -2219,6 +2412,7 @@ export default function Example() {
     name: 'IdleFullscreenPill',
     gesture: 'hover',
     gestureLabel: 'Media · Auto-Hide Controls',
+    caption: 'Reveal hidden controls with movement or focus.',
     summary: 'Presentation controls that fade out when idle and reappear on pointer move or focus.',
     agentActions: [
       { label: 'Simulate Pointer Idle', action: 'setIdle', payload: true },
@@ -2227,7 +2421,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, IdleAutoHideBar } from '@tokenroll/juice';
 
@@ -2242,7 +2436,6 @@ export default function Example() {
     </IdleAutoHideBar>
   );
 }`,
-    render: () => <IdleFullscreenPill id="idle-fullscreen-pill" />,
   },
   {
     id: 'draggable-snap-orb',
@@ -2250,6 +2443,7 @@ export default function Example() {
     name: 'DraggableSnapOrb',
     gesture: 'drag',
     gestureLabel: 'Workspace · Floating Assistant',
+    caption: 'Park a quick note button in any corner.',
     summary: 'Draggable floating button that snaps to the nearest corner and opens a quick note.',
     agentActions: [
       { label: 'Snap Top-Right', action: 'snapToCorner', payload: 'tr' },
@@ -2258,7 +2452,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CornerSnapOrb } from '@tokenroll/juice';
 
@@ -2278,7 +2472,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <DraggableSnapOrb id="draggable-snap-orb" />,
   },
   {
     id: 'background-task-menu',
@@ -2286,13 +2479,14 @@ export default function Example() {
     name: 'BackgroundTaskMenu',
     gesture: 'workspace',
     gestureLabel: 'Feedback · Background Jobs',
+    caption: 'Follow a background task or cancel it.',
     summary: 'Header button with a progress ring that opens a background job panel with cancel.',
     agentActions: [
       { label: 'Start Export Task', action: 'startJob' },
       { label: 'Advance +25% Frame', action: 'advanceJob' },
       { label: 'Cancel Export', action: 'cancelJob' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { ProgressRing, TaskProgressCard } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2307,7 +2501,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <BackgroundTaskMenu id="background-task-menu" />,
   },
   {
     id: 'copy-snippet-flash',
@@ -2315,12 +2508,13 @@ export default function Example() {
     name: 'CopySnippetFlash',
     gesture: 'press',
     gestureLabel: 'Feedback · Copy to Clipboard',
+    caption: 'Copy a command and check whether it worked.',
     summary: 'Command and URL snippets with a copy button that confirms success or failure.',
     agentActions: [
       { label: 'Copy CLI Command', action: 'copyCommand' },
       { label: 'Copy Share URL', action: 'copyShareUrl' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { CopySnippet } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2332,7 +2526,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <CopySnippetFlash id="copy-snippet-flash" />,
   },
   {
     id: 'masked-secret-manager',
@@ -2340,13 +2533,14 @@ export default function Example() {
     name: 'MaskedSecretManager',
     gesture: 'workspace',
     gestureLabel: 'Forms · API Keys',
+    caption: 'Check a connection and replace a hidden key.',
     summary: 'API key manager with masked values, replace/remove actions and connection checks.',
     agentActions: [
       { label: 'Test OpenAI Key', action: 'testConnection', payload: 'OpenAI' },
       { label: 'Rotate Anthropic Key', action: 'saveKey', payload: { provider: 'Anthropic', rawKey: 'sk-ant-api03-7742' } },
       { label: 'Remove Cloudflare Key', action: 'removeKey', payload: 'Cloudflare' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { MaskedSecretInput } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2357,7 +2551,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <MaskedSecretManager id="masked-secret-manager" />,
   },
   // ═══════════════════════════════════════════════════════════════════════
   // Website Navigation, Layout, Calendar, Rich Content & Social (11 Blocks)
@@ -2368,6 +2561,7 @@ export default function Example() {
     name: 'SiteHeader',
     gesture: 'foundation',
     gestureLabel: 'Website · Header',
+    caption: 'Move between pages or open site search.',
     summary: 'Responsive site header with active link indicator, search, CTA and mobile menu.',
     agentActions: [
       { label: 'Navigate: Pricing', action: 'navigate', payload: 'pricing' },
@@ -2377,7 +2571,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { SiteHeader } from '@tokenroll/juice';
 
 const links = [
@@ -2399,7 +2593,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <SiteHeader id="site-header" />,
   },
   {
     id: 'site-footer',
@@ -2407,6 +2600,7 @@ export default function Example() {
     name: 'SiteFooter',
     gesture: 'foundation',
     gestureLabel: 'Website · Footer',
+    caption: 'Check service status or join the mailing list.',
     summary: 'Multi-column footer with system status, link groups, newsletter signup and version.',
     agentActions: [
       { label: 'Subscribe Valid Email', action: 'subscribe', payload: 'dev@tokenroll.ai' },
@@ -2415,7 +2609,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { SiteFooter } from '@tokenroll/juice';
 
 const columns = [
@@ -2445,7 +2639,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <SiteFooter id="site-footer" />,
   },
   {
     id: 'calendar-range-picker',
@@ -2453,6 +2646,7 @@ export default function Example() {
     name: 'CalendarRangePicker',
     gesture: 'foundation',
     gestureLabel: 'Forms · Date Range Calendar',
+    caption: 'Preview a date range or pick a preset.',
     summary: 'Month calendar for picking a date range, with hover preview, Today and quick presets.',
     agentActions: [
       { label: 'Preset: Last 7d', action: 'applyPreset', payload: '7d' },
@@ -2462,7 +2656,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CalendarRangePicker, type DateRange } from '@tokenroll/juice';
 
@@ -2471,7 +2665,6 @@ export default function Example() {
 
   return <CalendarRangePicker value={range} onChange={setRange} />;
 }`,
-    render: () => <CalendarRangePicker id="calendar-range-picker" />,
   },
   {
     id: 'multi-select',
@@ -2479,6 +2672,7 @@ export default function Example() {
     name: 'MultiSelect',
     gesture: 'foundation',
     gestureLabel: 'Forms · Multi-Select',
+    caption: 'Filter options and remove individual choices.',
     summary: 'Searchable multi-select with removable chips, Backspace removal and a selection count.',
     agentActions: [
       { label: 'Open Listbox', action: 'setOpen', payload: true },
@@ -2487,7 +2681,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { MultiSelect } from '@tokenroll/juice';
 
@@ -2510,7 +2704,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <MultiSelect id="multi-select" />,
   },
   {
     id: 'step-wizard',
@@ -2518,6 +2711,7 @@ export default function Example() {
     name: 'StepWizard',
     gesture: 'foundation',
     gestureLabel: 'Forms · Step Wizard',
+    caption: 'Complete setup and review it before submitting.',
     summary: 'Three-step setup wizard with progress, per-step validation and a final review.',
     agentActions: [
       { label: 'Next Step', action: 'next' },
@@ -2527,7 +2721,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { StepWizard, type StepWizardData } from '@tokenroll/juice';
 
 async function createWorkspace(data: StepWizardData) {
@@ -2543,7 +2737,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <StepWizard id="step-wizard" />,
   },
   {
     id: 'carousel',
@@ -2551,6 +2744,7 @@ export default function Example() {
     name: 'Carousel',
     gesture: 'drag',
     gestureLabel: 'Data · Carousel',
+    caption: 'Swipe through slides or jump to one.',
     summary: 'Swipeable carousel with arrow controls, dot indicators and a slide counter.',
     agentActions: [
       { label: 'Next Slide', action: 'next' },
@@ -2559,7 +2753,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Carousel, type CarouselSlide } from '@tokenroll/juice';
 
@@ -2593,7 +2787,6 @@ export default function Example() {
 
   return <Carousel label="Release highlights" slides={slides} index={index} onIndexChange={setIndex} />;
 }`,
-    render: () => <Carousel id="carousel" />,
   },
   {
     id: 'rich-text-editor',
@@ -2601,6 +2794,7 @@ export default function Example() {
     name: 'RichTextEditor',
     gesture: 'workspace',
     gestureLabel: 'Content · Markdown Editor',
+    caption: 'Format Markdown and preview the result.',
     summary: 'Markdown editor with a formatting toolbar, ⌘B / ⌘I / ⌘K shortcuts, Write/Preview tabs and word count.',
     agentActions: [
       { label: 'Toggle Preview', action: 'setMode', payload: 'preview' },
@@ -2610,7 +2804,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { RichTextEditor } from '@tokenroll/juice';
 
@@ -2628,7 +2822,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <RichTextEditor id="rich-text-editor" />,
   },
   {
     id: 'comment-thread',
@@ -2636,6 +2829,7 @@ export default function Example() {
     name: 'CommentThread',
     gesture: 'press',
     gestureLabel: 'Content · Comment Thread',
+    caption: 'Reply, upvote or resolve a conversation.',
     summary: 'Threaded comments with upvotes, replies, role badges and a resolve toggle.',
     agentActions: [
       { label: 'Upvote Root', action: 'upvote', payload: 'c-1' },
@@ -2644,7 +2838,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CommentThread, type ThreadComment } from '@tokenroll/juice';
 
@@ -2680,7 +2874,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <CommentThread id="comment-thread" />,
   },
   {
     id: 'activity-timeline',
@@ -2688,6 +2881,7 @@ export default function Example() {
     name: 'ActivityTimeline',
     gesture: 'workspace',
     gestureLabel: 'Content · Activity Timeline',
+    caption: 'Filter events and expand the details.',
     summary: 'Filterable timeline of releases, reviews and incidents with expandable details.',
     agentActions: [
       { label: 'Filter Releases', action: 'setFilter', payload: 'release' },
@@ -2696,7 +2890,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ActivityTimeline, type TimelineEvent } from '@tokenroll/juice';
 
@@ -2718,7 +2912,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <ActivityTimeline id="activity-timeline" />,
   },
   {
     id: 'area-chart',
@@ -2726,6 +2919,7 @@ export default function Example() {
     name: 'AreaChart',
     gesture: 'hover',
     gestureLabel: 'Data · Area Chart',
+    caption: 'Change the date range and inspect daily values.',
     summary: 'Area chart with 7D / 30D / 90D ranges, pointer and keyboard scrubbing and a live value readout.',
     agentActions: [
       { label: 'Range: 7D', action: 'setPeriod', payload: '7D' },
@@ -2735,7 +2929,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { AreaChart, type ChartPeriod } from '@tokenroll/juice';
 
@@ -2751,44 +2945,21 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <AreaChart id="area-chart" />,
   },
   {
     id: 'notification-center',
-    source: { symbol: 'NotificationCenter', module: 'components-web-content' },
+    source: { symbol: 'NotificationCenter', module: 'components-inbox' },
     name: 'NotificationCenter',
     gesture: 'press',
     gestureLabel: 'Content · Notification Inbox',
+    caption: 'Find mentions, mark alerts read or archive them.',
     summary: 'Notification inbox with unread count, All/Unread/Mentions filters, archive and mark-all-read.',
     agentActions: [
       { label: 'Filter Unread', action: 'setFilter', payload: 'unread' },
       { label: 'Mark All Read', action: 'markAllRead' },
-      { label: 'Restore Demo Inbox', action: 'restore' },
+      { label: 'Undo last change', action: 'undo' },
     ],
-    reactCode: `'use client';
-
-import '@tokenroll/juice/tailwind.css';
-import { useState } from 'react';
-import { NotificationCenter, type InboxNotification } from '@tokenroll/juice';
-
-const initialInbox: InboxNotification[] = [
-  { id: 'n1', kind: 'mention', title: 'Ana mentioned you', detail: 'in Checkout redesign', time: '2m', unread: true },
-  { id: 'n2', kind: 'release', title: 'v2.4.0 is live', detail: 'Production · fra, iad', time: '1h', unread: true },
-  { id: 'n3', kind: 'reply', title: 'Marco replied', detail: 'Yes, it is behind a flag now.', time: '3h', unread: false },
-];
-
-export default function Example() {
-  const [inbox, setInbox] = useState(initialInbox);
-
-  return (
-    <NotificationCenter
-      title="Inbox"
-      notifications={inbox}
-      onNotificationsChange={setInbox}
-    />
-  );
-}`,
-    render: () => <NotificationCenter id="notification-center" />,
+    reactCode: NotificationCenterExample,
   },
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -2800,13 +2971,14 @@ export default function Example() {
     name: 'BeamCard',
     gesture: 'ai',
     gestureLabel: 'Ambient · Edge Beam',
+    caption: 'Trace a moving light around a busy control.',
     summary: 'A light beam that travels around a card, input or pill while work is in progress.',
     agentActions: [
       { label: 'Toggle beam', action: 'toggleActive' },
       { label: 'Paint: cobalt', action: 'setPaint', payload: 'cobalt' },
       { label: 'Shape: input', action: 'setShape', payload: 'input' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Beam } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2817,7 +2989,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <BeamCard id="beam-card" />,
   },
   {
     id: 'thinking-orb',
@@ -2825,6 +2996,7 @@ export default function Example() {
     name: 'ThinkingOrbShowcase',
     gesture: 'ai',
     gestureLabel: 'Ambient · Status Orb',
+    caption: 'See when the agent is reading or writing.',
     summary: 'Small dot-matrix orb that signals reading, writing, working, done, warning or error.',
     agentActions: [
       { label: 'State: writing', action: 'setState', payload: 'writing' },
@@ -2833,7 +3005,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ThinkingOrb, type ThinkingOrbState } from '@tokenroll/juice';
 
@@ -2846,7 +3018,6 @@ export default function Example() {
     </button>
   );
 }`,
-    render: () => <ThinkingOrbShowcase id="thinking-orb" />,
   },
   {
     id: 'voice-glow',
@@ -2854,13 +3025,14 @@ export default function Example() {
     name: 'VoiceGlowCard',
     gesture: 'ai',
     gestureLabel: 'Voice · Ambient Glow',
+    caption: 'Follow speech volume with a changing glow.',
     summary: 'Soft glow that reacts to voice level while listening, thinking or speaking.',
     agentActions: [
       { label: 'State: listening', action: 'setState', payload: 'listening' },
       { label: 'State: speaking', action: 'setState', payload: 'speaking' },
       { label: 'Level 90%', action: 'setLevel', payload: 0.9 },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { VoiceGlow } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2870,7 +3042,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <VoiceGlowCard id="voice-glow" />,
   },
   {
     id: 'voice-words',
@@ -2878,13 +3049,14 @@ export default function Example() {
     name: 'VoiceWordsCaption',
     gesture: 'ai',
     gestureLabel: 'Voice · Live Captions',
+    caption: 'Follow spoken words with live captions.',
     summary: 'Word-by-word captions for dictation (heard) or playback (said), with play and pause.',
     agentActions: [
       { label: 'Play', action: 'play' },
       { label: 'Pause', action: 'pause' },
       { label: 'Mode: heard', action: 'setMode', payload: 'heard' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { VoiceWords } from '@tokenroll/juice';
 
 export default function Example() {
@@ -2896,7 +3068,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <VoiceWordsCaption id="voice-words" />,
   },
   {
     id: 'working-arc',
@@ -2904,23 +3075,30 @@ export default function Example() {
     name: 'WorkingArcShowcase',
     gesture: 'ai',
     gestureLabel: 'Ambient · Working Arc',
+    caption: 'Show when an agent is busy.',
     summary: 'Rotating arc around an avatar or icon that shows an agent is busy.',
     agentActions: [
       { label: 'Toggle arc', action: 'toggleActive' },
       { label: 'Tone: emerald', action: 'setTone', payload: 'emerald' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { WorkingArc } from '@tokenroll/juice';
 
 export default function Example() {
   return (
-    <span style={{ position: 'relative', display: 'inline-grid', placeItems: 'center', width: 32, height: 32 }}>
-      <img src="/avatar.png" alt="Build agent" width={32} height={32} style={{ borderRadius: '50%' }} />
+    <span
+      role="status"
+      aria-label="Build agent is working"
+      style={{
+        position: 'relative', display: 'inline-grid', placeItems: 'center',
+        width: 32, height: 32, borderRadius: '50%', background: 'var(--juice-w6)',
+      }}
+    >
+      <span aria-hidden="true">BA</span>
       <WorkingArc active size={32} />
     </span>
   );
 }`,
-    render: () => <WorkingArcShowcase id="working-arc" />,
   },
   {
     id: 'rating-card',
@@ -2928,6 +3106,7 @@ export default function Example() {
     name: 'RatingCard',
     gesture: 'foundation',
     gestureLabel: 'Forms · Star Rating',
+    caption: 'Preview a star rating, select it or clear it.',
     summary: 'Star rating with hover preview, arrow keys, clear, and fractional read-only scores.',
     agentActions: [
       { label: 'Rate 5 stars', action: 'setRating', payload: 5 },
@@ -2936,7 +3115,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Rating } from '@tokenroll/juice';
 
@@ -2952,7 +3131,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <RatingCard id="rating-card" />,
   },
   {
     id: 'sortable-list',
@@ -2960,6 +3138,7 @@ export default function Example() {
     name: 'SortableList',
     gesture: 'drag',
     gestureLabel: 'Drag · Sortable List',
+    caption: 'Reorder tasks by touch, mouse or keyboard.',
     summary: 'Reorder tasks by drag, touch or keyboard, as a list or a two-lane board.',
     agentActions: [
       { label: 'Board view', action: 'setMode', payload: 'board' },
@@ -2968,7 +3147,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SortableList, type PriorityTask } from '@tokenroll/juice';
 
@@ -2983,7 +3162,6 @@ export default function Example() {
 
   return <SortableList tasks={tasks} onTasksChange={setTasks} defaultMode="board" />;
 }`,
-    render: () => <SortableList id="sortable-list" />,
   },
   {
     id: 'app-sidebar',
@@ -2991,12 +3169,13 @@ export default function Example() {
     name: 'AppSidebar',
     gesture: 'workspace',
     gestureLabel: 'Navigation · App Sidebar',
+    caption: 'Switch workspaces and collapse the sidebar.',
     summary: 'Collapsible app sidebar with workspace switcher, grouped routes and active indicator.',
     agentActions: [
       { label: 'Go to Projects', action: 'navigate', payload: 'projects' },
       { label: 'Collapse', action: 'toggleCollapsed' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { AppSidebar } from '@tokenroll/juice';
 
 export default function Example() {
@@ -3007,7 +3186,6 @@ export default function Example() {
     />
   );
 }`,
-    render: () => <AppSidebar id="app-sidebar" />,
   },
   {
     id: 'questionnaire',
@@ -3015,6 +3193,7 @@ export default function Example() {
     name: 'Questionnaire',
     gesture: 'foundation',
     gestureLabel: 'Forms · Questionnaire',
+    caption: 'Choose answers and review your responses.',
     summary: 'Multi-step review form with single choice, checklist and confidence steps, then a receipt.',
     agentActions: [
       { label: 'Choose "Queue worker"', action: 'chooseArea', payload: 'Queue worker' },
@@ -3023,7 +3202,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Questionnaire, type QuestionnaireState } from '@tokenroll/juice';
 
@@ -3037,7 +3216,6 @@ export default function Example() {
 
   return <Questionnaire value={answers} onValueChange={setAnswers} />;
 }`,
-    render: () => <Questionnaire id="questionnaire" />,
   },
   {
     id: 'input-button-group',
@@ -3045,13 +3223,14 @@ export default function Example() {
     name: 'InputButtonGroupKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Input & Button Groups',
+    caption: 'Enter a URL or amount with attached controls.',
     summary: 'Inputs with prefix/suffix addons and attached button groups for URLs, amounts and presets.',
     agentActions: [
       { label: 'Currency: EUR', action: 'setCurrency', payload: 'EUR' },
       { label: 'Environment: Live', action: 'setEnvironment', payload: 'Live' },
       { label: 'Format: TOML', action: 'setFormat', payload: 'TOML' },
     ],
-    reactCode: `import '@tokenroll/juice/tailwind.css';
+    reactCode: `import '@tokenroll/juice/styles.css';
 import { Button, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput } from '@tokenroll/juice';
 
 export default function Example() {
@@ -3068,7 +3247,6 @@ export default function Example() {
     </div>
   );
 }`,
-    render: () => <InputButtonGroupKit id="input-button-group" />,
   },
   {
     id: 'agent-trace',
@@ -3076,6 +3254,7 @@ export default function Example() {
     name: 'AgentTrace',
     gesture: 'ai',
     gestureLabel: 'AI Agents · Run Trace',
+    caption: 'Inspect timing, tokens and cost for each step.',
     summary: 'Waterfall trace of an agent run with nested spans, timing, tokens, cost and inputs/outputs.',
     agentActions: [
       { label: 'Inspect schema diff', action: 'inspect', payload: 'diff' },
@@ -3084,7 +3263,7 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/tailwind.css';
+import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { AgentTrace } from '@tokenroll/juice';
 
@@ -3093,39 +3272,5 @@ export default function Example() {
 
   return <AgentTrace selected={selected} onSelectedChange={setSelected} />;
 }`,
-    render: () => <AgentTrace id="agent-trace" />,
   },
 ];
-
-function OdometerPlayground() {
-  const [val, setVal] = useState(148920);
-  return (
-    <div className="j-slab j-fnd-card" style={{ padding: 14, gap: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Annual Recurring Revenue</span>
-        <Badge tone="ok">+24.8% YoY</Badge>
-      </div>
-      <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em' }}>
-        <RollingNumber value={val} prefix="$" />
-      </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        {[
-          { label: '-$1,250', delta: -1250 },
-          { label: '+$4,800', delta: 4800 },
-          { label: '+$25,000', delta: 25000 },
-        ].map((btn) => (
-          <button
-            key={btn.label}
-            type="button"
-            className="j-chip"
-            style={{ flex: 1, justifyContent: 'center' }}
-            onClick={() => setVal((v) => Math.max(0, v + btn.delta))}
-          >
-            {btn.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-

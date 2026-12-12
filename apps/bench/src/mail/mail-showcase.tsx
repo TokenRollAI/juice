@@ -1,0 +1,311 @@
+import { lazy, Suspense, useContext, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
+import { Check, ChevronDown, Moon, Radius, RotateCcw, Sun, Type } from 'lucide-react';
+import {
+  Button,
+  DropdownMenu,
+  IconButton,
+  JuiceProvider,
+  useJuice,
+  useJuiceAgentNode,
+  useRovingFocus,
+} from '@tokenroll/juice';
+import { JuiceSwap } from '@tokenroll/juice/motion';
+import { ACCENTS, accentStyles, getAccentSpec, type Accent } from '../palette.ts';
+import { instructions, springFor, type Tuning } from '../playground/recipes.ts';
+import { CopyAction } from '../ui/feedback.tsx';
+import { Boundary } from '../ui/boundary.tsx';
+import { PatternCache } from '../ui/pattern-cache.tsx';
+import { initialMailbox, mailbox, notices, owner, type Look } from './mailbox.ts';
+import './mail.css';
+
+// Keep the embedded product and its photographs out of component and docs visits.
+const MailWindow = lazy(() => import('./mail-window.tsx'));
+const fonts = { Inter: 'Inter', Mono: '"JetBrains Mono", monospace', Serif: 'Georgia, serif' };
+const radii = { Square: 4, Soft: 12, Round: 20 };
+const accentIds = ACCENTS.map((a) => a.id);
+
+function AppearanceMenu<T extends string>({
+  name,
+  options,
+  value,
+  change,
+}: {
+  name: 'Font' | 'Corners';
+  options: Record<T, unknown>;
+  value: T;
+  change: (value: T) => void;
+}) {
+  const Glyph = name === 'Font' ? Type : Radius;
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <Button
+          variant="ghost"
+          className="mail-choose"
+          aria-label={name + ', ' + value}
+          title={name}
+          leftIcon={<Glyph size={18} />}
+          rightIcon={<ChevronDown size={14} />}
+        >
+          <JuiceSwap className="mail-choice" state={value}>
+            {value}
+          </JuiceSwap>
+        </Button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content aria-label={name} placement="top">
+          <DropdownMenu.Label>{name}</DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={value} onValueChange={(v) => change(v as T)}>
+            {Object.keys(options).map((option) => (
+              <DropdownMenu.RadioItem value={option} key={option}>
+                <span style={name === 'Font' ? { fontFamily: fonts[option as keyof typeof fonts] } : undefined}>
+                  {option}
+                </span>
+                <DropdownMenu.ItemIndicator>
+                  <Check size={15} />
+                </DropdownMenu.ItemIndicator>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function Appearance({ look, change }: { look: Required<Look>; change: (patch: Partial<Look>) => void }) {
+  const dark = look.theme === 'dark';
+  const switchTheme = dark ? 'Use light mail theme' : 'Use dark mail theme';
+  const palette = useRef<HTMLDivElement>(null);
+  const colors = useRovingFocus({
+    items: accentIds,
+    active: look.accent,
+    orientation: 'both',
+    onSelect(accent) {
+      palette.current?.querySelector<HTMLButtonElement>('[value="' + accent + '"]')?.focus({ preventScroll: true });
+      change({ accent });
+    },
+  });
+  return (
+    <div className="mail-dock" role="group" aria-label="Mail appearance">
+      <div className="mail-accents" role="radiogroup" aria-label="Mail accent" ref={palette} {...colors}>
+        <span>Accent</span>
+        {ACCENTS.map((a) => {
+          const active = a.id === look.accent;
+          return (
+            <button
+              type="button"
+              key={a.id}
+              role="radio"
+              title={a.label}
+              aria-label={a.label}
+              aria-checked={active}
+              value={a.id}
+              tabIndex={active ? 0 : -1}
+              style={
+                {
+                  '--swatch': dark ? a.dark : a.light,
+                  '--swatch-ink': dark ? (a.onSignalDark ?? a.onSignal) : a.onSignal,
+                } as CSSProperties
+              }
+              onClick={() => change({ accent: a.id })}
+            >
+              <span>
+                <Check size={15} strokeWidth={2.5} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="mail-divider" />
+      <AppearanceMenu name="Font" options={fonts} value={look.font} change={(font) => change({ font })} />
+      <span className="mail-divider" />
+      <AppearanceMenu name="Corners" options={radii} value={look.corners} change={(corners) => change({ corners })} />
+      <span className="mail-divider" />
+      <IconButton
+        variant="ghost"
+        label={switchTheme}
+        title={switchTheme}
+        onClick={() => change({ theme: dark ? 'light' : 'dark' })}
+      >
+        <JuiceSwap state={look.theme}>{dark ? <Sun size={19} /> : <Moon size={19} />}</JuiceSwap>
+      </IconButton>
+    </div>
+  );
+}
+
+function appPrompt(look: Required<Look>, tuning: Tuning) {
+  return [
+    instructions(look.theme, look.accent === 'juice' ? 'citrus orange' : getAccentSpec(look.accent).label, tuning),
+    'Make Juice Mail, a responsive local inbox for a travel magazine. Use fictional data only. Never send a real email.',
+    'Build a desktop mailbox with sidebar, searchable list and reader. Show a phone inbox beside it on wide screens. On phones, open a message in place with a back button.',
+    'Share stars, unread counts, archives, replies and drafts. Keep each device’s search and navigation independent. Include an undo action.',
+    'Use JuiceProvider with Button, IconButton, Avatar, TextField, Textarea, DropdownMenu and Dialog. On mobile, swipe a SwipeRow to reveal Archive, then tap to confirm. Keep the same action in the reader. Include keyboard controls, named actions and focus return.',
+    'Set the interface font to ' +
+      fonts[look.font] +
+      ' and control corner radius to ' +
+      radii[look.corners] +
+      'px. Use an orange slice photo behind the two windows.',
+    'Offer live accent, typeface, corner radius and light/dark controls scoped to this inbox.',
+    accentStyles(look.accent),
+  ].join('\n\n');
+}
+
+export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accent }) {
+  const { theme } = useJuice();
+  const spring = springFor(tuning);
+  const cache = useContext(PatternCache);
+  const [state, dispatch] = useReducer(mailbox, accent, () => cache?.mail ?? initialMailbox(accent));
+  // A trip to the component docs should not throw away a half-written reply.
+  useLayoutEffect(() => {
+    if (cache) cache.mail = state;
+  }, [cache, state]);
+  const [manual, setManual] = useState(false);
+  const promptField = useRef<HTMLTextAreaElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const look = { ...state.look, theme: state.look.theme ?? theme };
+  const spec = getAccentSpec(look.accent);
+  const prompt = appPrompt(look, tuning);
+  const style = {
+    '--site-acc-light': spec.light,
+    '--site-acc-dark': spec.dark,
+    '--site-acc-on': spec.onSignal,
+    '--site-acc-on-dark': spec.onSignalDark ?? spec.onSignal,
+    '--site-acc-ink-light': spec.inkLight,
+    '--site-acc-ink-dark': spec.inkDark,
+    '--site-acc-tint-light': spec.tintLight,
+    '--mail-radius': radii[look.corners] + 'px',
+    '--mail-family': look.font === 'Inter' ? 'var(--juice-font-ui)' : fonts[look.font],
+  } as CSSProperties;
+  // The demo's public actions never expose or send a visitor's mail or search terms.
+  const received = state.items.filter((m) => m.author !== owner);
+  const target = (id: unknown) => received.find((m) => m.id === id);
+  useJuiceAgentNode(
+    'juice-mail',
+    'MailShowcase',
+    {
+      ...look,
+      inbox: received.filter((m) => m.folder === 'Inbox').map((m) => m.id),
+      starred: received.filter((m) => m.starred).map((m) => m.id),
+      unread: received.filter((m) => m.unread).map((m) => m.id),
+    },
+    {
+      toggleStar(id: unknown) {
+        const message = target(id);
+        if (!message) return false;
+        dispatch({ type: 'star', id: message.id });
+        return true;
+      },
+      archive(id: unknown) {
+        const message = target(id);
+        if (!message || message.folder !== 'Inbox') return false;
+        dispatch({ type: 'archive', id: message.id });
+        return true;
+      },
+      undoArchive() {
+        if (state.notice?.kind !== 'archive') return false;
+        dispatch({ type: 'undo' });
+        return true;
+      },
+      setAccent(id: unknown) {
+        const entry = ACCENTS.find((a) => a.id === id);
+        if (!entry) return false;
+        dispatch({ type: 'look', patch: { accent: entry.id } });
+        return true;
+      },
+    },
+  );
+
+  return (
+    <section id="mail" aria-labelledby="mail-title" className="mail-showcase" tabIndex={-1}>
+      <div className="mail-heading">
+        <h2 id="mail-title">
+          <span>
+            One inbox. <em>Two screens.</em>
+          </span>
+          <span>Juice Mail</span>
+        </h2>
+        <p>
+          <span>Star a message on one device and watch it update on the other.</span>
+          <span>Try the inbox or write a reply.</span>
+        </p>
+        <div className="mail-controls">
+          <Button
+            variant="ghost"
+            title="Reset demo"
+            aria-label="Reset demo"
+            leftIcon={<RotateCcw size={16} />}
+            onClick={() => {
+              dispatch({ type: 'reset', accent });
+              setManual(false);
+            }}
+          >
+            <span>Reset demo</span>
+          </Button>
+          <CopyAction
+            className="mail-copy"
+            label="Copy app prompt"
+            text={prompt}
+            buttonRef={copyButton}
+            onCopied={() => setManual(false)}
+            onDenied={() => {
+              setManual(true);
+              requestAnimationFrame(() => {
+                promptField.current?.focus();
+                promptField.current?.select();
+              });
+            }}
+          />
+        </div>
+      </div>
+      {manual && (
+        <div className="mail-manual">
+          <label htmlFor="mail-prompt">Select and copy the app prompt</label>
+          <textarea
+            id="mail-prompt"
+            ref={promptField}
+            readOnly
+            value={prompt}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setManual(false);
+              copyButton.current?.focus();
+            }}
+          >
+            Done
+          </Button>
+        </div>
+      )}
+      <span className="j-sr-only" role="status">
+        {state.notice && notices[state.notice.kind]}
+      </span>
+      <div className="mail-stage" style={style}>
+        <JuiceProvider theme={look.theme}>
+          <div className="mail-devices">
+            <Boundary>
+              <Suspense
+                fallback={
+                  <div className="mail-loading" role="status">
+                    Opening Juice Mail…
+                  </div>
+                }
+              >
+                {(['desktop', 'phone'] as const).map((device) => (
+                  <div key={device} className={'mail-' + device}>
+                    <JuiceProvider device={device === 'phone' ? 'mobile' : 'web'}>
+                      <MailWindow device={device} state={state} dispatch={dispatch} spring={spring} />
+                    </JuiceProvider>
+                  </div>
+                ))}
+              </Suspense>
+            </Boundary>
+          </div>
+          <Appearance look={look} change={(patch) => dispatch({ type: 'look', patch })} />
+        </JuiceProvider>
+      </div>
+    </section>
+  );
+}

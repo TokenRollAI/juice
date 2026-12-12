@@ -1,0 +1,254 @@
+/* Derived from design/tokens.json by pnpm tokens:build. */
+:root {
+  --juice-page-gutter: 32px;
+  --juice-card-padding: 24px;
+  --juice-section-gap: 32px;
+  --juice-control-height: 36px;
+  --juice-target-min: 36px;
+  --juice-row-height: 48px;
+  --juice-field-size: 0.9375rem;
+  --juice-icon: 16px;
+  --juice-stage-inset: 32px;
+  --juice-compact-height: calc(var(--juice-target-min) - 8px);
+  --juice-segment-height: calc(var(--juice-control-height) - 6px);
+  --juice-size-title: 1.5rem;
+  --juice-size-value: 1.75rem;
+  --juice-size-page: 2.75rem;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  :root {
+    --juice-page-gutter: 20px;
+    --juice-card-padding: 18px;
+    --juice-section-gap: 24px;
+    --juice-control-height: 44px;
+    --juice-target-min: 44px;
+    --juice-row-height: 52px;
+    --juice-field-size: max(1rem, 16px);
+    --juice-icon: 18px;
+    --juice-stage-inset: 16px;
+    --juice-compact-height: calc(var(--juice-target-min) - 8px);
+    --juice-segment-height: var(--juice-target-min);
+    --juice-size-title: 1.375rem;
+    --juice-size-value: 1.75rem;
+    --juice-size-page: 2rem;
+  }
+}
+[data-juice-device="web"] {
+  --juice-page-gutter: 32px;
+  --juice-card-padding: 24px;
+  --juice-section-gap: 32px;
+  --juice-control-height: 36px;
+  --juice-target-min: 36px;
+  --juice-row-height: 48px;
+  --juice-field-size: 0.9375rem;
+  --juice-icon: 16px;
+  --juice-stage-inset: 32px;
+  --juice-compact-height: calc(var(--juice-target-min) - 8px);
+  --juice-segment-height: calc(var(--juice-control-height) - 6px);
+  --juice-size-title: 1.5rem;
+  --juice-size-value: 1.75rem;
+  --juice-size-page: 2.75rem;
+}
+[data-juice-device="mobile"] {
+  --juice-page-gutter: 20px;
+  --juice-card-padding: 18px;
+  --juice-section-gap: 24px;
+  --juice-control-height: 44px;
+  --juice-target-min: 44px;
+  --juice-row-height: 52px;
+  --juice-field-size: max(1rem, 16px);
+  --juice-icon: 18px;
+  --juice-stage-inset: 16px;
+  --juice-compact-height: calc(var(--juice-target-min) - 8px);
+  --juice-segment-height: var(--juice-target-min);
+  --juice-size-title: 1.375rem;
+  --juice-size-value: 1.75rem;
+  --juice-size-page: 2rem;
+}
+[data-juice-device="h5"] {
+  --juice-page-gutter: 16px;
+  --juice-card-padding: 14px;
+  --juice-section-gap: 20px;
+  --juice-control-height: 44px;
+  --juice-target-min: 44px;
+  --juice-row-height: 52px;
+  --juice-field-size: max(1rem, 16px);
+  --juice-icon: 18px;
+  --juice-stage-inset: 12px;
+  --juice-compact-height: calc(var(--juice-target-min) - 8px);
+  --juice-segment-height: var(--juice-target-min);
+  --juice-size-title: 1.25rem;
+  --juice-size-value: 1.5rem;
+  --juice-size-page: 1.625rem;
+}
+:root, .juice-root {
+  --juice-bg: #fcfcfa;
+  --juice-canvas: #f1f1ee;
+  --juice-card: #ffffff;
+  --juice-raised: #ffffff;
+  --juice-recessed: #121211;
+  --juice-ink: #1a1a18;
+  --juice-action-hover: #30302e;
+  --juice-action-pressed: #444440;
+  --juice-signal: #ff5817;
+  --juice-on-signal: #1a1a18;
+  --juice-signal-ink: #ad3908;
+  --juice-signal-tint: #ffebe1;
+  --juice-ok: #137d3f;
+  --juice-on-ok: #ffffff;
+  --juice-ok-ink: #116935;
+  --juice-ok-tint: #e0f7e8;
+  --juice-warn: #ffb21e;
+  --juice-on-warn: #1a1a18;
+  --juice-warn-ink: #874d02;
+  --juice-warn-tint: #fff1d6;
+  --juice-danger: #cf3827;
+  --juice-on-danger: #ffffff;
+  --juice-danger-ink: #af291e;
+  --juice-danger-tint: #ffe6e2;
+  --juice-info: #2864d0;
+  --juice-on-info: #ffffff;
+  --juice-info-ink: #2055b7;
+  --juice-info-tint: #e3edff;
+  --juice-shadow-contact: #1a1a1814;
+  --juice-shadow-ambient: #1a1a180a;
+  --juice-soft-stop: 84%;
+  --juice-mute-stop: 64%;
+  --juice-faint-stop: 62%;
+  --juice-w4-stop: 3%;
+  --juice-w6-stop: 5%;
+  --juice-w12-stop: 9%;
+  --juice-w20-stop: 16%;
+  --juice-scroll-thumb-stop: 52%;
+  --juice-scroll-active-stop: 70%;
+  --juice-edge-stop: 9%;
+  --juice-font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  --juice-font-mono: "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --juice-space-2: 2px;
+  --juice-space-4: 4px;
+  --juice-space-6: 6px;
+  --juice-space-8: 8px;
+  --juice-space-10: 10px;
+  --juice-space-12: 12px;
+  --juice-space-16: 16px;
+  --juice-space-20: 20px;
+  --juice-space-24: 24px;
+  --juice-space-32: 32px;
+  --juice-space-40: 40px;
+  --juice-space-48: 48px;
+  --juice-space-64: 64px;
+  --juice-focus-width: 2px;
+  --juice-focus-offset: 2px;
+  --juice-hairline: 1px;
+  --juice-indicator: 3px;
+  --juice-scrollbar: 5px;
+  --juice-r-outer: 20px;
+  --juice-r-pill: 999px;
+  --juice-pad-outer: var(--juice-space-6);
+  --juice-r-inner: max(0px, calc(var(--juice-r-outer) - var(--juice-pad-outer)));
+  --juice-r-inner-card: max(0px, calc(var(--juice-r-outer) - 8px));
+  --juice-r-control: max(0px, calc(var(--juice-r-outer) - 10px));
+  --juice-r-sm: max(0px, calc(var(--juice-r-outer) - 12px));
+  --juice-card-blur: 14px;
+  --juice-card-lift: 6px;
+  --juice-overlay-blur: 24px;
+  --juice-overlay-lift: 10px;
+  --juice-ease-paint: cubic-bezier(0.22, 0.72, 0.24, 1);
+  --juice-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --juice-ease-disclose: cubic-bezier(0.32, 0, 0.2, 1);
+  --juice-ease-collapse: cubic-bezier(0.32, 0, 0.28, 1);
+}
+.dark, [data-theme="dark"], .juice-root[data-theme="dark"] {
+  --juice-bg: #141413;
+  --juice-canvas: #21211f;
+  --juice-card: #1e1e1c;
+  --juice-raised: #2a2a27;
+  --juice-recessed: #080807;
+  --juice-ink: #f5f4ef;
+  --juice-action-hover: #e4e3dd;
+  --juice-action-pressed: #d0cfc8;
+  --juice-signal: #ff6a2b;
+  --juice-on-signal: #1a1a18;
+  --juice-signal-ink: #ff9564;
+  --juice-signal-tint: #422d23;
+  --juice-ok: #3ddc84;
+  --juice-on-ok: #08170e;
+  --juice-ok-ink: #3ddc84;
+  --juice-ok-tint: #28382b;
+  --juice-warn: #ffc247;
+  --juice-on-warn: #1a1a18;
+  --juice-warn-ink: #ffc247;
+  --juice-warn-tint: #3d3526;
+  --juice-danger: #ff8073;
+  --juice-on-danger: #1a1a18;
+  --juice-danger-ink: #ff8073;
+  --juice-danger-tint: #3e2d29;
+  --juice-info: #79b2ff;
+  --juice-on-info: #1a1a18;
+  --juice-info-ink: #79b2ff;
+  --juice-info-tint: #2c333b;
+  --juice-shadow-contact: #00000059;
+  --juice-shadow-ambient: #0000003d;
+}
+.dark, [data-theme="dark"], .juice-root[data-theme="dark"],
+[data-fill="dark"], .juice-root[data-tone="solid"] .j-slab, .juice-root[data-tone="solid"] .j-island {
+  --juice-soft-stop: 84%;
+  --juice-mute-stop: 69%;
+  --juice-faint-stop: 66%;
+  --juice-w4-stop: 4.5%;
+  --juice-w6-stop: 7%;
+  --juice-w12-stop: 14%;
+  --juice-w20-stop: 23%;
+  --juice-scroll-thumb-stop: 52%;
+  --juice-scroll-active-stop: 70%;
+  --juice-edge-stop: 10%;
+}
+:root, .juice-root, [data-juice-device] {
+  --juice-type-micro: 500 0.75rem/1.5 var(--juice-font-ui);
+  --juice-tracking-micro: 0em;
+  --juice-type-caption: 400 0.8125rem/1.46 var(--juice-font-ui);
+  --juice-tracking-caption: 0em;
+  --juice-type-compact: 400 0.875rem/1.5 var(--juice-font-ui);
+  --juice-tracking-compact: -0.0057em;
+  --juice-type-label: 500 0.875rem/1.43 var(--juice-font-ui);
+  --juice-tracking-label: -0.01em;
+  --juice-type-item: 600 0.9375rem/1.4 var(--juice-font-ui);
+  --juice-tracking-item: -0.0153em;
+  --juice-type-body: 400 1rem/1.56 var(--juice-font-ui);
+  --juice-tracking-body: -0.0081em;
+  --juice-type-heading: 600 1.125rem/1.33 var(--juice-font-ui);
+  --juice-tracking-heading: -0.0222em;
+  --juice-type-title: 600 var(--juice-size-title)/1.25 var(--juice-font-ui);
+  --juice-tracking-title: -0.0275em;
+  --juice-type-value: 600 var(--juice-size-value)/1.14 var(--juice-font-ui);
+  --juice-tracking-value: -0.0275em;
+  --juice-type-page: 700 var(--juice-size-page)/1.13 var(--juice-font-ui);
+  --juice-tracking-page: -0.0307em;
+  --juice-type-code: 500 0.8125rem/1.54 var(--juice-font-mono);
+  --juice-tracking-code: 0em;
+  --juice-duration-press: 64ms;
+  --juice-duration-min-press: 104ms;
+  --juice-duration-paint: 180ms;
+  --juice-duration-shift: 260ms;
+  --juice-duration-expand: 340ms;
+  --juice-duration-collapse: 270ms;
+  --juice-duration-swap: 200ms;
+  --juice-duration-return: 396ms;
+  --juice-press-scale: 0.965;
+  --juice-lift: 4px;
+  --juice-turn: 180deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root, .juice-root, [data-juice-device] {
+    --juice-duration-press: 0ms;
+    --juice-duration-min-press: 0ms;
+    --juice-duration-paint: 0ms;
+    --juice-duration-shift: 0ms;
+    --juice-duration-expand: 0ms;
+    --juice-duration-collapse: 0ms;
+    --juice-duration-swap: 0ms;
+    --juice-duration-return: 0ms;
+    --juice-press-scale: 1;
+    --juice-lift: 0px;
+  }
+}

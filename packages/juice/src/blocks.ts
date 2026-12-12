@@ -2,7 +2,7 @@
 /**
  * @tokenroll/juice/blocks
  *
- * All 108 high-craft interactive UI blocks, everyday website essentials, deep AI/Agent workflows, and showcase kits.
+ * Interactive components and examples for websites, applications, and agent interfaces.
  */
 
 // Core tactile micro-interaction blocks
@@ -14,10 +14,8 @@ export {
   DynamicIsland,
   MorphCard,
   MetricRibbon,
-  Composer,
   ThinkingMorph,
   CommandPalette,
-  ToastStack,
   SplitCompare,
   type ActionButtonStage,
   type IslandMode,
@@ -29,7 +27,6 @@ export {
   PassStrength,
   TimeSlotPicker,
   RadialDial,
-  SwipeCard,
   SelectionToolbar,
   DataGrid,
   TreeExplorer,
@@ -176,6 +173,7 @@ export {
   type AreaChartSeries,
   type AreaChartProps,
   type InboxNotification,
+  type NotificationUndo,
   type NotificationCenterProps,
 } from './components-web-content.tsx';
 
@@ -192,3 +190,7 @@ export {
 } from './components-app-patterns.tsx';
 
 export type RatingCardProps = NonNullable<Parameters<typeof import('./components-app-patterns.tsx').RatingCard>[0]>;
+
+export * from './components-composer.tsx';
+export * from './components-toasts.tsx';
+export * from './components-swipe.tsx';

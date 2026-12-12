@@ -1,0 +1,53 @@
+{
+  "title": "Release actions",
+  "summary": "React to release notes, prepare a local Markdown file, then archive and restore the draft.",
+  "components": ["ReactionBar", "HoldToConfirm", "ProgressButton"],
+  "actions": [
+    {
+      "label": "Add a heart",
+      "action": "react",
+      "payload": ["clap", "heart"],
+      "expect": "Love is selected with 25 reactions. Your clap stays selected.",
+      "matches": { "selected": ["clap", "heart"], "hearts": 25 }
+    },
+    {
+      "label": "Open reactions",
+      "action": "setOpen",
+      "payload": true,
+      "expect": "The picker opens with Love and Clap selected.",
+      "matches": { "pickerOpen": true, "selected": ["clap", "heart"] }
+    },
+    {
+      "label": "Choose Brilliant",
+      "action": "react",
+      "payload": ["clap", "heart", "spark"],
+      "expect": "Brilliant appears beside the other reactions and the picker closes.",
+      "matches": { "selected": ["clap", "heart", "spark"], "pickerOpen": false }
+    },
+    {
+      "label": "Remove the heart",
+      "action": "react",
+      "payload": ["clap", "spark"],
+      "expect": "The heart count returns to 24. The other reactions stay selected.",
+      "matches": { "selected": ["clap", "spark"], "hearts": 24 }
+    },
+    {
+      "label": "Prepare Markdown",
+      "action": "prepare",
+      "expect": "The file is ready. Downloading it requires a separate click.",
+      "matches": { "status": "success", "progress": 100, "fileReady": true }
+    },
+    {
+      "label": "Archive draft",
+      "action": "archive",
+      "expect": "The archived draft is read-only. You can still download the file or undo the archive.",
+      "matches": { "archived": true }
+    },
+    {
+      "label": "Restore draft",
+      "action": "undo",
+      "expect": "Draft returns with your reactions and the prepared file intact.",
+      "matches": { "archived": false, "selected": ["clap", "spark"], "fileReady": true }
+    }
+  ]
+}

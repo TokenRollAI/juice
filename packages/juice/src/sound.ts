@@ -120,55 +120,63 @@ export const JUICE_SOUND_CATALOG: Record<
   },
 };
 
-let audioCtx: AudioContext | null = null;
-let noiseBuffer: AudioBuffer | null = null;
-let globalSoundEnabled = false;
-const listeners = new Set<() => void>();
+// Independently installed React, Vue and source copies share one user setting
+// and audio context per browser window. Server rendering stays local.
+const soundKey = Symbol.for('@tokenroll/juice/sound-v1');
+type SoundState = {
+  context?: AudioContext;
+  noise?: AudioBuffer;
+  enabled: boolean;
+  listeners: Set<() => void>;
+};
+const scope: { [soundKey]?: SoundState } =
+  typeof window === 'undefined' ? {} : (window as Window & { [soundKey]?: SoundState });
+const sound: SoundState = (scope[soundKey] ??= { enabled: false, listeners: new Set<() => void>() });
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (!audioCtx) {
+  if (!sound.context) {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     try {
-      audioCtx = new Ctor();
+      sound.context = new Ctor();
     } catch {
       return null;
     }
   }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+  if (sound.context.state === 'suspended') {
+    sound.context.resume().catch(() => {});
   }
-  return audioCtx;
+  return sound.context;
 }
 
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (!noiseBuffer) {
-    noiseBuffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
+  if (!sound.noise) {
+    sound.noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate);
+    const data = sound.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
       data[i] = Math.random() * 2 - 1;
     }
   }
-  return noiseBuffer;
+  return sound.noise;
 }
 
 export function isJuiceSoundEnabled(): boolean {
-  return globalSoundEnabled;
+  return sound.enabled;
 }
 
 export function setJuiceSoundEnabled(enabled: boolean): void {
-  globalSoundEnabled = enabled;
-  listeners.forEach((fn) => fn());
+  sound.enabled = enabled;
+  sound.listeners.forEach((fn) => fn());
 }
 
 export function subscribeJuiceSound(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+  sound.listeners.add(fn);
+  return () => sound.listeners.delete(fn);
 }
 
 export function playJuiceSound(name: JuiceSoundName, force = false): void {
-  if (!globalSoundEnabled && !force) return;
+  if (!sound.enabled && !force) return;
   const spec = JUICE_SOUND_CATALOG[name];
   if (!spec) return;
   const ctx = getAudioContext();

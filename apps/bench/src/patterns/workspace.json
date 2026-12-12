@@ -1,0 +1,143 @@
+{
+  "title": "Analytics",
+  "summary": "Compare article performance, focus on a day or drag across dates, and save an article with its numbers for review.",
+  "components": [
+    "MetricCard",
+    "TrendChart",
+    "SegmentedControl",
+    "Button",
+    "IconButton"
+  ],
+  "actions": [
+    {
+      "label": "Compare weeks",
+      "action": "setCompare",
+      "payload": true,
+      "expect": "Each day gains a comparison bar. The 243 saves this week are 38 more than last week.",
+      "matches": {
+        "compare": true,
+        "metric": "saves",
+        "period": 7,
+        "total": 243,
+        "previous": 205,
+        "change": 38
+      }
+    },
+    {
+      "label": "Focus Friday",
+      "action": "selectRange",
+      "payload": [
+        4,
+        4
+      ],
+      "expect": "Friday’s 65 saves come from three articles.",
+      "matches": {
+        "selection": [
+          4,
+          4
+        ],
+        "total": 65,
+        "priorOnly": ["editor"],
+        "articleIds": [
+          "updates",
+          "async",
+          "shortcuts"
+        ],
+        "articleValues": [
+          32,
+          21,
+          12
+        ]
+      }
+    },
+    {
+      "label": "Inspect the top article",
+      "action": "openArticle",
+      "payload": "updates",
+      "expect": "The first article accounts for 49% of Friday’s saves.",
+      "matches": {
+        "article": "updates",
+        "contribution": 32,
+        "total": 65,
+        "articleValues": [
+          32,
+          21,
+          12
+        ]
+      }
+    },
+    {
+      "label": "Add to review",
+      "action": "addReview",
+      "expect": "The review queue keeps the article with its Friday comparison.",
+      "matches": {
+        "reviewIds": [
+          "updates"
+        ],
+        "selection": [
+          4,
+          4
+        ],
+        "compare": true
+      }
+    },
+    {
+      "label": "Clear focus",
+      "action": "clearSelection",
+      "expect": "The full week is back. The saved review stays in the queue.",
+      "matches": {
+        "selection": null,
+        "article": null,
+        "total": 243,
+        "reviewIds": [
+          "updates"
+        ]
+      }
+    },
+    {
+      "label": "Rank by reads",
+      "action": "setMetric",
+      "payload": "reads",
+      "expect": "The four articles now add up to 12,806 reads, led by the keyboard shortcuts guide.",
+      "matches": {
+        "metric": "reads",
+        "total": 12806,
+        "articleIds": [
+          "shortcuts",
+          "updates",
+          "async",
+          "editor"
+        ]
+      }
+    },
+    {
+      "label": "Revisit Friday",
+      "action": "revisit",
+      "payload": "updates",
+      "expect": "The queued article reopens with Friday’s saves and the previous week in view.",
+      "matches": {
+        "metric": "saves",
+        "compare": true,
+        "selection": [
+          4,
+          4
+        ],
+        "article": "updates",
+        "contribution": 32,
+        "total": 65,
+        "previous": 38
+      }
+    },
+    {
+      "label": "Remove the review",
+      "action": "removeReview",
+      "payload": "updates",
+      "expect": "The queue disappears while the selected article stays open.",
+      "matches": {
+        "reviewIds": [],
+        "article": "updates",
+        "total": 65
+      }
+    }
+  ]
+}

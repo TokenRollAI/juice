@@ -1,0 +1,47 @@
+{
+  "title": "Content library",
+  "summary": "Find articles, sort by readership, and archive a selection. Only visible articles stay selected. Undo restores the last batch.",
+  "components": ["ResourceTable", "TextField", "SegmentedControl", "Button"],
+  "actions": [
+    {
+      "label": "Find notes",
+      "action": "search",
+      "payload": "notes",
+      "expect": "Release notes and Exporting your notes are visible.",
+      "matches": { "searching": true, "visibleIds": ["release", "export"] }
+    },
+    {
+      "label": "Show all articles",
+      "action": "search",
+      "payload": "",
+      "expect": "All six articles are visible.",
+      "matches": { "searching": false, "visibleIds": ["shortcuts", "release", "sharing", "theme", "access", "export"] }
+    },
+    {
+      "label": "Show drafts",
+      "action": "filter",
+      "payload": "Draft",
+      "expect": "Only Release notes and Choosing a theme remain.",
+      "matches": { "filter": "Draft", "visibleIds": ["release", "theme"] }
+    },
+    {
+      "label": "Select both",
+      "action": "select",
+      "payload": "all",
+      "expect": "Two drafts are selected and Archive appears.",
+      "matches": { "selectedIds": ["release", "theme"], "canUndo": false }
+    },
+    {
+      "label": "Archive drafts",
+      "action": "archive",
+      "expect": "The Draft view is empty. Four articles remain in the library, and Undo is available.",
+      "matches": { "visibleIds": [], "selectedIds": [], "remaining": 4, "canUndo": true }
+    },
+    {
+      "label": "Restore drafts",
+      "action": "undo",
+      "expect": "Both drafts return in their original order. Neither is selected.",
+      "matches": { "visibleIds": ["release", "theme"], "selectedIds": [], "remaining": 6, "canUndo": false }
+    }
+  ]
+}

@@ -21,6 +21,8 @@ import {
   useJuice,
   useJuiceMotion,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { pressEvents } from './press.ts';
 import { Dialog } from './components-composable.tsx';
 import { CodeBlockHeader } from './components-ai-kit.tsx';
 
@@ -276,7 +278,6 @@ export function CommandDialog({
                         data-cmd-id={item.id}
                         data-active={active ? 'true' : undefined}
                         className="j-cmd-item"
-                        style={{ transition: jm.active ? 'background-color 90ms ease-out, color 90ms ease-out' : 'none' }}
                         onMouseMove={() => {
                           if (!item.disabled && activeId !== item.id) setActiveId(item.id);
                         }}
@@ -386,23 +387,24 @@ export const AgentActionCard = forwardRef<HTMLDivElement, AgentActionCardProps>(
 // 3. AgentStepRow & AgentReasoningBlock
 // ---------------------------------------------------------------------------
 
-function DisclosureChevron({ open }: { open: boolean }) {
-  const jm = useJuiceMotion();
-  return <jm.adapter.span aria-hidden="true" style={{ display: 'inline-flex' }} initial={false}
-    animate={{ rotate: open ? 180 : 0 }} transition={jm.spring('snappy')}>
-    <ChevronDown size={13} className="j-step-chevron" />
-  </jm.adapter.span>;
+function DisclosureChevron() {
+  return <ChevronDown size={18} aria-hidden="true" className="j-step-chevron j-reveal-arrow" />;
 }
 
 function DisclosureBody({ open, id, className, children }: {
   open: boolean; id: string; className?: string; children: ReactNode;
 }) {
-  const jm = useJuiceMotion();
-  return <jm.adapter.div id={id} className={className} data-state={open ? 'open' : 'closed'}
-    aria-hidden={!open} inert={!open || undefined} style={{ overflow: 'hidden' }} initial={false}
-    animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }} transition={jm.spring('fluid')}>
-    {children}
-  </jm.adapter.div>;
+  const body = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const node = body.current;
+    if (!open && node?.contains(node.ownerDocument.activeElement)) {
+      node.ownerDocument.getElementById(id + '-trigger')?.focus({ preventScroll: true });
+    }
+  }, [id, open]);
+  return <div ref={body} id={id} className={clsx('j-reveal', className)} data-open={open}
+    data-state={open ? 'open' : 'closed'} aria-hidden={!open} inert={open ? undefined : inertValue}>
+    <div>{children}</div>
+  </div>;
 }
 
 export type AgentStepStatus = 'pending' | 'running' | 'done' | 'error' | 'skipped';
@@ -466,16 +468,17 @@ export function AgentStepRow({
       <div
         {...rest}
         data-state={expanded ? 'open' : 'closed'}
+        data-animate={jm.active ? undefined : 'off'}
         data-status={status}
         className={clsx('j-collapsible j-step-row', className)}
       >
         <div className="j-step-row-header">
-          <button type="button" aria-controls={bodyId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'}
+          <button {...pressEvents} type="button" id={bodyId + '-trigger'} aria-controls={bodyId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'}
             className="j-collapsible-trigger j-step-row-trigger">
             <span className="j-step-indicator">{statusIndicator}</span>
             {labelContent}
             {meta != null && <span className="j-step-meta">{meta}</span>}
-            <DisclosureChevron open={expanded} />
+            <DisclosureChevron />
           </button>
           {action != null && <div className="j-step-action">{action}</div>}
         </div>
@@ -536,11 +539,12 @@ export function AgentReasoningBlock({
     <div
       {...rest}
       data-state={expanded ? 'open' : 'closed'}
+      data-animate={jm.active ? undefined : 'off'}
       data-active={active ? 'true' : undefined}
       className={clsx('j-collapsible j-reasoning-block', className)}
     >
-      <button type="button" aria-controls={bodyId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'}
-            className="j-collapsible-trigger j-reasoning-trigger">
+      <button {...pressEvents} type="button" id={bodyId + '-trigger'} aria-controls={bodyId} aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)} data-state={expanded ? 'open' : 'closed'} className="j-collapsible-trigger j-reasoning-trigger">
         <span className="j-reasoning-lead">
           {icon != null ? (
             <span className="j-reasoning-icon" aria-hidden="true">{icon}</span>
@@ -555,7 +559,7 @@ export function AgentReasoningBlock({
         </span>
         <span className="j-reasoning-trail">
           {duration != null && <span className="j-reasoning-duration">{duration}</span>}
-          <DisclosureChevron open={expanded} />
+          <DisclosureChevron />
         </span>
       </button>
       <DisclosureBody id={bodyId} open={expanded}>
@@ -745,6 +749,7 @@ export const DiffBlock = forwardRef<HTMLDivElement, DiffBlockProps>(function Dif
 ) {
   const [open, setOpen] = useState(true);
   const bodyId = useId();
+  const { active } = useJuiceMotion();
   const hasHeader = title != null || meta != null || actions != null || copyable || collapsible;
   const headerLead = <span className="j-diff-header-lead">
     {title != null && <span className="j-diff-title">{title}</span>}
@@ -752,15 +757,15 @@ export const DiffBlock = forwardRef<HTMLDivElement, DiffBlockProps>(function Dif
   </span>;
   const headerActions = <span className="j-diff-actions">
     {actions}
-    {collapsible && <button type="button" className="j-code-copy-btn" aria-expanded={open}
+    {collapsible && <button {...pressEvents} type="button" id={bodyId + '-trigger'} className="j-code-copy-btn" aria-expanded={open}
       aria-controls={bodyId} aria-label={open ? 'Collapse diff' : 'Expand diff'} onClick={() => setOpen(!open)}>
-      <DisclosureChevron open={open} />
+      <DisclosureChevron />
     </button>}
   </span>;
   const diffText = copyable ? lines.map(line =>
     (line.type === 'add' ? '+' : line.type === 'del' ? '-' : ' ') + line.text).join('\n') : undefined;
   return (
-    <div {...rest} ref={ref} className={clsx('j-diff-block', className)} style={{ minWidth: 0, ...rest.style }}>
+    <div data-animate={active ? undefined : 'off'} {...rest} ref={ref} className={clsx('j-diff-block', className)} style={{ minWidth: 0, ...rest.style }}>
       {copyable ? (
         <CodeBlockHeader className="j-diff-header" code={diffText} actions={headerActions}>{headerLead}</CodeBlockHeader>
       ) : hasHeader && (

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,7 @@ const parts = [];
 const main = readFileSync(resolve(srcDir, 'styles.css'), 'utf8').replace(
   /^@import ['"]\.\/(styles-[\w-]+\.css)['"];\s*/gm,
   (_, name) => {
+    if (name === 'styles-tokens.css') return readFileSync(resolve(srcDir, name), 'utf8') + '\n';
     parts.push(`/* ── ${name} ── */\n${readFileSync(resolve(srcDir, name), 'utf8')}`);
     return '';
   },
@@ -47,6 +48,8 @@ const bundles = {
 for (const pkg of ['juice', 'vue']) {
   const dir = resolve(root, 'packages', pkg, 'dist');
   mkdirSync(dir, { recursive: true });
+  cpSync(resolve(root, 'packages/juice/assets'), dir, { recursive: true });
+  cpSync(resolve(root, 'design/tokens.json'), resolve(dir, 'tokens.json'));
   for (const [name, css] of Object.entries(bundles)) writeFileSync(resolve(dir, name), css);
 }
 

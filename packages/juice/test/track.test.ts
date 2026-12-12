@@ -1,0 +1,80 @@
+import { it, expect } from 'vitest';
+import { attachSegmentIndicator, startScrubGesture } from '../src/track.ts';
+
+it('waits for touch intent and leaves page scrolling and secondary pointers alone', () => {
+  const start = { pointerId: 1, pointerType: 'touch', clientX: 72, clientY: 135 };
+  const tap = startScrubGesture(start);
+  expect(tap.read(start)).toBeUndefined();
+  expect(tap.read({ ...start, clientX: 75 }, true)).toBe(75);
+  const scroll = startScrubGesture(start);
+  expect(scroll.read({ ...start, clientY: 155 })).toBeUndefined();
+  expect(scroll.read({ ...start, clientX: 190 }, true)).toBeUndefined();
+  const drag = startScrubGesture(start);
+  expect(drag.read({ ...start, pointerId: 2, clientY: 184 })).toBeUndefined();
+  expect(drag.read({ ...start, clientX: 92 })).toBe(92);
+  expect(drag.read({ ...start, clientX: 94, clientY: 230 })).toBe(94);
+  expect(startScrubGesture({ ...start, pointerType: 'mouse' }).read(start)).toBe(72);
+});
+
+it('retargets the actual indicator in local coordinates and discards old geometry on resize', () => {
+  let now = 0;
+  let frame: FrameRequestCallback | undefined;
+  const host = {
+    performance: { now: () => now },
+    requestAnimationFrame(next: FrameRequestCallback) {
+      frame = next;
+      return 1;
+    },
+    cancelAnimationFrame() {
+      frame = undefined;
+    },
+  };
+  const lane = { ownerDocument: { defaultView: host }, clientWidth: 310, clientHeight: 42 };
+  const pill = { style: { width: '', height: '', transform: '' } };
+  const day = { offsetLeft: 4, offsetTop: 4, offsetWidth: 92, offsetHeight: 34 };
+  const month = { offsetLeft: 196, offsetTop: 4, offsetWidth: 110, offsetHeight: 34 };
+  const controls = new Map([
+    ['day', day],
+    ['month', month],
+  ]);
+  const ready: boolean[] = [];
+  const track = attachSegmentIndicator(
+    lane as unknown as HTMLElement,
+    pill as unknown as HTMLElement,
+    controls as unknown as Map<string, HTMLButtonElement>,
+    (flag) => ready.push(flag),
+  );
+  function check() {
+    const [x, y] = pill.style.transform.match(/-?[\d.]+/g)!.map(Number);
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(x! + parseFloat(pill.style.width)).toBeLessThanOrEqual(lane.clientWidth);
+    expect(y! + parseFloat(pill.style.height)).toBeLessThanOrEqual(lane.clientHeight);
+  }
+  track.sync('month', true);
+  for (let n = 0; n < 64; n++) {
+    if (n % 5 === 0) track.sync(n % 10 === 0 ? 'day' : 'month', true);
+    now += 16;
+    frame?.(now);
+    check();
+  }
+  lane.clientWidth = 160;
+  day.offsetWidth = 74;
+  month.offsetLeft = 82;
+  month.offsetWidth = 74;
+  track.sync('day', true);
+  check();
+  expect(frame).toBeUndefined();
+  expect(pill.style.transform).toBe('translate(4px, 4px)');
+  lane.clientWidth = 0;
+  track.sync('month', true);
+  lane.clientWidth = 160;
+  track.sync('month', true);
+  check();
+  expect(ready).toEqual([true, false, true]);
+  track.sync('day', false);
+  expect(frame).toBeUndefined();
+  track.sync('month', true);
+  track.dispose();
+  expect(frame).toBeUndefined();
+});

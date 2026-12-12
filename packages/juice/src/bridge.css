@@ -18,28 +18,30 @@
 /* Light defaults */
 :root,
 .juice-root {
-  --juice-bg: var(--background, #f6f6f4);
-  --juice-canvas: var(--muted, #eeeeeb);
+  --juice-bg: var(--background, #fcfcfa);
+  --juice-canvas: var(--muted, #f1f1ee);
   --juice-card: var(--card, #ffffff);
   --juice-raised: var(--popover, var(--card, #ffffff));
-  --juice-ink: var(--foreground, #0f0f0e);
-  --juice-signal: var(--primary, #ff5a1f);
-  --juice-on-signal: var(--primary-foreground, #0f0f0e);
-  --juice-danger: var(--destructive, #f0412f);
+  --juice-ink: var(--foreground, #1a1a18);
+  --juice-signal: var(--primary, #ff5817);
+  --juice-on-signal: var(--primary-foreground, #1a1a18);
+  --juice-danger: var(--destructive, #cf3827);
+  --juice-on-danger: var(--destructive-foreground, #ffffff);
 }
 
 /* Dark defaults (declared separately so a missing host token never snaps back to light) */
 .dark,
 [data-theme="dark"],
 .juice-root[data-theme="dark"] {
-  --juice-bg: var(--background, #0c0c0b);
-  --juice-canvas: var(--muted, #141413);
-  --juice-card: var(--card, #1b1b1a);
-  --juice-raised: var(--popover, var(--card, #242423));
-  --juice-ink: var(--foreground, #f3f3f0);
-  --juice-signal: var(--primary, #ff6a2e);
-  --juice-on-signal: var(--primary-foreground, #0f0f0e);
-  --juice-danger: var(--destructive, #ff6b5e);
+  --juice-bg: var(--background, #141413);
+  --juice-canvas: var(--muted, #21211f);
+  --juice-card: var(--card, #1e1e1c);
+  --juice-raised: var(--popover, var(--card, #2a2a27));
+  --juice-ink: var(--foreground, #f5f4ef);
+  --juice-signal: var(--primary, #ff6a2b);
+  --juice-on-signal: var(--primary-foreground, #1a1a18);
+  --juice-danger: var(--destructive, #ff8073);
+  --juice-on-danger: var(--destructive-foreground, #1a1a18);
 }
 
 /* Derived tokens, recomputed per scheme from the bridged values above */
@@ -48,13 +50,13 @@
 .dark,
 [data-theme="dark"],
 .juice-root[data-theme="dark"] {
-  --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 82%, var(--juice-ink));
+  --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 68%, var(--juice-ink));
   --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 14%, var(--juice-card));
   --juice-danger-ink: color-mix(in oklab, var(--juice-danger) 82%, var(--juice-ink));
   --juice-danger-tint: color-mix(in oklab, var(--juice-danger) 14%, var(--juice-card));
   --juice-control-active: var(--juice-signal);
   --juice-on-control-active: var(--juice-on-signal);
-  --juice-ring: var(--ring, var(--juice-signal));
+  --juice-ring: var(--ring, var(--juice-signal-ink));
   --juice-font-ui: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif);
 
   /* shadcn --radius drives the concentric ladder: control = radius, outer = inner + 6px pad */

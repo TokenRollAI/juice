@@ -1,0 +1,497 @@
+/* Article typography works inside or outside the example reader. */
+.j-reading-prose,
+.j-reading-callout,
+.j-reading-outline {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-family: var(--juice-font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--fill-on);
+  overflow-wrap: anywhere;
+}
+.j-reading-prose {
+  max-inline-size: 66ch;
+  font: var(--juice-type-body);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+  letter-spacing: var(--juice-tracking-body);
+  color: var(--juice-soft);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.j-reading-prose[data-size='large'] {
+  font-size: 1.125rem;
+}
+.j-reading-prose :where(h1, h2, h3, h4, h5, h6) {
+  margin: 1.7em 0 0.65em;
+  color: var(--fill-on);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: var(--juice-tracking-heading);
+  text-wrap: balance;
+  scroll-margin-block-start: 10px;
+}
+.j-reading-prose :where(h1) {
+  font-size: 2em;
+  font-weight: 700;
+  letter-spacing: var(--juice-tracking-page);
+}
+.j-reading-prose :where(h2) {
+  font-size: 1.75em;
+  line-height: 1.22;
+  letter-spacing: var(--juice-tracking-title);
+}
+.j-reading-prose :where(h3) {
+  font-size: 1.25em;
+}
+.j-reading-prose :where(h4) {
+  font-size: 1.1em;
+}
+.j-reading-prose :where(h5, h6) {
+  font-size: 1em;
+}
+.j-reading-prose :where(h1, h2, h3, h4, h5, h6)[tabindex] {
+  inline-size: fit-content;
+  border-radius: calc(var(--juice-r-sm) / 2);
+}
+.j-reading-prose :where(p, ul, ol, dl, blockquote, pre, table, figure, .j-reading-callout) {
+  margin: 1em 0;
+}
+.j-reading-prose :where(p, li, dd) {
+  text-wrap: pretty;
+}
+.j-reading-prose :where(ul, ol) {
+  padding-inline-start: 1.55em;
+}
+.j-reading-prose :where(li + li, li > ul, li > ol) {
+  margin-block: 0.45em 0;
+}
+.j-reading-prose :where(li)::marker {
+  color: var(--juice-mute);
+  font-weight: 550;
+}
+.j-reading-prose :where(strong, dt, th) {
+  color: var(--fill-on);
+  font-weight: 600;
+}
+.j-reading-prose :where(dd) {
+  margin: 0.25em 0 0.85em;
+}
+.j-reading-prose :where(blockquote) {
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid var(--juice-w20);
+}
+.j-reading-prose :where(a),
+.j-reading-callout :where(a) {
+  color: var(--juice-signal-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.19em;
+  text-decoration-thickness: 0.075em;
+  touch-action: manipulation;
+  transition: var(--juice-paint);
+}
+.j-reading-prose :where(a:hover),
+.j-reading-callout :where(a:hover) {
+  text-decoration-thickness: 0.13em;
+}
+.j-reading-prose :where(code, kbd, samp, pre) {
+  font: var(--juice-type-code);
+  font-size: .89em;
+  letter-spacing: var(--juice-tracking-code);
+  font-variant-numeric: tabular-nums;
+  color: var(--fill-on);
+}
+.j-reading-prose :where(code, kbd, samp) {
+  padding: 0.1em 0.3em;
+  border-radius: calc(var(--juice-r-sm) / 2);
+  background: var(--juice-w6);
+}
+.j-reading-prose :where(kbd) {
+  box-shadow: var(--juice-keycap-shadow);
+}
+.j-reading-prose :where(pre) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  padding: 1em 1.2em;
+  background: var(--juice-w6);
+  border-radius: var(--juice-r-inner-card);
+  tab-size: 2;
+  white-space: pre;
+}
+.j-reading-prose :where(pre code, pre samp) {
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+.j-reading-prose :where(img, video) {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+.j-reading-prose :where(figcaption, caption) {
+  margin-block-start: 0.5em;
+  font-size: 0.875em;
+  color: var(--juice-mute);
+  text-align: start;
+}
+.j-reading-prose :where(table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+.j-reading-prose :where(th, td) {
+  padding: 0.5em;
+  border-block-end: 1px solid var(--juice-edge);
+  text-align: start;
+  vertical-align: top;
+}
+.j-reading-prose :where(hr) {
+  margin: 2em 0;
+  border: 0;
+  border-block-start: 1px solid var(--juice-edge);
+}
+.j-reading-prose :where(:lang(zh, ja, ko)) {
+  letter-spacing: normal;
+}
+.j-reading-prose:lang(zh, ja, ko) {
+  line-height: 1.8;
+  letter-spacing: normal;
+}
+.j-reading-prose > :first-child,
+.j-reading-prose :where(section, blockquote) > :first-child,
+.j-reading-callout > :first-child {
+  margin-block-start: 0;
+}
+.j-reading-prose > :last-child,
+.j-reading-prose :where(section, blockquote) > :last-child,
+.j-reading-callout > :last-child {
+  margin-block-end: 0;
+}
+.j-reading-prose :where(section + section) {
+  margin-block-start: 2em;
+}
+
+.j-reading-callout {
+  padding: 1em 1.15em;
+  border-radius: var(--juice-r-inner-card);
+  background: var(--juice-w6);
+  color: var(--juice-soft);
+  line-height: 1.55;
+  transition: var(--juice-paint);
+}
+.j-reading-callout[data-tone='info'] {
+  background: var(--juice-info-tint);
+  color: var(--juice-info-ink);
+}
+.j-reading-callout[data-tone='warning'] {
+  background: var(--juice-warn-tint);
+  color: var(--juice-warn-ink);
+}
+
+/* The same ordered list serves both the rail and the compact disclosure. */
+.j-reading-outline {
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--juice-tracking-label);
+}
+.j-reading-label {
+  display: block;
+  font: var(--juice-type-caption);
+  font-weight: 560;
+  color: var(--juice-mute);
+  margin-block-end: 0.7em;
+}
+.j-reading-outline .j-reading-toggle {
+  display: none;
+}
+.j-reading-count {
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--juice-mute);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.j-reading-star {
+  display: inline-flex;
+  flex: none;
+}
+.j-reading-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-inline-start: 1px solid var(--juice-w20);
+}
+.j-reading-links a {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  min-block-size: max(40px, var(--juice-target-min));
+  padding-block: 0.5em;
+  padding-inline: 1em 0.6em;
+  color: var(--juice-mute);
+  text-decoration: none;
+  border-radius: var(--juice-r-sm);
+  font-weight: 460;
+  line-height: 1.45;
+  touch-action: manipulation;
+  transition: var(--juice-paint);
+}
+.j-reading-links a::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -2px;
+  inset-block: 9px;
+  inline-size: 3px;
+  border-radius: 3px;
+  background-color: transparent;
+  transition: background-color var(--juice-fade);
+}
+.j-reading-links a[aria-current] {
+  color: var(--fill-on);
+  font-weight: 600;
+}
+.j-reading-links a[aria-current]::before {
+  background-color: var(--juice-signal);
+}
+@media (hover: hover) {
+  .j-reading-links a:hover {
+    color: var(--fill-on);
+    background-color: var(--juice-w4);
+  }
+}
+.j-reading-links a:active {
+  background-color: var(--juice-w6);
+}
+.j-reading-prose:focus-visible,
+.j-reading-prose :where(a, pre, [tabindex]):focus-visible,
+.j-reading-callout :where(a):focus-visible,
+.j-reading-links a:focus-visible,
+.j-reading-viewport:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: 2px;
+}
+.j-reading-links a:focus-visible {
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .j-reading-links a[aria-current] {
+    text-decoration: underline;
+  }
+  .j-reading-callout {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* The guide scrolls in one labelled region. The page keeps its native wheel,
+   touch and keyboard behavior at the ends of that region. */
+.j-reading-layout {
+  overflow-anchor: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(11.75rem, 25cqi, 13.25rem);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: clamp(24px, 4cqi, 48px);
+  block-size: clamp(260px, 62svh, 456px);
+}
+.j-reading-tools {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 1.25rem;
+  min-inline-size: 0;
+  padding-block: 10px 5px;
+  padding-inline: 5px;
+  overflow-y: auto;
+}
+.j-reading-tools .j-reading-outline {
+  inline-size: 100%;
+}
+.j-reading-tools .j-reading-size {
+  min-block-size: max(40px, var(--juice-control-height));
+  padding-inline: 0.8em;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.j-reading-viewport {
+  grid-column: 1;
+  grid-row: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin-inline-start: -5px;
+  padding: 5px 5px 0;
+  padding-inline-end: clamp(12px, 2.4cqi, 24px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block-end: 20px;
+  border-radius: var(--juice-r-sm);
+}
+/* At the end the fade returns to its own 15px of blank space after the
+   article. Nothing covers the last line, scrollbar or any keyboard focus. */
+.j-reading-viewport::after {
+  content: '';
+  display: block;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  block-size: 15px;
+  background: linear-gradient(transparent, var(--fill-slab) 82%);
+  pointer-events: none;
+}
+.j-reading-viewport:has(:focus-visible)::after {
+  background: none;
+}
+.j-reading-viewport .j-reading-prose h2 {
+  margin-block-end: 1em;
+}
+.j-reading-viewport .j-reading-prose h3 {
+  margin-block-start: 1.4em;
+  margin-block-end: .6em;
+}
+/* Host headers sit outside this local scroll region. */
+.j-reading-viewport .j-reading-prose :where(button, a, [tabindex]) {
+  scroll-margin-block-start: 10px;
+}
+.j-reading-viewport pre {
+  white-space: pre-wrap;
+}
+.j-reading-viewport :not(pre) > code {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  line-height: 1.25;
+}
+.j-reading-example {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin-block: 1.25em;
+  padding: 1em 1.1em;
+  font-size: .9375em;
+}
+.j-reading-example > span { min-inline-size: 0; }
+.j-reading-example code {
+  background: var(--juice-w12);
+}
+.j-reading-example button:not([aria-pressed='true']) {
+  background-color: var(--fill-slab);
+  box-shadow: var(--juice-shadow-pill);
+}
+.j-reading-prose .j-reading-range {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  inline-size: min(17rem, 100%);
+}
+.j-reading-range button {
+  min-block-size: var(--juice-target-min);
+  padding-inline: 4px;
+  font-size: 0.875rem;
+}
+/* Keep the focused node rendered until the other layout can receive focus. */
+@container (width > 40rem) {
+  .j-reading-outline .j-reading-toggle:focus {
+    display: inline-flex;
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@container (max-width: 40rem) {
+  .j-reading-label,
+  .j-reading-panel:not(.j-reveal):not(:focus-within) {
+    display: none;
+  }
+  .j-reading-outline .j-reading-toggle {
+    display: inline-flex;
+    gap: 8px;
+    min-block-size: 44px;
+    padding-inline: var(--juice-space-8) var(--juice-space-4);
+    font-size: 0.875rem;
+    text-align: start;
+  }
+  /* Keep the chevron's diagonal inside the content box as it turns. */
+  .j-reading-toggle .j-reveal-arrow {
+    margin-inline-end: var(--juice-space-4);
+  }
+  .j-reading-links {
+    margin-block: 4px;
+    margin-inline-start: 9px;
+  }
+  .j-reading-links a {
+    min-block-size: 44px;
+  }
+  .j-reading-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .j-reading-tools {
+    grid-column: 1;
+    position: relative;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 6px;
+    overflow: visible;
+    margin-inline-start: -8px;
+    margin-block-start: -8px;
+    padding: 0;
+  }
+  /* Keep the reading viewport and its current section fixed while the outline is open. */
+  .j-reading-tools .j-reading-panel {
+    position: absolute;
+    inset-block-start: calc(100% + var(--juice-space-4));
+    inset-inline-start: 0;
+    z-index: 2;
+    inline-size: min(14rem, 100%);
+    border-radius: var(--juice-r-inner);
+    box-shadow: var(--juice-shadow-pop);
+  }
+  .j-reading-tools .j-reading-links {
+    box-sizing: border-box;
+    max-block-size: min(14rem, 50svh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: var(--juice-space-6);
+    border: 0;
+    border-radius: var(--juice-r-inner);
+    background: var(--juice-raised);
+  }
+  .j-reading-tools .j-reading-links a::before {
+    inset-inline-start: 2px;
+  }
+  .j-reading-tools .j-reading-links a[aria-current] {
+    background: var(--juice-w6);
+  }
+  .j-reading-tools .j-reading-size {
+    flex: none;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  .j-reading-tools button:focus-visible {
+    outline-offset: -2px;
+  }
+  .j-reading-viewport {
+    grid-row: 2;
+    padding-inline-end: 5px;
+  }
+  .j-reading-viewport .j-reading-prose h2 { font-size: 1.5em; }
+  .j-reading-viewport .j-reading-prose h3 { font-size: 1.1875em; }
+  .j-reading-example {
+    padding: 1em;
+    gap: .875em;
+  }
+}
+@container (max-width: 18rem) {
+  .j-reading-size-text {
+    display: none;
+  }
+  .j-reading-tools .j-reading-size {
+    padding-inline: 0;
+  }
+  .j-reading-example {
+    gap: 0.8em;
+    padding: 0.9em;
+  }
+}

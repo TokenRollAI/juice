@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice-vue",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Vue 3 tactile UI components, micro-interactions, headless composables, and AI agent blocks for Juice UI.",
   "license": "MIT",
   "type": "module",
@@ -42,25 +42,28 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./fonts.css": "./dist/fonts.css",
+    "./fonts/*": "./dist/fonts/*",
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./dist/tokens.json",
     "./scoped.css": "./dist/scoped.css",
     "./layered.css": "./dist/layered.css",
     "./bridge.css": "./dist/bridge.css",
     "./tailwind.css": "./dist/tailwind.css"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc -p tsconfig.core.json && node ../../scripts/bundle-css.mjs",
     "typecheck": "tsc -p tsconfig.build.json --noEmit"
   },
   "dependencies": {
-    "@tokenroll/juice": "workspace:*",
     "clsx": "2.1.1"
   },
   "peerDependencies": {
     "vue": "^3.4.0 || ^3.5.0"
   },
   "devDependencies": {
-    "vue": "^3.5.13"
+    "@tokenroll/juice": "workspace:*",
+    "vue": "3.4.38"
   }
 }

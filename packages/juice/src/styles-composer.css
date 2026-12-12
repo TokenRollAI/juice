@@ -1,0 +1,333 @@
+/* Scoped separately from the lower-level PromptComposer. */
+.j-slab.j-composer-box {
+  container: composer / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--juice-space-10);
+  width: min(100%, 30rem);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--juice-space-12);
+  color: var(--fill-on);
+  background-color: var(--fill-slab);
+  border-radius: var(--juice-r-outer);
+  box-shadow: var(--juice-shadow-slab);
+  font: var(--juice-type-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  transition: var(--juice-paint);
+}
+.j-slab.j-composer-box:focus-within {
+  box-shadow: var(--juice-shadow-slab), inset 0 0 0 1px var(--juice-w20);
+}
+.j-slab.j-composer-box:has(.j-composer-field textarea:focus-visible) {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: -2px;
+}
+.j-composer-box :is(button, textarea) { touch-action: manipulation; }
+.j-composer-box svg { flex: none; }
+.j-composer-box :is(.j-composer-files, .j-composer-controls, .j-composer-file-info, .j-composer-edit,
+  .j-composer-receipt, .j-composer-notice, .j-composer-edit > span) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.j-composer-files {
+  flex-wrap: wrap;
+  padding: 2px;
+  margin: -2px;
+  max-height: 9.5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.j-composer-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--juice-r-control);
+  color: var(--juice-soft);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--juice-w6);
+  padding-inline: 0 3px;
+  min-height: var(--juice-target-min);
+  transition: var(--juice-paint);
+}
+.j-composer-file-info,
+.j-composer-excerpt {
+  color: inherit;
+  font: inherit;
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--juice-r-sm);
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.j-composer-file-info { min-height: var(--juice-target-min); padding: 4px 6px 4px 8px; font-weight: 500; }
+.j-composer-file-info > svg { color: var(--juice-mute); }
+.j-composer-file-info[aria-expanded="true"] { color: var(--fill-on); }
+.j-composer-file-info[aria-expanded="true"] > svg { color: var(--juice-signal-ink); }
+.j-composer-file-info > span, .j-composer-fixed, .j-composer-model .j-btn-content > span,
+.j-composer-excerpt > span, .j-composer-excerpt > small {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.j-composer-file[data-open="true"] .j-composer-file-info > span { white-space: normal; }
+.j-composer-file-detail {
+  grid-column: 1 / -1;
+  contain: inline-size;
+}
+.j-composer-file-detail small {
+  display: block;
+  color: var(--juice-mute);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  padding: 0 9px 7px;
+  padding-inline-start: 30px;
+}
+.j-composer-file-info:focus-visible,
+.j-composer-excerpt:focus-visible,
+.j-composer-full:focus-visible { outline: 2px solid var(--juice-ring); outline-offset: 0; }
+.j-composer-box .j-composer-file .j-btn.j-icon-btn { --j-icon-size: 36px; border-radius: var(--juice-r-sm); }
+.j-composer-file .j-btn:focus-visible { outline-offset: 0; }
+
+/* An inert mirror gives the textarea its intrinsic height before hydration, including trailing newlines. */
+.j-composer-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin-inline: 4px;
+}
+.j-composer-field > :is(textarea, div) {
+  grid-area: 1 / 1;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 3px 0;
+  border: none;
+  font: var(--juice-type-body);
+  letter-spacing: var(--juice-tracking-body);
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.j-composer-field > div {
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+  min-height: calc(3lh + 6px);
+  max-height: calc(8lh + 6px);
+}
+.j-composer-field textarea {
+  min-height: 0;
+  height: 100%;
+  resize: none;
+  outline: none;
+  color: var(--fill-on);
+  caret-color: var(--juice-signal-ink);
+  background: transparent;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.j-composer-field textarea::placeholder { color: var(--juice-mute); opacity: 1; }
+.j-composer-field textarea:disabled { color: var(--juice-mute); }
+.j-composer-choices { min-width: 0; }
+.j-composer-controls { flex-wrap: nowrap; }
+.j-composer-controls .j-btn { min-height: var(--juice-control-height); }
+.j-composer-box .j-composer-controls .j-icon-btn { --j-icon-size: var(--juice-target-min); }
+.j-composer-controls .j-btn[aria-expanded="true"] {
+  background-color: var(--juice-w12);
+  color: var(--fill-on);
+}
+.j-composer-controls .j-composer-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 57%;
+  padding-inline: 9px;
+  gap: 5px;
+  color: var(--fill-on);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.j-composer-shortcut, .j-composer-fixed {
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-mute);
+}
+.j-composer-shortcut {
+  margin-inline: auto 4px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+.j-composer-controls .j-composer-submit.j-icon-btn {
+  --j-icon-size: max(40px, var(--juice-target-min));
+  border-radius: 50%;
+}
+.j-composer-controls .j-composer-submit:disabled {
+  background-color: var(--juice-w12);
+  color: var(--juice-mute);
+  box-shadow: none;
+  opacity: 1;
+}
+.j-composer-menu {
+  position: relative;
+  margin-block-start: var(--juice-space-8);
+  display: grid;
+  gap: 2px;
+  max-height: min(20rem, 44dvh);
+  overflow: auto;
+  padding: 4px;
+  background-color: var(--juice-w4);
+  border-radius: var(--juice-r-inner);
+  overscroll-behavior: contain;
+}
+.j-composer-option {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  gap: 12px;
+  border: 0;
+  min-height: var(--juice-row-height);
+  border-radius: var(--juice-r-control);
+  padding: 8px 11px;
+  color: var(--juice-soft);
+  font: var(--juice-type-compact);
+  font-variant-numeric: tabular-nums;
+  background-color: transparent;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: var(--juice-feedback);
+}
+.j-composer-option > span, .j-composer-excerpt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1px;
+}
+.j-composer-option strong { font-weight: 500; }
+.j-composer-option[aria-checked="true"] strong { color: var(--fill-on); font-weight: 600; }
+.j-composer-option small, .j-composer-excerpt small {
+  color: var(--juice-mute);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.j-composer-option[aria-checked="true"] { background-color: var(--fill-slab); box-shadow: var(--juice-shadow-pill); }
+.j-composer-option[aria-checked="true"] svg { color: var(--juice-signal-ink); }
+.j-composer-option:disabled { opacity: 0.5; cursor: default; }
+.j-composer-option:focus-visible { outline: 2px solid var(--juice-ring); outline-offset: 0; }
+@media (hover: hover) {
+  .j-composer-option:enabled:hover { background-color: var(--juice-w6); }
+}
+.j-composer-box .j-composer-notice {
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-ok-ink);
+  padding-inline: 4px;
+}
+.j-composer-box .j-composer-notice[role="alert"] { color: var(--juice-danger-ink); font-weight: 560; }
+.j-composer-box[data-busy="true"] .j-composer-notice { color: var(--juice-soft); }
+.j-composer-edit {
+  justify-content: space-between;
+  font: var(--juice-type-caption);
+  color: var(--juice-signal-ink);
+  font-weight: 560;
+}
+.j-composer-box .j-composer-receipt {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: 5px;
+  border-radius: var(--juice-r-inner-card);
+  background-color: var(--juice-w6);
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+}
+.j-composer-excerpt {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 4px 7px;
+}
+.j-composer-excerpt > span { display: block; }
+.j-composer-excerpt > .j-reveal-arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  color: var(--juice-mute);
+}
+.j-composer-detail { flex: 0 0 100%; }
+.j-composer-detail > div { padding-inline: 2px; }
+.j-composer-box .j-composer-receipt .j-icon-btn { --j-icon-size: var(--juice-target-min); }
+.j-composer-full {
+  width: 100%;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  margin-block: var(--juice-space-4) 2px;
+  max-height: min(13rem, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  font: var(--juice-type-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-soft);
+  border-radius: var(--juice-r-sm);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.j-composer-full small { display: block; color: var(--juice-mute); font: var(--juice-type-caption); font-variant-numeric: tabular-nums; margin-top: 8px; }
+@media (hover: hover) {
+  .j-composer-excerpt:hover, .j-composer-file-info:hover { background-color: var(--juice-w12); }
+}
+@container composer (max-width: 385px) {
+  .j-composer-shortcut { display: none; }
+  .j-composer-submit { margin-inline-start: auto; }
+}
+@container composer (max-width: 270px) {
+  .j-composer-file-info > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .j-composer-file[data-open="true"] .j-composer-file-info > span { -webkit-line-clamp: unset; }
+  .j-composer-controls .j-composer-model { padding-inline: 5px; }
+  .j-composer-box .j-composer-receipt { column-gap: 2px; }
+  .j-composer-excerpt { padding-inline: 4px; font-size: .8125rem; }
+  .j-composer-excerpt > small { font-size: .75rem; white-space: normal; }
+  .j-composer-excerpt[aria-expanded="true"] > span { white-space: normal; }
+  .j-composer-box .j-composer-receipt .j-icon-btn { --j-icon-size: 36px; min-height: var(--juice-target-min); }
+}
+@container composer (max-width: 13rem) {
+  .j-composer-file-info > svg:first-child { display: none; }
+}
+@media (pointer: coarse) {
+  .j-composer-field > :is(textarea, div) { font-size: max(1rem, 16px); }
+  .j-composer-files { max-height: 10rem; }
+  .j-composer-shortcut { display: none; }
+  .j-composer-submit { margin-inline-start: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .j-composer-box:where(:not([data-animate="off"])) :is(.j-composer-file, .j-composer-notice, .j-composer-receipt, .j-composer-edit) {
+    animation: j-composer-arrive var(--juice-swap);
+  }
+}
+@keyframes j-composer-arrive { from { opacity: .45; translate: 0 var(--juice-lift); } }
+@media (forced-colors: active) {
+  .j-composer-box:has(.j-composer-field textarea:focus-visible) { outline: 2px solid Highlight; }
+  .j-composer-file, .j-composer-option[aria-checked="true"] { outline: 1px solid CanvasText; }
+}

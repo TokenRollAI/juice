@@ -7,7 +7,7 @@ import {
 import { clsx } from 'clsx';
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowRightLeft, ArrowUp, Check,
-  ChevronDown, ChevronRight, ChevronsUpDown, CircleCheck, CircleDot, Columns2,
+  ChevronDown, ChevronsUpDown, CircleCheck, CircleDot, Columns2,
   Copy, FolderGit2, GripVertical, Inbox, Layers, ListOrdered,
   PanelLeftClose, PanelLeftOpen, Plus, RadioTower, RotateCcw, Star,
   Terminal, TriangleAlert, X,
@@ -16,6 +16,9 @@ import {
   useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode,
   useJuiceMotion,
 } from './behaviors.tsx';
+import { juiceTiming } from './motion-tokens.ts';
+import { pressEvents } from './press.ts';
+import { inertValue } from './react-compat.ts';
 import { DropdownMenu } from './components-composable.tsx';
 import { Kbd } from './components.tsx';
 
@@ -113,7 +116,7 @@ export function Rating({
     <div id={id} className="j-app-rating">
       <div className="j-app-stars" role="radiogroup" aria-label={ariaLabel ?? 'Rating'} onPointerLeave={() => setHover(null)}>
         {options.map(n => (
-          <jm.adapter.button key={n} type="button" role="radio" data-motion-press="true"
+          <jm.adapter.button key={n} type="button" role="radio" className="j-press-icon" data-motion-press="true"
             style={{ transform: 'none', transitionProperty: 'background-color' }}
             initial={false} animate={selected === n ? 'selected' : 'rest'}
             whileHover={jm.active ? 'hover' : undefined} whileTap={jm.active ? 'tap' : undefined} aria-checked={selected === n}
@@ -222,8 +225,7 @@ export function SortableList({
       if (!before || !jm.active || !row.animate) continue;
       const after = row.getBoundingClientRect();
       const dx = before.left - after.left, dy = before.top - after.top;
-      if (dx || dy) flips.current.push(row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }],
-        { duration: 260, easing: getComputedStyle(row).getPropertyValue('--juice-out').trim() || 'cubic-bezier(0.22, 1, 0.36, 1)' }));
+      if (dx || dy) flips.current.push(row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], juiceTiming.shift));
     }
     previousRects.current.clear();
     focusAfter.current = null;
@@ -319,7 +321,7 @@ export function SortableList({
     setMode: changeMode, moveUp: key => step(key, -1), moveDown: key => step(key, 1), moveLane: key => changeLane(key),
   });
   return (
-    <section id={id} ref={root} className="j-slab j-app-card" onPointerMove={pointerMove}
+    <section id={id} ref={root} className="j-slab j-app-card" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onPointerMove={pointerMove}
       onPointerUp={e => finishPointer(e, false)} onPointerCancel={e => finishPointer(e, true)}
       onLostPointerCapture={e => finishPointer(e, true)}>
       <header className="j-app-head"><h3>Priority queue</h3>
@@ -364,11 +366,10 @@ export function SortableList({
   );
 }
 
-function PressButton({ style, ...props }: ComponentPropsWithoutRef<'button'>) {
-  const jm = useJuiceMotion();
-  return <jm.adapter.button type="button" {...props} data-motion-press="true"
-    whileTap={jm.active && !props.disabled ? { scale: 0.95 } : undefined}
-    transition={jm.spring('snappy')} style={{ transform: 'none', transitionProperty: 'color, background-color', ...style }} />;
+function PressButton({ children, ...props }: ComponentPropsWithoutRef<'button'>) {
+  return <button type="button" {...pressEvents} {...props} data-motion-press="true">
+    <span className="j-app-press-content">{children}</span>
+  </button>;
 }
 
 function IconButton({ label, children, className, ...props }: ComponentPropsWithoutRef<'button'> & { label: string }) {
@@ -431,11 +432,10 @@ export function AppSidebar({
     navigate, toggleCollapsed: toggle, setWorkspace: switchSpace,
   });
   return (
-    <section id={id} className="j-slab j-app-card j-app-shell" aria-label="Workspace navigation preview" data-compact={compact} style={{ transition: 'none' }}>
-      <jm.adapter.div className="j-app-nav" role="navigation" aria-label="Application" layout={jm.active}
-        transition={jm.spring('fluid')} style={{ borderRadius: 'var(--juice-r-inner-card)' }}>
+    <section id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} className="j-slab j-app-card j-app-shell" aria-label="Workspace navigation preview" data-compact={compact}>
+      <div className="j-app-nav" role="navigation" aria-label="Application">
         <DropdownMenu.Root>
-          <DropdownMenu.Trigger className="j-app-switch-space" title={`Switch workspace, ${space}`} aria-label="Switch workspace">
+          <DropdownMenu.Trigger className="j-app-switch-space" title={`Switch workspace, ${space}`} aria-label={`${space} · Switch workspace`}>
             <span className="j-app-workmark"><Layers size={17} /></span>
             {!compact && <><strong>{space}</strong><ChevronsUpDown size={13} /></>}
           </DropdownMenu.Trigger>
@@ -454,10 +454,10 @@ export function AppSidebar({
           {routes.filter(r => r.group === group).map(r => {
             const badge = r.id === 'inbox' || r.id === 'runners' ? files[r.id].length : undefined;
             const label = badge === undefined ? r.title : `${r.title}, ${badge}`;
-            return <button key={r.id} type="button" title={compact ? label : undefined} aria-label={label}
+            return <button key={r.id} type="button" className="j-press-row" title={compact ? label : undefined} aria-label={compact ? label : undefined}
               aria-current={current === r.id ? 'page' : undefined} onClick={() => navigate(r.id)}>
               {current === r.id && (jm.active
-                ? <jm.adapter.span className="j-app-active-nav" layoutId={layoutId} transition={jm.spring('tactile')} />
+                ? <jm.adapter.span className="j-app-active-nav" layoutId={layoutId} transition={jm.spring('tactile', { bounded: true })} />
                 : <span className="j-app-active-nav" />)}
               <r.icon />
               {!compact && <><span>{r.title}</span>{badge !== undefined && <small>{badge}</small>}</>}
@@ -467,18 +467,18 @@ export function AppSidebar({
         <div className="j-app-operator" title="Inez Ruiz · Operator"><b aria-hidden="true">IR</b>
           <div className={compact ? 'j-app-sr' : undefined}><strong>Inez Ruiz</strong><small>Operator</small></div>
         </div>
-      </jm.adapter.div>
-      <jm.adapter.div className="j-app-route" layout={jm.active ? 'position' : false} transition={jm.spring('fluid')}>
+      </div>
+      <div className="j-app-route">
         <div className="j-app-route-head"><span>{space}</span>
           <IconButton label={compact ? 'Expand navigation' : 'Collapse navigation'} onClick={toggle} aria-expanded={!compact}>
-            {compact ? <PanelLeftOpen /> : <PanelLeftClose />}</IconButton>
+            <span className="j-app-rail-icon" aria-hidden="true"><PanelLeftOpen /><PanelLeftClose /></span></IconButton>
         </div>
         <div className="j-app-route-content" key={space + current}>
           <h3>{active.title}</h3><strong className="j-app-route-total">{String(records.length).padStart(2, '0')}</strong>
           <p>{active.field}</p>
           <ul>{records.map(item => <li key={item}><i aria-hidden="true" />{item}</li>)}</ul>
         </div>
-      </jm.adapter.div>
+      </div>
     </section>
   );
 }
@@ -544,12 +544,12 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
   }
 
   useJuiceAgentNode(id, 'Questionnaire', { ...form, complete }, { chooseArea, toggleCheck, setConfidence: rate, next, back, reset });
-  return <section id={id} className="j-slab j-app-card" onKeyDown={shortcut}>
+  return <section id={id} className="j-slab j-app-card" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onKeyDown={shortcut}>
     <header className="j-app-head"><h3>Release intake</h3><span className="j-app-mono">{Math.min(step + 1, 3)} / 3</span></header>
     <div className="j-app-progress" role="progressbar" aria-label="Intake progress" aria-valuemin={0}
       aria-valuenow={Math.min(step + 1, 3)} aria-valuemax={3}>
       <jm.adapter.span style={{ display: 'block', height: '100%', background: 'currentColor', transformOrigin: 'left' }}
-        initial={false} animate={{ scaleX: Math.min(step + 1, 3) / 3 }} transition={jm.spring('fluid')} />
+        initial={false} animate={{ scaleX: Math.min(step + 1, 3) / 3 }} transition={jm.spring('fluid', { bounded: true })} />
     </div>
     <jm.adapter.AnimatePresence initial={false}>
       <jm.adapter.div key={step} className="j-app-intake" initial={jm.active ? { x: step > previous.current ? 16 : -16, opacity: 0 } : false}
@@ -750,6 +750,18 @@ export function AgentTrace({
   const [expanded, setExpanded] = useControllableState({ value: controlledExpanded, defaultValue: defaultExpanded, onChange: onExpandedChange });
   const entries = traceEntries(root);
   const treeId = useId();
+  const tree = useRef<HTMLDivElement>(null);
+  // A programmatic collapse can hide the row that still owns keyboard focus.
+  useIsomorphicLayoutEffect(() => {
+    const host = tree.current;
+    const focused = host?.ownerDocument.activeElement;
+    if (!host || !focused || !host.contains(focused)) return;
+    // When several levels close together, only the outermost trigger stays reachable.
+    const folded = Array.from(host.querySelectorAll('.j-app-branch-body[inert]')).find(node => node.contains(focused));
+    if (!folded) return;
+    const trigger = folded.previousElementSibling?.querySelector<HTMLButtonElement>('[aria-expanded]');
+    trigger?.focus({ preventScroll: true });
+  }, [expanded]);
   const active = entries.find(({ span, parents }) =>
     span.id === selected && parents.every(key => expanded.includes(key)))?.span ?? root;
   const total = Math.max(0, root.durationMs);
@@ -771,19 +783,18 @@ export function AgentTrace({
   }
   function renderBranch(span: AgentTraceSpan, depth: number) {
     const open = expanded.includes(span.id);
-    const branchId = `${treeId}-${span.id}`;
+    const branchId = `${treeId}-${encodeURIComponent(span.id)}`;
     const start = total ? Math.max(0, Math.min(1, (span.startMs - root.startMs) / total)) : 0;
     const length = total ? Math.min(1 - start, Math.max(0, span.durationMs / total)) : 0;
     const hasChildren = !!span.children?.length;
     return <div key={span.id}>
-      <div className="j-app-trace-row" data-tone={span.tone} data-selected={active.id === span.id}
-        style={{ transition: jm.active ? 'background-color 120ms ease-out' : 'none' }}>
+      <div className="j-app-trace-row" data-tone={span.tone} data-selected={active.id === span.id}>
         <div className="j-app-trace-name" style={{ paddingInlineStart: Math.min(depth, 3) * 9 }}>
           {hasChildren ? <IconButton label={`${open ? 'Collapse' : 'Expand'} ${span.name}`}
             aria-expanded={open} aria-controls={branchId} onClick={() => toggle(span.id)}>
-            {open ? <ChevronDown /> : <ChevronRight />}
+            <ChevronDown className="j-reveal-arrow" aria-hidden="true" />
           </IconButton> : <span className="j-app-branch" aria-hidden="true" />}
-          <button type="button" aria-pressed={active.id === span.id} onClick={() => inspect(span.id)}
+          <button type="button" className="j-press-row" aria-pressed={active.id === span.id} onClick={() => inspect(span.id)}
             title={`${span.name} · ${span.status} · ${span.durationMs} ms`}>{span.name}
             <span className="j-app-sr">, {span.status}, {span.durationMs} milliseconds</span>
           </button>
@@ -791,29 +802,22 @@ export function AgentTrace({
         <div className="j-app-trace-track" aria-hidden="true"><i style={{ left: `${start * 100}%`, width: `${length * 100}%` }} /></div>
         <span className="j-app-duration" aria-hidden="true">{span.durationMs}<small> ms</small></span>
       </div>
-      {hasChildren && <div id={branchId} inert={!open || undefined} aria-hidden={!open}>
-        <jm.adapter.AnimatePresence initial={false}>
-          {open && <jm.adapter.div key="children" style={{ overflow: 'hidden' }}
-            initial={jm.active ? { height: 0, opacity: 0 } : false} animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }} transition={jm.spring('fluid')}>
-            {span.children?.map(child => renderBranch(child, depth + 1))}
-          </jm.adapter.div>}
-        </jm.adapter.AnimatePresence>
+      {hasChildren && <div id={branchId} className="j-app-branch-body j-reveal"
+        data-open={open} aria-hidden={!open} inert={open ? undefined : inertValue}>
+        <div>{span.children?.map(child => renderBranch(child, depth + 1))}</div>
       </div>}
     </div>;
   }
   useJuiceAgentNode(id, 'AgentTrace', { selected: active.id, expanded, durationMs: total, tokens: active.tokens, costUSD: active.costUSD }, {
     inspect, toggle,
   });
-  return <section id={id} className="j-slab j-app-card j-app-trace">
+  return <section id={id} className="j-slab j-app-card j-app-trace" {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
     <header className="j-app-head"><h3>Execution trace</h3><span className="j-app-mono">{entries.length} spans</span></header>
-    <div className="j-app-waterfall">
+    <div ref={tree} className="j-app-waterfall">
       <div className="j-app-trace-axis" aria-hidden="true"><span>Span</span><div><span>0</span><span>{total} ms</span></div><span>Time</span></div>
       {renderBranch(root, 0)}
     </div>
-    <jm.adapter.div key={active.id} initial={jm.active ? { y: 2, opacity: 0.72 } : false}
-      animate={{ y: 0, opacity: 1 }} transition={{ duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] }}
-      className="j-app-inspector" data-tone={active.tone} aria-label="Span details">
+    <div key={active.id} className="j-app-inspector" data-tone={active.tone} aria-label="Span details">
       <div className="j-app-inspect-head"><h4>{active.name}</h4>
         <span className="j-app-status">{active.tone === 'warn' ? <TriangleAlert /> : active.tone === 'signal' ? <CircleDot /> : <CircleCheck />}{active.status}</span>
       </div>
@@ -822,6 +826,6 @@ export function AgentTrace({
         <h5>{side === 'input' ? 'Input' : 'Output'}</h5>
         <pre>{JSON.stringify(active[side], null, 2)}</pre>
       </div>)}</div>
-    </jm.adapter.div>
+    </div>
   </section>;
 }

@@ -4,6 +4,8 @@
  *
  * Commands:
  *   npx @tokenroll/juice list [--json]
+  npx @tokenroll/juice find <task> [--json]
+  npx @tokenroll/juice show <id> [--json]
  *   npx @tokenroll/juice init [--dir src/components/juice] [--force]
  *   npx @tokenroll/juice add <name...> [--dir src/components/juice] [--force] [--dry-run]
  *
@@ -18,7 +20,7 @@ const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = resolve(pkgRoot, 'src');
 const distCssPath = resolve(pkgRoot, 'dist/styles.css');
 
-const CORE_FILES = ['sound.ts', 'bridge.ts', 'motion-runtime.tsx', 'behaviors.tsx'];
+const CORE_FILES = ['sound.ts', 'bridge.ts', 'motion-tokens.ts', 'track.ts', 'press.ts', 'react-compat.ts', 'motion-runtime.tsx', 'behaviors.tsx'];
 
 const MODULES = [
   {
@@ -30,7 +32,7 @@ const MODULES = [
   },
   {
     id: 'extended',
-    aliases: ['workspace'],
+    aliases: ['workspace', 'direct-manipulation'],
     file: 'components-extended.tsx',
     category: 'Extended Workspace & Direct Manipulation',
     description: 'OtpField, PassStrength, TimeSlotPicker, RadialDial, SwipeCard, SelectionToolbar, DataGrid, TreeExplorer, ResizableSplit, FilterBar, DrawerSheet, TabsMorph, AudioWaveTrim, CodeDiffReveal, SkeletonMorph, TransferList',
@@ -140,6 +142,62 @@ const MODULES = [
     category: 'Application Patterns',
     description: 'Rating, ButtonGroup, InputGroup, RatingCard, SortableList, AppSidebar, Questionnaire, InputButtonGroupKit, AgentTrace',
   },
+  {
+    id: 'reading', aliases: ['article', 'on-this-page'], file: 'components-reading.tsx',
+    category: 'Websites and documentation', description: 'Prose, PageOutline, Callout',
+  },
+  {
+    id: 'library', aliases: ['resource-table', 'content-library'], file: 'components-library.tsx',
+    category: 'Data and selection', description: 'ResourceTable with sorting, selection and recovery',
+  },
+  {
+    id: 'settings', aliases: ['settings-form'], file: 'components-settings.tsx',
+    category: 'Validation and saving', description: 'ErrorSummary and SaveBar',
+  },
+  {
+    id: 'review', aliases: ['change-review'], file: 'components-review.tsx',
+    category: 'Review and consent', description: 'ChangeReview with per-edit selection and optional undo',
+  },
+  {
+    id: 'inbox', aliases: ['notification-bell', 'notification-badge'], file: 'components-inbox.tsx',
+    category: 'Notifications', description: 'NotificationBell, NotificationBadge, NotificationCenter',
+  },
+  {
+    id: 'delight', aliases: ['reaction-button', 'reaction-bar', 'hold-to-confirm', 'progress-button'], file: 'components-delight.tsx',
+    category: 'Actions', description: 'ReactionButton, ReactionBar, HoldToConfirm, ProgressButton',
+  },
+  {
+    id: 'analytics', aliases: ['metric-card', 'trend-chart'], file: 'components-workspace.tsx',
+    category: 'Analytics', description: 'MetricCard, TrendChart',
+  },
+  {
+    id: 'composer', aliases: ['message-input'], file: 'components-composer.tsx',
+    category: 'Message input', description: 'Composer with context, draft editing and retry',
+  },
+  {
+    id: 'toasts', aliases: ['toast-stack'], file: 'components-toasts.tsx',
+    category: 'Feedback', description: 'ToastStack with dismiss and undo',
+  },
+  {
+    id: 'swipe', aliases: ['swipe-card', 'swipe-row'], file: 'components-swipe.tsx',
+    category: 'Row actions', description: 'SwipeRow and SwipeCard with keyboard and pointer actions',
+  },
+  {
+    id: 'actions', aliases: ['quick-actions'], file: 'components-actions.tsx',
+    category: 'Quick actions', description: 'QuickActions',
+  },
+  {
+    id: 'stream', aliases: ['streaming-text'], file: 'components-stream.tsx',
+    category: 'Streaming responses', description: 'StreamingText',
+  },
+  {
+    id: 'wheel', aliases: ['wheel-picker', 'duration-picker'], file: 'components-wheel.tsx',
+    category: 'Duration and wheel input', description: 'WheelPicker, DurationPicker',
+  },
+  {
+    id: 'agent-run', aliases: ['run-timeline', 'run-checkpoint'], file: 'components-agent.tsx',
+    category: 'Agent activity', description: 'AgentRun, RunTimeline, RunCheckpoint',
+  },
 ];
 
 function toKebab(name) {
@@ -162,6 +220,7 @@ function extractExports(fileName) {
     if (raw.startsWith('@')) return raw.split('/').slice(0, 2).join('/');
     return raw.split('/')[0];
   });
+  if (fileName === 'components-foundation-forms.tsx') values.push('Button', 'IconButton');
   return {
     values,
     localDeps: [...new Set(localDeps)],
@@ -294,12 +353,79 @@ Usage:
 
 Examples:
   npx @tokenroll/juice list
+  npx @tokenroll/juice find "bulk actions" --json
+  npx @tokenroll/juice show library --json
   npx @tokenroll/juice init --dir src/components/juice
   npx @tokenroll/juice add tool-approval-gate slash-mention-composer
   npx @tokenroll/juice add floating-popover media-workbench
   npx @tokenroll/juice add all
 `);
 }
+
+// Read the same generated examples as the website, including offline and in CI.
+// find is intentionally compact. show only returns a single unambiguous record.
+function cmdLookup({ command, positional, json }) {
+  const query = positional.join(' ').trim();
+  if (!query) {
+    console.error('Usage: juice ' + command + (command === 'find' ? ' <task>' : ' <id>') + ' [--json]');
+    process.exitCode = 1;
+    return;
+  }
+
+  function load(name, kind) {
+    const data = readFileSync(resolve(pkgRoot, 'dist', name + '.json'), 'utf8');
+    return JSON.parse(data).map(item => ({ kind, ...item }));
+  }
+
+  const entries = [...load('patterns','pattern'), ...load('components','component')];
+  const words = value => value.normalize('NFKC').replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const key = words(query);
+  const flat = value => words(value).replaceAll(' ', '');
+  const names = item => [item.id, item.title, ...(item.aliases ?? []), item.preview?.id].filter(Boolean);
+  const symbols = item => [...(item.components ?? []), ...(item.vueComponents ?? [])];
+  const contains = values => values.some(name => flat(name) === flat(key));
+
+  if (command === 'show') {
+    const exact = entries.find(item => item.id === query.toLowerCase());
+    const primary = entries.filter(item => contains(names(item)));
+    const matches = exact ? [exact] : primary.length ? primary : entries.filter(item => contains(symbols(item)));
+    if (matches.length !== 1) {
+      console.error(matches.length
+        ? 'Use a unique id: ' + matches.map(item => item.id).join(', ')
+        : 'No example found for "' + query + '". Use juice find <task> to search.');
+      process.exitCode = 1;
+      return;
+    }
+    const item = matches[0];
+    console.log(json ? JSON.stringify(item, null, 2)
+      : [item.title, item.summary, item.url, item.install, item.react].join('\n\n'));
+    return;
+  }
+
+  function score(item) {
+    if (!key) return 0;
+    if (flat(item.id) === flat(key)) return 5;
+    if (contains(names(item))) return 4;
+    if (contains(symbols(item))) return 3.5;
+    const tags = [...names(item), ...symbols(item), ...(item.keywords ?? [])].map(words);
+    if (tags.some(tag => tag.includes(key))) return 3;
+    const tokens = key.split(' ');
+    if (tokens.every(token => tags.some(tag => tag.includes(token)))) return 2;
+    const full = words([...tags, item.category, item.summary, item.kind].join(' '));
+    return Number(tokens.every(token => full.includes(token)));
+  }
+
+  const results = entries.map(item => ({ item, score:score(item) })).filter(hit => hit.score)
+    .sort((a,b) => b.score - a.score).map(({item}) => ({
+      kind:item.kind, id:item.id, title:item.title, summary:item.summary, url:item.url,
+      frameworks:item.vue ? ['react','vue'] : ['react'],
+      actions:[...new Set(item.preview?.actions?.map(step=>step.action))],
+    }));
+  if (json) console.log(JSON.stringify(results,null,2));
+  else console.log(results.map(row => row.id + ' · ' + row.title + ' (' + row.frameworks.join(', ') + ')\n  ' + row.summary).join('\n') || 'No examples found.');
+}
+
 
 function cmdList({ json }) {
   const { byFile } = buildRegistryIndex();
@@ -354,9 +480,9 @@ Next steps:
 
   2. Optional — map your app's brand ink & surface tokens (entire 6-step ramp adapts):
        :root {
-         --fill-on: #17181a;
+         --fill-on: #1a1a18;
          --fill-slab: #ffffff;
-         --juice-signal: #2231dd;
+         --juice-signal: #ff5817;
        }
 
   3. Add any component or module with full source ownership:
@@ -433,6 +559,8 @@ function cmdAdd({ positional, dir, force, dryRun }) {
 const args = parseArgs(process.argv.slice(2));
 if (args.command === 'list') {
   cmdList(args);
+} else if (args.command === 'find' || args.command === 'show') {
+  cmdLookup(args);
 } else if (args.command === 'init') {
   cmdInit(args);
 } else if (args.command === 'add') {

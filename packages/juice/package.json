@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Tactile React components with built-in Motion, accessible UI primitives, and interactive AI agent blocks.",
   "license": "MIT",
   "type": "module",
@@ -50,6 +50,11 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./patterns": {
+      "types": "./dist/patterns.d.ts",
+      "import": "./dist/patterns.js",
+      "default": "./dist/patterns.js"
+    },
     "./primitives": {
       "types": "./dist/primitives.d.ts",
       "import": "./dist/primitives.js",
@@ -70,8 +75,11 @@
       "import": "./dist/motion.js",
       "default": "./dist/motion.js"
     },
+    "./fonts.css": "./dist/fonts.css",
+    "./fonts/*": "./dist/fonts/*",
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./dist/tokens.json",
     "./scoped.css": "./dist/scoped.css",
     "./layered.css": "./dist/layered.css",
     "./bridge.css": "./dist/bridge.css",
@@ -80,10 +88,12 @@
       "types": "./dist/sound.d.ts",
       "import": "./dist/sound.js",
       "default": "./dist/sound.js"
-    }
+    },
+    "./components.json": "./dist/components.json",
+    "./patterns.json": "./dist/patterns.json"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs && node ../../scripts/build-index.mjs",
     "typecheck": "tsc -p tsconfig.build.json --noEmit"
   },
   "dependencies": {

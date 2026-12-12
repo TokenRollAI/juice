@@ -1,119 +1,160 @@
-<p align="left">
-  <img src="./docs/logo.svg" width="44" height="44" alt="Juice UI Logo" />
-</p>
+<img src="./docs/logo.svg" width="44" height="44" alt="" />
 
-# Juice UI (`@tokenroll/juice` & `@tokenroll/juice-vue`)
+# Juice UI
 
-**Juice UI** is a modern, tactile, behavior-complete UI & micro-interaction library by **TokenRollAI** with **108 live blocks**, **200+ exported primitives**, perceptual `oklab` concentric tokens, built-in zero-wrapper Motion spring physics, one-line Tailwind v4 / shadcn integration, and a deterministic Agent Bridge across React 18/19 and Vue 3.
+A React and Vue 3 component library for websites, apps and AI interfaces. Try the [playground](https://juice.tokenroll.ai/), [browse the component examples](https://juice.tokenroll.ai/#/components/overview) or [choose controls by task](https://juice.tokenroll.ai/#/docs/choosing-components).
 
-- **Official Website & Live 108-Block Playground**: https://juice.tokenroll.ai
-- **Design Constitution**: [`DESIGN.md`](./DESIGN.md) — Porcelain + Electric Juice tokens, concentric geometry, silent Motion physics & anti-slop guardrails
-- **Machine-Readable Agent Index**: https://juice.tokenroll.ai/llms.txt
-- **React Package**: `@tokenroll/juice` (`packages/juice`)
-- **Vue 3 Package**: `@tokenroll/juice-vue` (`packages/vue`)
-- **CLI & Atomic shadcn Registry**: 32 atomic `shadcn` items (`public/r/*.json`) + 17 CLI source modules (`npx @tokenroll/juice`)
-- **AI Agent Skill**: `npx skills add TokenRollAI/juice` (`skills/juice/SKILL.md`)
+## Start with a task
 
-## Three Ways to Use Juice UI
+On the [Juice Mail demo](https://juice.tokenroll.ai/#mail), star a message on desktop, archive it on the phone, then undo from either view. Both windows share one in-memory mailbox. The [React example](apps/bench/src/mail/mail-showcase.tsx) uses local sample data and never sends email. **Copy app prompt** includes the selected appearance and motion settings, leaving out your drafts and searches.
 
-### 1. Direct npm Import (Zero Wrapper · Built-In Motion · One-Line Tailwind v4 CSS)
-```bash
+Choose **Try live** in the [catalog](https://juice.tokenroll.ai/#/components/overview) to interact with examples side by side. Open a title for its code, installation command, and agent controls. When a Vue tab is available, switching to it mounts the actual Vue component.
+
+In **Patterns**, switch between React and Vue to compare the same draft, selection or pending save. Each example keeps its own data in the open tab. **Reset** clears that example. Reloading clears them all.
+
+Try **Agent run** and choose **All changes**. Retry the timed-out link, edit the title and switch frameworks before saving. You can apply the draft locally and restore the original. The **Agent** tab walks through the same task. In **Code**, open the filename menu to jump to the state, template or a specific control. Copying gives you the complete file, including its local data and actions.
+
+| Task | What to try | Components |
+| --- | --- | --- |
+| [Read a guide](apps/bench/src/patterns/reading.tsx) · [Vue](apps/bench/src/patterns/reading.vue) | Jump to a heading and enlarge the text without losing your place | Prose, PageOutline, Callout |
+| [Manage articles](apps/bench/src/patterns/library.tsx) · [Vue](apps/bench/src/patterns/library.vue) | Sort by reads, narrow a selection, archive and undo | ResourceTable, TextField, SegmentedControl |
+| [Edit settings](apps/bench/src/patterns/settings.tsx) · [Vue](apps/bench/src/patterns/settings.vue) | Submit an invalid address, follow the error link, fix it and save | ErrorSummary, SaveBar, Switch |
+| [Review suggestions](apps/bench/src/patterns/review.tsx) · [Vue](apps/bench/src/patterns/review.vue) | Compare individual fields and apply only selected edits to a draft | ChangeReview, Checkbox, Button |
+| [Triage notifications](apps/bench/src/patterns/inbox.tsx) · [Vue](apps/bench/src/patterns/inbox.vue) | Archive, mute and undo without losing newer arrivals | NotificationCenter, NotificationBell, NotificationBadge |
+| [Prepare a release](apps/bench/src/patterns/delight.tsx) · [Vue](apps/bench/src/patterns/delight.vue) | React, cancel an export, download the finished file and undo an archive | ReactionBar, HoldToConfirm, ProgressButton |
+| [Review an agent run](apps/bench/src/patterns/agent.tsx) · [Vue](apps/bench/src/patterns/agent.vue) | Inspect evidence, retry a missing source and edit a draft at a checkpoint | AgentRun, RunTimeline, RunCheckpoint |
+| [Explore analytics](apps/bench/src/patterns/workspace.tsx) · [Vue](apps/bench/src/patterns/workspace.vue) | Compare periods, drag across dates and inspect each article’s contribution | MetricCard, TrendChart |
+| [Prepare a weekly brief](apps/bench/src/patterns/briefing.tsx) · [Vue](apps/bench/src/patterns/briefing.vue) | Replay a recap, pin a topic and prepare a reminder for import | StreamingText, QuickActions, DurationPicker |
+
+The briefing uses the [same model](apps/bench/src/patterns/briefing-model.ts) for both frameworks. It computes a recap from sample data without calling a model service. Downloading the calendar file requires a click and importing it is a separate step.
+
+## React 18 or 19
+
+```sh
 pnpm add @tokenroll/juice motion
 ```
 
-In `app/globals.css` (after `@import "tailwindcss";`):
-```css
-@import "@tokenroll/juice/tailwind.css";
-```
-
-Then import directly — **no `<JuiceProvider>` or `<JuiceMotionProvider>` required**:
 ```tsx
 'use client';
 
 import { useState } from 'react';
-import { Button, Dialog, Switch, TextField, ToolApprovalGate } from '@tokenroll/juice';
+import { SegmentedControl } from '@tokenroll/juice';
+import '@tokenroll/juice/styles.css';
 
-export function DeployPanel() {
-  const [slug, setSlug] = useState('payments-api');
-  const [canary, setCanary] = useState(true);
+const periods = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const;
 
+export default function Period() {
+  const [period, setPeriod] = useState<'day' | 'week' | 'month'>('day');
   return (
-    <div className="space-y-4">
-      <TextField label="Service" value={slug} onChange={(e) => setSlug(e.target.value)} />
-      <Switch checked={canary} onChange={setCanary} label="Canary rollout" />
-      <Dialog.Root>
-        <Dialog.Trigger asChild>
-          <Button variant="signal">Confirm Release</Button>
-        </Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Backdrop />
-          <Dialog.Content>
-            <Dialog.Title>Ship {slug}?</Dialog.Title>
-            <Dialog.Description>Traffic will shift gradually across edge nodes.</Dialog.Description>
-            <Dialog.Footer>
-              <Dialog.Close asChild><Button variant="ghost">Cancel</Button></Dialog.Close>
-              <Dialog.Close asChild><Button variant="primary">Ship now</Button></Dialog.Close>
-            </Dialog.Footer>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-      <ToolApprovalGate
-        tool="db.migrate"
-        command="ALTER TABLE orders ADD COLUMN refunded_at timestamptz;"
-        onDecision={({ decision, mode }) => console.log(decision, mode)}
-      />
-    </div>
+    <SegmentedControl
+      id="report-period"
+      role="group"
+      aria-label="Time period"
+      options={periods}
+      value={period}
+      onChange={setPeriod}
+      spring="bouncy"
+    />
   );
 }
 ```
 
-> Wrap with `<JuiceProvider defaultTheme="dark" defaultFill="solid" animate={false}>` only when you need scoped theme switching or deterministic 0ms static frames. Host `<MotionConfig reducedMotion="always">` and OS `prefers-reduced-motion` are honored automatically.
+## Vue 3.4+
 
-Subpath exports:
-- `@tokenroll/juice` / `@tokenroll/juice/primitives` — Production primitives with built-in lightweight `LazyMotion` springs (`Button`, `TextField`, `Select`, `Switch`, `Checkbox`, `Dialog`, `Sheet`, `Popover`, `DropdownMenu`, `Tabs`, `Accordion`, `ToastViewport`, `Beam`, `ThinkingOrb`, `VoiceGlow`, `VoiceWords`, `WorkingArc`, `Rating`, `ButtonGroup`, `InputGroup`, etc.).
-- `@tokenroll/juice/blocks` — All 108 interactive blocks across Inputs & Forms, Overlays & Menus, Navigation & Layout, Data & Content, Feedback & Motion, AI & Agents, Ambient & Voice, and Workspace & Media.
-- `@tokenroll/juice/motion` — Advanced Motion utilities (`JuiceMotionProvider`, `JuiceSpringButton`, `JuiceMorphPill`, `JuicePresence`, `JuiceSurface`, `useJuiceSpring`, `JUICE_SPRINGS`, `JUICE_VARIANTS`).
-- `@tokenroll/juice/tailwind.css` — Recommended one-line Tailwind v4 / shadcn entrypoint (`@layer theme` tokens + shadcn variable bridge + `@layer components` scoped rules).
-- `@tokenroll/juice/styles.css` / `tokens.css` / `scoped.css` / `layered.css` / `bridge.css` — Modular CSS bundles for non-Tailwind or custom layering setups.
-- `@tokenroll/juice/core` — Framework-agnostic `window.__juiceAgent` bridge (zero React, zero Motion).
-- `@tokenroll/juice/sound` — Optional zero-asset procedural Web Audio synthesizer (strictly opt-in, silent by default).
-
-### 2. Atomic shadcn Registry or CLI Source Copy
-Install self-contained atomic components directly into any shadcn / Tailwind v4 app (explicit `components/juice/` targets):
-```bash
-npx shadcn@latest add https://juice.tokenroll.ai/r/button.json \
-  https://juice.tokenroll.ai/r/text-field.json \
-  https://juice.tokenroll.ai/r/switch.json \
-  https://juice.tokenroll.ai/r/dialog.json \
-  https://juice.tokenroll.ai/r/tool-approval-gate.json
-```
-
-Or copy source modules with the built-in zero-dependency CLI (17 modules):
-```bash
-npx @tokenroll/juice list
-npx @tokenroll/juice init --dir src/components/juice
-npx @tokenroll/juice add tool-approval-gate slash-mention-composer beam-card rating-card
-```
-
-### 3. Vue 3 & AI Agent Skill
-```bash
+```sh
 pnpm add @tokenroll/juice-vue
-npx skills add TokenRollAI/juice
 ```
 
-## Workspace Structure
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { JSegmentedControl } from '@tokenroll/juice-vue';
+import '@tokenroll/juice-vue/styles.css';
 
-- `packages/juice` (`@tokenroll/juice`): Porcelain + Electric Juice `oklab` tokens, built-in zero-wrapper Motion runtime, 108 interactive blocks & 200+ primitives, Tailwind v4 CSS bundle, optional `/sound`, and 17-module CLI.
-- `packages/vue` (`@tokenroll/juice-vue`): Native Vue 3 composition hooks and components sharing the same token ramp and `window.__juiceAgent` protocol.
-- `apps/bench` (`@tokenroll/juice-site`): Official Juice UI Website, Visual Gallery, Docs, 32-item shadcn Registry (`/r/*.json`), `/llms.txt` & 108-Block Playground.
-- `skills/juice/SKILL.md`: Agent skill definition.
+const period = ref('day');
+const periods = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+];
+</script>
 
-## Local Development
+<template>
+  <JSegmentedControl
+    id="report-period" v-model="period" role="group"
+    aria-label="Time period" :options="periods"
+  />
+</template>
+```
 
-```bash
+Vue has a [native set of exports](packages/vue/README.md). Check the Vue tab or the `vue` field on the example you want to use.
+
+## Styles and motion
+
+Import one stylesheet per app. With Tailwind v4, use the package's `tailwind.css` after Tailwind in place of `styles.css`.
+
+```css
+@import "tailwindcss";
+@import "@tokenroll/juice/tailwind.css";
+```
+
+The optional `fonts.css` entry in either package serves Inter and JetBrains Mono locally. See the [design guide](DESIGN.md) for typography, corners, scrollbars and animation. Both renderers respect reduced motion. Sound starts off. A provider is optional.
+
+Open the [Pen library and token map](design/README.md) or [try the layouts](https://juice.tokenroll.ai/#/docs/theming-tokens). Both packages export the same `tokens.json`. For an embedded web view, use `device="h5"` on `JuiceProvider` or `JProvider` to keep 44px primary actions with smaller gutters.
+
+## Source and agent workflows
+
+Search by purpose or exported name. The first two commands read the bundled example index and leave your project unchanged.
+
+```sh
+npx @tokenroll/juice find "form validation" --json
+npx @tokenroll/juice show settings --json
+npx @tokenroll/juice list --json
+```
+
+For editable React source, copy a module and its dependencies with the Juice CLI. Install the packages printed at the end of the command. Import the generated `juice.css` once.
+
+```sh
+npx @tokenroll/juice add settings --dir components/juice
+```
+
+For an existing Tailwind v4 project, the [shadcn registry](apps/bench/public/r/registry.json) installs smaller React components with their own style imports. Use the file locations reported by shadcn.
+
+```sh
+npx shadcn@latest add https://juice.tokenroll.ai/r/button.json
+```
+
+The [agent guide](apps/bench/public/llms.txt), [component index](apps/bench/public/components.json) and [pattern index](apps/bench/public/patterns.json) are generated from the site examples. Install the [coding skill](skills/juice/SKILL.md) with `npx skills add TokenRollAI/juice`.
+
+On either mounted period example above, verify a change in the browser console.
+
+```js
+const result = await window.__juiceAgent.run('report-period', {
+  action: 'select',
+  payload: 'month',
+  matches: { value: 'month' },
+});
+console.log(result);
+```
+
+Use unique IDs. Keep credentials and private drafts out of snapshots. A bridge action only verifies local state. Require server-side authorization for writes. `ToolApprovalGate` and `JToolApprovalGate` expose status by default. Only playgrounds should enable `allowAgentDecision`.
+
+## Development
+
+Use Node 22+ and the pnpm version in `package.json`.
+
+```sh
 pnpm install
-pnpm dev            # Official website & Playground at http://localhost:4320
-pnpm build          # Build @tokenroll/juice, @tokenroll/juice-vue, registry, llms.txt & website
+pnpm dev             # http://localhost:4320
+pnpm build           # packages, indexes, shadcn registry and site
+pnpm build:offline   # optional standalone playground at .tmp/juice-ui/Juice-UI.html
 pnpm typecheck
 pnpm test
+pnpm check:examples  # compile the copied React, CLI, shadcn and Vue files
 ```
+
+Both packages compile the [same core](packages/juice/src/core.ts) and ship the same CSS. [Vue](packages/vue) installs independently. On pages using both frameworks, they share a browser bridge, press handling and sound preferences. The [site](apps/bench) loads the Vue renderer on demand. See the [architecture diagram](docs/architecture.svg) for the build and distribution paths.

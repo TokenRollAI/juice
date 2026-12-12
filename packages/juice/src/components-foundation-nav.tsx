@@ -16,14 +16,16 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useControllableState, useJuice, useJuiceAgentNode, usePrefersReducedMotion, useRovingFocus } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion, useRovingFocus } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { pressEvents } from './press.ts';
 import { Badge, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
-import { Dialog } from './components-composable.tsx';
-import { Button, IconButton } from './components-foundation-forms.tsx';
+import { Accordion, Dialog } from './components-composable.tsx';
+import { Button, IconButton } from './button.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const muted = { color: 'var(--juice-mute)', fontSize: 12 } as const;
+const muted = { color: 'var(--juice-mute)', fontSize: '0.8125rem', lineHeight: 1.45 } as const;
 const visuallyHidden = {
   position: 'absolute',
   width: 1,
@@ -111,6 +113,16 @@ const MENU_COMMANDS = [
 const MENU_ITEMS = ['guides', ...MENU_COMMANDS.map((item) => item.id)] as const;
 type MenuItem = (typeof MENU_ITEMS)[number];
 
+function InlinePanel({ open, children }: { open: boolean; children: ReactNode }) {
+  const { active } = useJuiceMotion();
+  return (
+    <div className="j-reveal j-inline-panel" data-open={open} data-animate={active ? undefined : 'off'}
+      aria-hidden={!open} inert={open ? undefined : inertValue}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: { id?: string; defaultOpen?: boolean } = {}) {
   const { playSound } = useJuice();
   const menuId = useId();
@@ -193,7 +205,8 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
       </div>
       <div
         ref={cardRef}
-        className="j-ai-surface"
+        className="j-ai-surface j-inline-stack"
+        {...pressEvents}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
@@ -214,18 +227,15 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
         }}
       >
         <div style={between}>
-          <span style={{ fontSize: 12 }}>Selected block</span>
-          <button
+          <span style={{ font: 'var(--juice-type-caption)' }}>Selected block</span>
+          <IconButton
             ref={trigger}
             id={triggerId}
-            type="button"
-            className="j-btn"
-            data-size="sm"
-            data-variant="secondary"
-            aria-label="Block actions"
+            size="md"
+            label="Block actions"
             aria-haspopup="menu"
             aria-expanded={open}
-            aria-controls={open ? menuId : undefined}
+            aria-controls={menuId}
             onClick={() => {
               playSound('tap');
               if (open) closeMenu();
@@ -238,9 +248,9 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
             }}
           >
             <MoreHorizontal size={16} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
-        {open && (
+        <InlinePanel open={open}>
           <div id={menuId} className="j-menu-list" style={{ background: 'transparent', padding: 0 }} role="menu" aria-labelledby={triggerId}
             onKeyDown={(event) => {
               onKeyDown(event);
@@ -284,7 +294,7 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
               </button>
             ))}
           </div>
-        )}
+        </InlinePanel>
       </div>
     </div>
   );
@@ -337,7 +347,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
         <span className="j-ai-sub">{isPublic ? 'Public link' : 'Restricted'}</span>
       </div>
       <div
-        className="j-ai-surface"
+        className="j-ai-surface j-inline-stack"
         onBlur={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
@@ -349,43 +359,43 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
           shareTrigger.current?.focus();
         }}
       >
-        <button
+        <Button
           ref={shareTrigger}
-          type="button"
-          className="j-btn"
-          data-size="sm"
-          data-variant="secondary"
-          style={{ alignSelf: 'flex-start' }}
+          variant="ghost"
+          className="j-share-trigger"
+          leftIcon={<Share2 size={16} aria-hidden="true" />}
+          rightIcon={<ChevronDown className="j-reveal-arrow" size={18} aria-hidden="true" />}
           aria-expanded={open}
-          aria-controls={open ? popoverId : undefined}
+          aria-controls={popoverId}
           onClick={() => {
             playSound('tap');
             setOpen(!open);
           }}
         >
-          <Share2 size={13} aria-hidden="true" /> Quick share
-        </button>
-        {open && (
-          <div id={popoverId} role="region" aria-label="Sharing settings" style={{ display: 'grid', gap: 8 }}>
-            <label style={{ ...between, minHeight: 32, cursor: 'pointer' }}>
-              <span style={{ fontSize: 13 }}>Public Link</span>
+          Quick share
+        </Button>
+        <InlinePanel open={open}>
+          <div id={popoverId} role="region" aria-label="Sharing settings" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+            <label style={{ ...between, minHeight: 'var(--juice-target-min)', cursor: 'pointer' }}>
+              <span style={{ font: 'var(--juice-type-label)' }}>Public Link</span>
               <Switch checked={isPublic} aria-label="Public Link" onChange={setPublic} />
             </label>
-            <div style={between}>
-              <span style={muted}>Link role</span>
-              <SegmentedControl options={SHARE_ROLES} value={role} onChange={setRole} />
+            <div style={{ ...between, flexWrap: 'wrap', gap: 6 }}>
+              <span style={{ font: 'var(--juice-type-label)' }}>Link role</span>
+              <SegmentedControl aria-label="Link role" options={SHARE_ROLES} value={role} onChange={setRole} />
             </div>
-            <div style={between}>
+            <div style={{ ...between, flexWrap: 'wrap', gap: 6 }}>
               <span
                 title={SHARE_URL}
-                style={{ ...muted, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                dir="ltr"
+                style={{ ...muted, minWidth: 0, overflowWrap: 'anywhere', userSelect: 'text' }}
               >
                 joplo.app/share/juice-bench
               </span>
-              <button type="button" className="j-btn" data-size="sm" data-variant="secondary" onClick={() => { void copyLink(); }}>
-                {copyResult === 'copied' ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+              <Button size="sm" variant="secondary" onClick={() => { void copyLink(); }}
+                leftIcon={copyResult === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}>
                 Copy URL
-              </button>
+              </Button>
             </div>
             {copyResult && (
               <div role="status" style={muted}>
@@ -395,7 +405,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
               </div>
             )}
           </div>
-        )}
+        </InlinePanel>
       </div>
       <div
         style={{ alignSelf: 'flex-start', position: 'relative' }}
@@ -404,11 +414,9 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
           if (event.pointerType !== 'touch' && !event.currentTarget.contains(document.activeElement)) setTooltip(false);
         }}
       >
-        <button
-          type="button"
-          className="j-btn"
-          data-size="sm"
-          data-variant="ghost"
+        <Button
+          size="sm"
+          variant="ghost"
           aria-describedby={tooltip ? tooltipId : undefined}
           onFocus={() => setTooltip(true)}
           onBlur={() => setTooltip(false)}
@@ -426,16 +434,13 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
           }}
         >
           Hover or focus · <Kbd>⌘/</Kbd>
-        </button>
+        </Button>
         {tooltip && (
           <div
             id={tooltipId}
             role="tooltip"
-            style={{
-              position: 'absolute', bottom: '100%', left: 0, zIndex: 1, whiteSpace: 'nowrap',
-              borderRadius: 'var(--juice-r-control)', padding: '6px 9px', fontSize: 12,
-              background: 'var(--fill-on)', color: 'var(--fill-slab)',
-            }}
+            className="j-tooltip-pill"
+            style={{ position: 'absolute', bottom: '100%', insetInlineStart: 0, zIndex: 1, width: 'max-content', maxWidth: '100%' }}
           >
             Show keyboard shortcuts
           </div>
@@ -450,13 +455,9 @@ const ACCORDION_ITEMS = [
   { id: 'audio', title: 'Procedural Web Audio', content: 'Short Web Audio cues acknowledge gestures and confirmations without loading audio files.' },
   { id: 'bridge', title: 'Agent Bridge Contract', content: 'The bridge exposes component state and named actions so a host can inspect and drive the same UI.' },
 ] as const;
-type AccordionItem = (typeof ACCORDION_ITEMS)[number]['id'];
-
 export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
-  const { playSound, animate } = useJuice();
-  const reducedMotion = usePrefersReducedMotion();
-  const headingId = useId();
-  const [openItems, setOpenItems] = useState<AccordionItem[]>(['tokens']);
+  const { playSound } = useJuice();
+  const [openItems, setOpenItems] = useState<string[]>(['tokens']);
   const openItem = (item: string) => {
     const match = ACCORDION_ITEMS.find((candidate) => candidate.id === item);
     if (!match || openItems.includes(match.id)) return;
@@ -476,64 +477,18 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
         <span className="j-ai-title">Implementation notes</span>
         <span className="j-ai-sub">{openItems.length}/{ACCORDION_ITEMS.length} open</span>
       </div>
-      <div className="j-ai-surface" style={{ gap: 0 }}>
-        {ACCORDION_ITEMS.map((item, index) => {
-          const expanded = openItems.includes(item.id);
-          const triggerId = `${headingId}-${item.id}-trigger`;
-          const panelId = `${headingId}-${item.id}-panel`;
-          const transition = animate && !reducedMotion ? '260ms var(--juice-out)' : undefined;
-          return (
-            <div key={item.id} className="j-acc-item" style={{ background: 'transparent', overflow: 'visible' }}>
-              <h3 style={{ margin: 0 }}>
-                <button
-                  id={triggerId}
-                  type="button"
-                  className="j-acc-trigger"
-                  aria-expanded={expanded}
-                  aria-controls={panelId}
-                  onKeyDown={(event) => {
-                    const triggers = event.currentTarget.closest('.j-ai-surface')?.querySelectorAll<HTMLButtonElement>('.j-acc-trigger');
-                    if (!triggers) return;
-                    const count = triggers.length;
-                    const target = { ArrowDown: (index + 1) % count, ArrowUp: (index + count - 1) % count, Home: 0, End: count - 1 };
-                    const next = target[event.key as keyof typeof target];
-                    if (typeof next !== 'number') return;
-                    event.preventDefault();
-                    triggers[next]?.focus();
-                  }}
-                  onClick={() => {
-                    playSound('tap');
-                    setOpenItems((previous) =>
-                      previous.includes(item.id) ? previous.filter((open) => open !== item.id) : [...previous, item.id],
-                    );
-                  }}
-                >
-                  {item.title}
-                  <ChevronDown
-                    size={14}
-                    aria-hidden="true"
-                    style={{ transform: expanded ? 'rotate(180deg)' : undefined, transition: transition && `transform ${transition}` }}
-                  />
-                </button>
-              </h3>
-              <div
-                id={panelId}
-                role="region"
-                aria-labelledby={triggerId}
-                inert={!expanded}
-                style={{
-                  display: 'grid',
-                  gridTemplateRows: expanded ? '1fr' : '0fr',
-                  opacity: expanded ? 1 : 0,
-                  transition: transition && `grid-template-rows ${transition}, opacity ${transition}`,
-                }}
-              >
-                <div style={{ overflow: 'hidden' }}><div className="j-acc-body">{item.content}</div></div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <Accordion.Root type="multiple" className="j-acc-list" value={openItems}
+        onValueChange={(next) => {
+          playSound('tap');
+          setOpenItems(next);
+        }}>
+        {ACCORDION_ITEMS.map((item) => (
+          <Accordion.Item key={item.id} value={item.id}>
+            <Accordion.Header><Accordion.Trigger>{item.title}</Accordion.Trigger></Accordion.Header>
+            <Accordion.Panel>{item.content}</Accordion.Panel>
+          </Accordion.Item>
+        ))}
+      </Accordion.Root>
     </div>
   );
 }
@@ -747,8 +702,9 @@ export function Pagination({
               const currentIdx = buttons.indexOf(event.currentTarget);
               if (currentIdx < 0) return;
               let target: HTMLButtonElement | undefined;
-              if (event.key === 'ArrowRight') target = buttons[currentIdx + 1];
-              else if (event.key === 'ArrowLeft') target = buttons[currentIdx - 1];
+              const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+              if (event.key === 'ArrowRight') target = buttons[currentIdx + direction];
+              else if (event.key === 'ArrowLeft') target = buttons[currentIdx - direction];
               else if (event.key === 'Home') target = buttons[0];
               else if (event.key === 'End') target = buttons.at(-1);
               else return;
@@ -938,6 +894,7 @@ const QUOTA_MESSAGES = {
 export function AlertProgress({ id = 'alert-progress' }: { id?: string } = {}) {
   const { playSound } = useJuice();
   const [usage, setUsageValue] = useState(DEFAULT_USAGE);
+  const usageAtContact = useRef(usage);
   const database = Math.round(usage * DATABASE_SHARE);
   const assets = usage - database;
   const free = 100 - usage;
@@ -970,7 +927,7 @@ export function AlertProgress({ id = 'alert-progress' }: { id?: string } = {}) {
             <span key={label} className="j-ai-stack-seg" style={{ width: `${value}%`, background: color }} />
           ))}
         </div>
-        <div style={{ ...between, fontSize: 11.5, fontVariantNumeric: 'tabular-nums' }} aria-label="Storage breakdown">
+        <div style={{ ...between, font: 'var(--juice-type-micro)', fontVariantNumeric: 'tabular-nums', flexWrap: 'wrap' }} aria-label="Storage breakdown">
           {segments.map(({ label, value, color }) => (
             <span key={label} style={{ ...row, gap: 4 }}>
               <i aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: color }} />
@@ -980,19 +937,22 @@ export function AlertProgress({ id = 'alert-progress' }: { id?: string } = {}) {
         </div>
       </div>
       <Alert tone={tone}>{QUOTA_MESSAGES[tone]}</Alert>
-      <div style={between}>
-        <label style={{ ...row, ...muted, flex: 1 }}>
+      <div style={{ ...between, alignItems: 'end' }}>
+        <label style={{ ...row, ...muted, flex: 1, minWidth: 0, flexWrap: 'wrap', rowGap: 0 }}>
           Preview usage
           <input
             type="range"
+            className="j-native-range"
             min={0}
             max={100}
             value={usage}
-            style={{ minWidth: 0, width: 100, flex: 1, accentColor: 'var(--fill-on)' }}
+            style={{ minWidth: 0, flex: '1 1 6rem' }}
+            onPointerDown={(event) => { if (event.isPrimary) usageAtContact.current = usage; }}
+            onPointerCancel={(event) => { if (event.isPrimary && event.pointerType === 'touch') setUsage(usageAtContact.current); }}
             onChange={(event) => setUsage(event.currentTarget.valueAsNumber)}
           />
         </label>
-        <button type="button" className="j-btn" data-size="xs" data-variant="ghost" onClick={resetQuota}>Reset</button>
+        <Button size="xs" variant="ghost" style={{ marginBottom: 'var(--juice-space-4)' }} disabled={usage === DEFAULT_USAGE} onClick={resetQuota}>Reset</Button>
       </div>
     </div>
   );
@@ -1012,7 +972,9 @@ const VISIBLE_MEMBERS = 4;
 
 export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
   const { playSound } = useJuice();
+  const { active } = useJuiceMotion();
   const extraId = useId();
+  const expandButton = useRef<HTMLButtonElement>(null);
   const [member, setMember] = useState<Member>(MEMBERS[0]);
   const [reviewers, setReviewers] = useState<Member['initials'][]>([]);
   const [expanded, setExpanded] = useState(false);
@@ -1021,7 +983,9 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
 
   const selectMember = (initials: string) => {
     const next = MEMBERS.find((candidate) => candidate.initials === initials);
-    if (!next || next === member) return;
+    if (!next) return false;
+    if (MEMBERS.indexOf(next) >= VISIBLE_MEMBERS) setExpanded(true);
+    if (next === member) return;
     playSound('tap');
     setMember(next);
   };
@@ -1040,7 +1004,7 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
       key={entry.initials}
       type="button"
       className="j-avatar"
-      aria-label={entry.name}
+      aria-label={`${entry.initials} · ${entry.name}`}
       aria-pressed={entry === member}
       title={entry.name}
       onClick={() => selectMember(entry.initials)}
@@ -1055,19 +1019,15 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
         <span className="j-ai-title">Team members</span>
         <span className="j-ai-sub">{reviewers.length} {reviewers.length === 1 ? 'reviewer' : 'reviewers'}</span>
       </div>
-      <div className="j-avatar-group" role="group" aria-label="Team members">
+      <div className="j-avatar-group" role="group" aria-label="Team members" {...pressEvents} data-animate={active ? undefined : 'off'}>
         {MEMBERS.slice(0, VISIBLE_MEMBERS).map(renderAvatar)}
-        {expanded && (
-          <span id={extraId} className="j-avatar-group" role="group" aria-label="More team members">
-            {MEMBERS.slice(VISIBLE_MEMBERS).map(renderAvatar)}
-          </span>
-        )}
         <button
+          ref={expandButton}
           type="button"
           className="j-avatar"
-          aria-label={expanded ? 'Hide additional members' : 'Three more team members'}
+          aria-label={expanded ? '− Hide additional members' : '+3 more team members'}
           aria-expanded={expanded}
-          aria-controls={expanded ? extraId : undefined}
+          aria-controls={extraId}
           onClick={() => {
             playSound('tap');
             setExpanded(!expanded);
@@ -1075,11 +1035,20 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
         >
           {expanded ? '−' : '+3'}
         </button>
+        <div id={extraId} className="j-avatar-extras j-reveal" data-open={expanded} inert={expanded ? undefined : inertValue} aria-hidden={!expanded}
+          onKeyDown={event => {
+            if (event.key !== 'Escape') return;
+            event.stopPropagation();
+            setExpanded(false);
+            expandButton.current?.focus({ preventScroll: true });
+          }}>
+          <div>{MEMBERS.slice(VISIBLE_MEMBERS).map(renderAvatar)}</div>
+        </div>
       </div>
       <div className="j-ai-surface" style={{ display: 'grid', gap: 8 }}>
         <div style={between} aria-live="polite">
           <div style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ fontSize: 13 }}>{member.name}</strong>
+            <strong style={{ font: 'var(--juice-type-item)' }}>{member.name}</strong>
             <span style={muted}>{member.role}</span>
           </div>
           <span style={{ ...row, ...muted }}>
@@ -1131,11 +1100,11 @@ export function EmptyStateCard({ id = 'empty-state' }: { id?: string } = {}) {
         <div role="status">
           {populated ? (
             <div style={between}>
-              <span style={{ fontSize: 12, overflowWrap: 'anywhere', userSelect: 'text' }}>{WEBHOOK_URL}</span>
+              <span style={{ font: 'var(--juice-type-caption)', overflowWrap: 'anywhere', userSelect: 'text' }}>{WEBHOOK_URL}</span>
               <Badge tone="ok" title="Example response" style={{ flexShrink: 0 }}>200 OK</Badge>
             </div>
           ) : (
-            <strong style={{ fontSize: 13 }}>No webhooks configured</strong>
+            <strong style={{ font: 'var(--juice-type-item)' }}>No webhooks configured</strong>
           )}
         </div>
         <button

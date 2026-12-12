@@ -3,3 +3,6 @@ dist
 .DS_Store
 *.log
 .tmp
+.wrangler/
+# Local review links point into .tmp/
+/design-qa.md

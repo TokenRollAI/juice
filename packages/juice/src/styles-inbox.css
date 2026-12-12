@@ -1,0 +1,406 @@
+/* The badge sits outside the moving glyph. Count changes never move the bell's target. */
+.j-notification-badge {
+  --j-badge-size: 20px;
+  --j-badge-width: var(--j-badge-size);
+  flex: none;
+  display: inline-grid;
+  box-sizing: border-box;
+  place-items: center;
+  height: var(--j-badge-size);
+  min-width: var(--j-badge-size);
+  width: var(--j-badge-width);
+  padding-inline: calc(var(--j-badge-size) * 0.18);
+  border-radius: 999px;
+  background: var(--juice-signal);
+  color: var(--juice-on-signal);
+  font: 680 calc(var(--j-badge-size) * 0.6) / 1 var(--juice-font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  vertical-align: middle;
+  white-space: nowrap;
+  transform-origin: center;
+  transition: var(--juice-feedback), width var(--juice-travel), scale var(--juice-rebound);
+}
+.j-notification-badge[data-length="2"] { --j-badge-width: calc(var(--j-badge-size) * 1.22); }
+.j-notification-badge[data-length="3"] { --j-badge-width: calc(var(--j-badge-size) * 1.57); }
+.j-notification-badge:not([data-length="1"], [data-length="2"], [data-length="3"]) {
+  width: auto;
+  padding-inline: 0.45em;
+}
+.j-notification-badge[data-variant="dot"] {
+  --j-badge-width: calc(var(--j-badge-size) * 0.51);
+  min-width: 0;
+  width: var(--j-badge-width);
+  height: var(--j-badge-width);
+  padding: 0;
+}
+.j-notification-badge[data-empty="true"] {
+  opacity: 0;
+  scale: 0.25;
+  pointer-events: none;
+  transition: var(--juice-feedback), scale 155ms var(--juice-out);
+}
+.j-notification-digits {
+  position: relative;
+  overflow: hidden;
+  padding-block: 0.11em;
+}
+.j-notification-digits > span { display: block; }
+.j-notification-digits > [data-previous] {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  opacity: 0;
+}
+.j-notification-badge[data-variant="dot"] .j-notification-digits {
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  padding: 0;
+}
+.j-btn.j-notification-bell {
+  --j-contact-scale: 0.94;
+  --j-contact-bg: var(--juice-w12);
+  --j-bell-surface: var(--fill-slab);
+  border-radius: 50%;
+  background: var(--j-bell-surface);
+  color: var(--fill-on);
+  box-shadow: var(--juice-shadow-pill);
+  isolation: isolate;
+  overflow: visible;
+}
+.j-notification-bell .j-btn-content,
+.j-notification-glyph {
+  width: 100%;
+  height: 100%;
+}
+.j-notification-glyph {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  pointer-events: none;
+}
+.j-notification-glyph > svg {
+  display: block;
+  width: 68%;
+  height: 68%;
+  overflow: visible;
+}
+.j-notification-glyph [data-bell-body] {
+  transform-origin: 50% 18%;
+  transition: color var(--juice-fade);
+}
+.j-notification-glyph [data-bell-clapper] { transform-origin: 50% 65%; }
+.j-notification-glyph [data-bell-echo],
+.j-notification-glyph [data-bell-slash] {
+  fill: none;
+  stroke-linecap: round;
+  transform-origin: center;
+}
+.j-notification-glyph [data-bell-echo] {
+  stroke: var(--juice-signal);
+  stroke-width: 2.25;
+  opacity: 0;
+}
+.j-notification-glyph [data-bell-slash] {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(1px -1px var(--j-bell-surface));
+  transition: stroke-dashoffset var(--juice-travel), opacity var(--juice-fade);
+  opacity: 0;
+}
+.j-notification-glyph .j-notification-badge {
+  --j-badge-size: clamp(18px, calc(var(--j-icon-size) * 0.42), 30px);
+  position: absolute;
+  inset-block-start: -5%;
+  inset-inline-end: -10%;
+  box-shadow: 0 0 0 max(2px, calc(var(--j-icon-size) * 0.041)) var(--j-bell-surface);
+}
+.j-notification-glyph .j-notification-badge[data-variant="dot"] {
+  inset-block-start: 2%;
+  inset-inline-end: 3%;
+}
+.j-notification-bell[data-muted="true"] [data-bell-body] { color: var(--juice-mute); }
+.j-notification-bell[data-muted="true"] [data-bell-slash] { stroke-dashoffset: 0; opacity: 1; }
+.j-notification-bell[data-muted="true"] .j-notification-badge {
+  background-color: var(--juice-w20);
+  color: var(--fill-on);
+}
+
+/* Contain the counter on compact toolbar targets, even through 99+. */
+.j-inbox .j-notification-glyph .j-notification-badge {
+  inset-inline-end: 0;
+}
+.j-inbox {
+  container-type: inline-size;
+  position: relative;
+  box-sizing: border-box;
+  text-align: start;
+  min-width: 0;
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--fill-on);
+  overflow-wrap: anywhere;
+}
+.j-inbox.j-slab {
+  width: min(100%, 455px);
+  padding: 18px;
+}
+.j-inbox-header, .j-inbox-toolbar, .j-inbox-tools, .j-inbox-name, .j-inbox-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.j-inbox-header, .j-inbox-toolbar, .j-inbox-foot { justify-content: space-between; }
+.j-inbox-name { gap: 8px; }
+.j-inbox-name h2 {
+  margin: 0;
+  font: var(--juice-type-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--juice-tracking-title);
+}
+.j-inbox-name span { color: var(--juice-mute); font: var(--juice-type-caption); font-variant-numeric: tabular-nums; }
+.j-inbox-tools {
+  margin-inline-start: auto;
+  padding-inline-end: 4px;
+  gap: 16px;
+}
+.j-inbox-toolbar {
+  margin: 20px 0 12px;
+  gap: 8px;
+}
+.j-inbox-toolbar .j-btn { color: var(--juice-soft); }
+.j-inbox-toolbar .j-btn[aria-disabled="true"] { opacity: 1; color: var(--juice-mute); }
+.j-inbox-filter {
+  max-width: 100%;
+  gap: 0;
+}
+.j-inbox-filter .j-seg-btn, .j-inbox .j-btn[data-size="sm"] { min-height: var(--juice-target-min); }
+.j-inbox .j-btn.j-notification-bell { min-inline-size: var(--juice-target-min); min-block-size: var(--juice-target-min); }
+.j-inbox-list {
+  max-height: 395px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scroll-padding-block: 8px;
+}
+.j-inbox-entry {
+  min-width: 0;
+  overflow: hidden;
+}
+.j-inbox-row {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--juice-edge);
+  padding-block: 5px;
+  padding-inline-end: 4px;
+  transition: var(--juice-paint);
+}
+.j-inbox-read {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  border-radius: var(--juice-r-control);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  text-align: start;
+  color: var(--fill-on);
+  cursor: pointer;
+  touch-action: manipulation;
+  padding: 12px 7px;
+  font: inherit;
+  overflow-wrap: anywhere;
+  transition: var(--juice-paint);
+}
+.j-inbox-read:focus-visible, .j-inbox-archive:focus-visible {
+  outline: 2px solid var(--juice-ring);
+  outline-offset: -2px;
+}
+.j-inbox-symbol {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--juice-w6);
+  border-radius: var(--juice-r-inner-card);
+  color: var(--juice-soft);
+  transition: var(--juice-paint);
+}
+.j-inbox-symbol::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: -2px;
+  inset-inline-end: -2px;
+  box-shadow: 0 0 0 2px var(--fill-slab);
+  border-radius: 50%;
+  background: var(--juice-signal);
+  scale: 0.3;
+  opacity: 0;
+  transition: var(--juice-feedback), scale var(--juice-rebound);
+}
+.j-inbox-entry[data-unread="true"] .j-inbox-symbol {
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
+}
+.j-inbox-entry[data-unread="true"] .j-inbox-symbol::after { scale: 1; opacity: 1; }
+.j-inbox-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+.j-inbox-message strong {
+  font: var(--juice-type-item);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--juice-tracking-label);
+  font-weight: 500;
+  color: var(--juice-soft);
+  transition: color var(--juice-fade);
+}
+.j-inbox-entry[data-unread="true"] .j-inbox-message strong {
+  font-weight: 600;
+  letter-spacing: var(--juice-tracking-item);
+  color: var(--fill-on);
+}
+.j-inbox-message > span, .j-inbox-empty {
+  font: var(--juice-type-compact);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-mute);
+  transition: var(--juice-paint);
+}
+.j-inbox-entry[data-unread="true"] .j-inbox-message > span { color: var(--juice-soft); }
+.j-inbox-foot {
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-mute);
+  transition: var(--juice-paint);
+  min-height: max(var(--juice-row-height), calc(var(--juice-target-min) + 10px));
+  padding-block-start: 9px;
+  padding-inline-start: 3px;
+  border-top: 1px solid var(--juice-edge);
+}
+.j-inbox-when {
+  color: var(--juice-mute);
+  font: var(--juice-type-micro);
+  font-variant-numeric: tabular-nums;
+  transition: var(--juice-paint);
+}
+.j-inbox-archive.j-btn { --j-icon-size: var(--juice-target-min); color: var(--juice-mute); }
+.j-inbox-empty {
+  min-height: 155px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+.j-inbox-empty > svg { color: var(--juice-soft); }
+@media (hover: hover) {
+  .j-inbox-read:hover { background-color: var(--juice-w4); }
+  .j-inbox-archive.j-btn:hover { color: var(--fill-on); }
+}
+@container (width < 475px) {
+  .j-inbox-read { padding: 9px 4px; gap: 10px; }
+  .j-inbox-symbol { width: 32px; height: 32px; border-radius: var(--juice-r-control); }
+  .j-inbox-row { column-gap: 3px; }
+  .j-inbox-message > span { font-size: .8125rem; }
+  .j-inbox-toolbar { margin: 14px 0 8px; }
+  .j-inbox-filter .j-seg-btn { padding-inline: 8px; }
+  .j-inbox-toolbar > .j-btn { padding-inline: 5px; margin-inline-start: auto; }
+}
+@container (width < 320px) {
+  .j-inbox-list { max-height: 27rem; }
+  .j-inbox-read { grid-template-columns: auto minmax(0, 1fr); gap: 3px 9px; align-items: start; }
+  .j-inbox-symbol { grid-row: span 2; }
+  .j-inbox-when { grid-column: 2; }
+  .j-inbox-filter { flex: 1 0 100%; }
+  /* Preserve word widths when the host enlarges type in a narrow panel. */
+  .j-inbox-filter .j-seg-btn {
+    flex: 1 1 auto;
+    min-inline-size: var(--juice-target-min);
+    padding-inline: var(--juice-space-4);
+  }
+  .j-inbox-name > span { display: none; }
+}
+.j-inbox-motion-enter-active, .j-inbox-motion-leave-active {
+  display: grid;
+  transition: grid-template-rows var(--juice-expand), opacity var(--juice-fade);
+  grid-template-rows: 1fr;
+}
+.j-inbox-motion-leave-active { transition: grid-template-rows var(--juice-collapse), opacity var(--juice-fade); }
+.j-inbox-motion-enter-from, .j-inbox-motion-leave-to { grid-template-rows: 0fr; opacity: 0; }
+.j-inbox-motion-enter-active > *, .j-inbox-motion-leave-active > * { min-height: 0; overflow: hidden; }
+.j-inbox-entry[inert] { pointer-events: none; }
+
+/* Activity example. The bulk action covers the entire inbox, so only show
+   it in views where all of the affected rows are available. */
+.j-inbox-example { container-name: j-inbox-example; }
+.j-inbox-example.j-inbox-mentions .j-inbox-toolbar > .j-btn { display: none; }
+.j-inbox-example .j-inbox-tools { gap: 10px; }
+.j-inbox-example .j-inbox-toolbar { margin: 14px 0 10px; }
+.j-inbox-example .j-inbox-filter .j-seg-btn,
+.j-inbox-example .j-inbox .j-btn[data-size="sm"] {
+  min-width: max(38px, var(--juice-target-min));
+  min-height: max(38px, var(--juice-target-min));
+}
+.j-inbox-example .j-inbox-read { align-items: center; }
+.j-inbox-example .j-inbox-read .j-inbox-symbol { border-radius: var(--juice-r-control); }
+.j-inbox-example .j-inbox-message { gap: 2px; }
+.j-inbox-example .j-inbox-message strong { font-size: 1rem; }
+.j-inbox-example .j-inbox-when { white-space: nowrap; }
+.j-inbox-example .j-inbox-empty {
+  color: var(--juice-soft);
+  font: var(--juice-type-label);
+  text-align: center;
+  padding: 12px;
+}
+.j-inbox-example .j-inbox-empty > svg { color: var(--juice-mute); }
+.j-inbox-example .j-inbox-foot { gap: 4px 8px; padding: 8px 0 0; }
+.j-inbox-example .j-inbox-foot [role="status"] { min-width: 0; flex: 1; }
+.j-inbox-example .j-inbox-foot .j-btn { color: var(--juice-signal-ink); }
+@container j-inbox-example (width < 475px) {
+  .j-inbox-example .j-inbox-header {
+    /* Reserve the title and muted caption before the bell is pressed. */
+    min-block-size: calc(1.25 * var(--juice-size-title) + 1.1rem);
+    gap: 6px;
+  }
+  .j-inbox-example .j-inbox-name { flex-direction: column; align-items: start; gap: 0; }
+  .j-inbox-example .j-inbox-name span { display: block; line-height: 1.35; }
+  .j-inbox-example .j-inbox-tools { gap: 5px; padding-inline-end: 0; }
+  .j-inbox-example .j-inbox-tools .j-btn[data-size="sm"] { padding-inline: 8px; }
+  .j-inbox-example .j-inbox-message strong { font-size: .9375rem; }
+  .j-inbox-example .j-inbox-message > span { font-size: .875rem; }
+  .j-inbox-example .j-inbox-toolbar { margin: 10px 0 6px; gap: 3px 6px; }
+  .j-inbox-example .j-inbox-filter { flex: 0 1 auto; }
+  .j-inbox-example .j-inbox-filter .j-seg-btn { flex: auto; padding-inline: 6px; }
+  .j-inbox-example .j-inbox-row { padding-inline-end: 0; }
+  .j-inbox-example .j-inbox-foot .j-btn { padding-inline: 6px; }
+}
+@container j-inbox-example (width < 300px) {
+  .j-inbox-example .j-inbox-filter { flex-basis: 100%; }
+  .j-inbox-example .j-inbox-read { align-items: start; gap: 3px 8px; }
+  .j-inbox-example .j-inbox-message > span { font-size: .8125rem; }
+  .j-inbox-example .j-inbox-tools .j-btn[data-size="sm"] { gap: 3px; padding-inline: 6px; }
+}
+@container j-inbox-example (width < 15rem) {
+  .j-inbox-example .j-inbox-name {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--juice-space-8);
+  }
+}

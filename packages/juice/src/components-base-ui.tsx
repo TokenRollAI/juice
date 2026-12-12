@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -48,6 +49,9 @@ import {
 
 import { JuicePortal } from './components-composable.tsx';
 import { floatingEntrance, floatingRest, placeFloating } from './components-portal-floating.tsx';
+import { inertValue } from './react-compat.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { pressEvents } from './press.ts';
 
 // ---------------------------------------------------------------------------
 // Shared Layout Helpers (320px Concentric Slab Geometry: 20px -> 14px -> 10px)
@@ -216,9 +220,9 @@ function FieldsetLegend({
       data-disabled={ctx?.disabled ? 'true' : undefined}
       className={className}
       style={{
-        fontSize: 13,
-        fontWeight: 600,
-        letterSpacing: '-0.01em',
+        fontSize: '0.9375rem',
+        fontWeight: 625,
+        letterSpacing: '-0.016em',
         ...betweenStyle,
         ...style,
       }}
@@ -520,10 +524,10 @@ export function Meter({
   return (
     <div className="j-field" data-status={tone}>
       <div className="j-field-label-row">
-        <span id={labelId} style={{ color: 'var(--fill-on)', fontWeight: 500 }}>
+        <span id={labelId} style={{ color: 'var(--juice-soft)', fontWeight: 510 }}>
           {label}
         </span>
-        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--fill-on)' }}>
+        <span style={{ font: 'var(--juice-type-item)', fontVariantNumeric: 'tabular-nums', color: 'var(--fill-on)' }}>
           {displayValue}
         </span>
       </div>
@@ -610,11 +614,11 @@ export function Progress({
     >
       <div className="j-field-label-row">
         {label && (
-          <span id={labelId} style={{ color: 'var(--fill-on)', fontWeight: 500 }}>
+          <span id={labelId} style={{ color: 'var(--juice-soft)', fontWeight: 510 }}>
             {label}
           </span>
         )}
-        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, color: 'var(--fill-on)' }}>
+        <span style={{ font: 'var(--juice-type-item)', fontVariantNumeric: 'tabular-nums', color: 'var(--fill-on)' }}>
           {displayValue}
         </span>
       </div>
@@ -785,7 +789,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
             role="status"
             className="j-alert"
             data-tone="danger"
-            style={{ padding: '7px 9px', fontSize: 11.5, alignItems: 'center' }}
+            style={{ padding: '7px 9px', fontSize: '0.8125rem', alignItems: 'center' }}
           >
             <span>Check the highlighted fields.</span>
             <button
@@ -838,17 +842,31 @@ const HEADER_SUGGESTIONS: readonly AutocompleteSuggestion[] = [
   { value: 'strict-transport-security', category: 'TLS' },
 ] as const;
 
+const SurfaceOpen = createContext(true);
+
+function SurfacePresence({ open, children }: { open: boolean; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  return (
+    <SurfaceOpen.Provider value={open}>
+      <jm.adapter.AnimatePresence>
+        {(open || !jm.active) && <Fragment key="surface">{open && children}</Fragment>}
+      </jm.adapter.AnimatePresence>
+    </SurfaceOpen.Provider>
+  );
+}
+
 function FloatingSurface({ anchor, surface, matchWidth = false, inline = false, highlighted,
   className, style, children, ...rest }: HTMLAttributes<HTMLDivElement> & {
   anchor: RefObject<HTMLElement | null>; surface: RefObject<HTMLDivElement | null>;
   matchWidth?: boolean; inline?: boolean; highlighted?: string;
 }) {
   const jm = useJuiceMotion();
+  const open = useContext(SurfaceOpen);
   useIsomorphicLayoutEffect(() => {
     const node = surface.current;
     const trigger = anchor.current;
     const win = node?.ownerDocument.defaultView;
-    if (inline || !node || !trigger || !win) return;
+    if (!open || inline || !node || !trigger || !win) return;
     const viewport = node.ownerDocument.documentElement;
     const position = () => {
       const rect = trigger.getBoundingClientRect();
@@ -863,7 +881,7 @@ function FloatingSurface({ anchor, surface, matchWidth = false, inline = false, 
       node.style.top = `${y}px`;
       node.dataset.side = side;
       node.style.transformOrigin = side === 'top' ? 'bottom left' : 'top left';
-      node.style.setProperty('--j-enter-y', side === 'top' ? '4px' : '-4px');
+      node.style.setProperty('--j-enter-y', side === 'top' ? 'var(--juice-lift)' : 'calc(-1 * var(--juice-lift))');
     };
     position();
     const observer = new ResizeObserver(position);
@@ -876,7 +894,7 @@ function FloatingSurface({ anchor, surface, matchWidth = false, inline = false, 
       win.removeEventListener('scroll', position, true);
       win.removeEventListener('resize', position);
     };
-  }, [anchor, surface, inline, matchWidth]);
+  }, [anchor, surface, inline, matchWidth, open]);
   useIsomorphicLayoutEffect(() => {
     const node = surface.current;
     const option = highlighted && node?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -887,9 +905,10 @@ function FloatingSurface({ anchor, surface, matchWidth = false, inline = false, 
   }, [highlighted, surface]);
 
   return (
-    <jm.adapter.div {...rest} ref={surface} className={clsx('j-floating-pop', className)}
-      initial={jm.active && floatingEntrance} animate={floatingRest} transition={jm.spring('sheet')}
-      exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
+    <jm.adapter.div {...pressEvents} {...rest} ref={surface} className={clsx('j-floating-pop', className)}
+      inert={open ? rest.inert : inertValue} aria-hidden={open ? rest['aria-hidden'] : true}
+      initial={jm.active && floatingEntrance} animate={floatingRest} transition={jm.spring('sheet', { bounded: true })}
+      exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
       style={{ position: inline ? 'relative' : 'fixed', zIndex: inline ? undefined : 1002, maxWidth: 'calc(100vw - 16px)',
         overflow: 'auto', overscrollBehavior: 'contain', ...style, animation: 'none' }}>
       {children}
@@ -1018,6 +1037,8 @@ export function Autocomplete({
         <div style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
           {open && inlineSuffix && (
             <div
+              className="j-autocomplete-suffix"
+              dir="auto"
               aria-hidden="true"
               style={{
                 position: 'absolute',
@@ -1026,7 +1047,6 @@ export function Autocomplete({
                 alignItems: 'center',
                 pointerEvents: 'none',
                 fontFamily: 'var(--juice-font-mono)',
-                fontSize: 12,
                 whiteSpace: 'pre',
                 overflow: 'hidden',
               }}
@@ -1040,6 +1060,7 @@ export function Autocomplete({
             id={inputId}
             type="text"
             role="combobox"
+            dir="auto"
             aria-autocomplete="both"
             aria-expanded={open}
             aria-controls={open ? listId : undefined}
@@ -1053,7 +1074,7 @@ export function Autocomplete({
             className="j-input-el"
             placeholder={placeholder}
             value={value}
-            style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 12, position: 'relative' }}
+            style={{ fontFamily: 'var(--juice-font-mono)', position: 'relative' }}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
             onChange={(event) => {
@@ -1095,7 +1116,7 @@ export function Autocomplete({
         </div>
       </div>
 
-      {open && (
+      <SurfacePresence open={open}>
         <JuicePortal>
           <FloatingSurface anchor={anchor} surface={list} matchWidth highlighted={activeSuggestion}
             id={listId} role="listbox" aria-label={`${label} suggestions`} className="j-menu-list"
@@ -1112,7 +1133,7 @@ export function Autocomplete({
                   aria-selected={isHighlighted}
                   data-highlighted={isHighlighted ? 'true' : undefined}
                   className="j-menu-item"
-                  style={{ minHeight: 36, flexShrink: 0, padding: '0 8px' }}
+                  style={{ flexShrink: 0, flexWrap: 'wrap', gap: '3px 8px', padding: '6px 8px' }}
                   onMouseMove={() => setHighlighted(item.value)}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => accept(item.value)}
@@ -1120,17 +1141,16 @@ export function Autocomplete({
                   <span
                     style={{
                       fontFamily: 'var(--juice-font-mono)',
-                      fontSize: 11.5,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+                      fontSize: '0.8125rem',
+                      overflowWrap: 'anywhere',
+                      whiteSpace: 'normal',
                     }}
                   >
                     {item.value}
                   </span>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                     {item.category && (
-                      <span style={{ fontSize: 10.5, color: 'var(--juice-mute)' }}>{item.category}</span>
+                      <span style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>{item.category}</span>
                     )}
                     {isExact && <Check size={12} strokeWidth={2.5} aria-hidden="true" />}
                   </span>
@@ -1141,7 +1161,7 @@ export function Autocomplete({
               style={{ padding: '8px 10px', color: 'var(--juice-soft)' }}>No matching results</div>}
           </FloatingSurface>
         </JuicePortal>
-      )}
+      </SurfacePresence>
     </div>
   );
 }
@@ -1213,15 +1233,14 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
         }}
       >
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 10.5, color: 'var(--juice-mute)' }}>Applied header</span>
+          <span style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>Applied header</span>
           <code
             style={{
               fontFamily: 'var(--juice-font-mono)',
-              fontSize: 11.5,
+              fontSize: '0.8125rem',
               color: 'var(--fill-on)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              lineHeight: 1.45,
+              overflowWrap: 'anywhere',
             }}
           >
             {committed}
@@ -1377,7 +1396,7 @@ function CheckboxGroupParent({
             </jm.adapter.span>
           ))}
         </button>
-        <span id={labelId} style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fill-on)' }}>{label}</span>
+        <span id={labelId} style={{ font: 'var(--juice-type-item)', color: 'var(--fill-on)' }}>{label}</span>
       </div>
       {hint}
     </div>
@@ -1399,9 +1418,11 @@ function CheckboxGroupItem({
     <div
       style={{
         ...betweenStyle,
-        minHeight: 30,
-        padding: '2px 6px',
+        minHeight: 36,
+        padding: '4px 6px',
         borderRadius: 9,
+        flexWrap: 'wrap',
+        gap: '2px 10px',
         cursor: ctx?.disabled ? 'default' : 'pointer',
       }}
       onClick={() => ctx?.toggleItem(value)}
@@ -1418,7 +1439,9 @@ function CheckboxGroupItem({
           onClick={() => ctx?.toggleItem(value)}
           style={{
             fontFamily: 'var(--juice-font-mono)',
-            fontSize: 12,
+            fontSize: '0.8125rem',
+            fontWeight: 530,
+            overflowWrap: 'anywhere',
             color: checked ? 'var(--fill-on)' : 'var(--juice-soft)',
             cursor: 'pointer',
           }}
@@ -1426,7 +1449,7 @@ function CheckboxGroupItem({
           {value}
         </code>
       </div>
-      {description && <span style={{ fontSize: 11, color: 'var(--juice-mute)' }}>{description}</span>}
+      {description && <span style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', marginInlineStart: 25, flex: '1 1 100%' }}>{description}</span>}
     </div>
   );
 }
@@ -1524,7 +1547,7 @@ export function CheckboxGroupKit({ id = 'checkbox-group-kit' }: { id?: string } 
       </CheckboxGroup.Root>
 
       <div style={{ ...betweenStyle, padding: '0 2px' }}>
-        <span style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11, color: 'var(--juice-mute)' }}>
+        <span style={{ font: 'var(--juice-type-caption)', fontVariantNumeric: 'tabular-nums', color: 'var(--juice-mute)' }}>
           {selected.length} of {ALL_PERMISSION_KEYS.length} permissions
         </span>
         <button
@@ -1602,6 +1625,7 @@ function ScrubNumberRoot({
     min,
     max,
     step,
+    panY: true,
     onChange: commit,
     onScrubSound: () => playSound('scrub'),
   });
@@ -1642,7 +1666,6 @@ function ScrubNumberScrubArea({
   label: string;
 }) {
   const jm = useJuiceMotion();
-  const pointer = useRef<number | null>(null);
   const ctx = useContext(ScrubNumberFieldContext);
   if (!ctx) return null;
 
@@ -1652,37 +1675,18 @@ function ScrubNumberScrubArea({
         ctx.scrub.trackRef.current = node;
       }}
       {...ctx.scrub.scrubProps}
-      onPointerDown={(event) => {
-        if (event.button !== 0 || pointer.current !== null) return;
-        pointer.current = event.pointerId;
-        ctx.scrub.scrubProps.onPointerDown(event);
-      }}
-      onPointerMove={(event) => {
-        if (pointer.current === event.pointerId) ctx.scrub.scrubProps.onPointerMove(event);
-      }}
-      onPointerUp={(event) => {
-        if (pointer.current !== event.pointerId) return;
-        pointer.current = null;
-        ctx.scrub.scrubProps.onPointerUp();
-      }}
-      onLostPointerCapture={() => { pointer.current = null; ctx.scrub.scrubProps.onPointerCancel(); }}
-      onPointerCancel={(event) => {
-        if (pointer.current !== event.pointerId) return;
-        pointer.current = null;
-        ctx.scrub.scrubProps.onPointerCancel();
-      }}
       aria-label={`${label} scrub control`}
       data-scrubbing={ctx.scrub.held ? 'true' : undefined}
       style={{
         position: 'relative',
-        height: 36,
+        minHeight: 'var(--juice-target-min)',
         boxShadow: ctx.scrub.held ? 'inset 0 0 0 1px var(--juice-signal)' : undefined,
         padding: '0 8px',
         borderRadius: 9,
         background: 'var(--juice-w6)',
         overflow: 'hidden',
         cursor: 'ew-resize',
-        touchAction: 'none',
+        touchAction: 'pan-y pinch-zoom',
         userSelect: 'none',
         ...betweenStyle,
       }}
@@ -1699,7 +1703,7 @@ function ScrubNumberScrubArea({
           boxShadow: ctx.scrub.percent > 0
             ? 'inset -2px 0 0 var(--juice-control-active, var(--juice-signal))'
             : undefined,
-          transition: ctx.scrub.held || !jm.active ? 'none' : 'width 150ms var(--juice-out), background-color 140ms var(--juice-out)',
+          transition: ctx.scrub.held || !jm.active ? 'none' : 'width var(--juice-swap), background-color var(--juice-fade)',
           pointerEvents: 'none',
         }}
       />
@@ -1707,8 +1711,7 @@ function ScrubNumberScrubArea({
         id={ctx.labelId}
         style={{
           position: 'relative',
-          fontSize: 12,
-          fontWeight: 500,
+          font: 'var(--juice-type-label)',
           color: 'var(--fill-on)',
           display: 'inline-flex',
           alignItems: 'center',
@@ -1726,7 +1729,7 @@ function ScrubNumberScrubArea({
         style={{
           position: 'relative',
           fontFamily: 'var(--juice-font-mono)',
-          fontSize: 10.5,
+          fontSize: '0.75rem',
           color: 'var(--juice-mute)',
         }}
       >
@@ -1742,40 +1745,34 @@ function ScrubNumberGroup({ label }: { label: string }) {
   if (!ctx) return null;
 
   const formatted = `${ctx.value.toFixed(ctx.decimals)}${ctx.suffix}`;
-  const stepperMotion = {
-    'data-motion-press': 'true', initial: false, animate: { scale: 1 },
-    whileTap: jm.active ? { scale: 0.97 } : undefined, transition: jm.spring('snappy'),
-    transformTemplate: (_: unknown, transform: string) => transform || 'none',
-    style: { transitionProperty: 'background-color, color, box-shadow' },
-  };
 
   return (
-    <div style={betweenStyle}>
-      <span style={{ fontSize: 11.5, color: 'var(--juice-mute)', fontVariantNumeric: 'tabular-nums' }}>
-        {label}: <strong style={{ color: 'var(--fill-on)', fontWeight: 600 }}>{formatted}</strong>
+    <div style={{ ...betweenStyle, flexWrap: 'wrap', gap: 6 }}>
+      <span style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', fontVariantNumeric: 'tabular-nums' }}>
+        {ctx.min}–{ctx.max}{ctx.suffix}
       </span>
-      <div className="j-num-stepper" role="group" aria-labelledby={ctx.labelId}>
-        <jm.adapter.button {...stepperMotion}
+      <div className="j-num-stepper" role="group" aria-labelledby={ctx.labelId} {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
+        <button
           type="button"
-          className="j-num-btn"
+          className="j-num-btn j-press-icon" data-motion-press="true"
           aria-label={`Decrease ${label}`}
           disabled={ctx.value <= ctx.min}
           onClick={ctx.decrement}
         >
           <Minus size={13} aria-hidden="true" />
-        </jm.adapter.button>
+        </button>
         <output className="j-num-val" aria-label={formatted} style={{ fontVariantNumeric: 'tabular-nums', minWidth: 58, padding: '0 4px' }}>
           {jm.active ? <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
         </output>
-        <jm.adapter.button {...stepperMotion}
+        <button
           type="button"
-          className="j-num-btn"
+          className="j-num-btn j-press-icon" data-motion-press="true"
           aria-label={`Increase ${label}`}
           disabled={ctx.value >= ctx.max}
           onClick={ctx.increment}
         >
           <Plus size={13} aria-hidden="true" />
-        </jm.adapter.button>
+        </button>
       </div>
     </div>
   );
@@ -1864,7 +1861,7 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
         <ScrubNumberField.Group label="Damping Ratio" />
       </ScrubNumberField.Root>
 
-      <div style={{ ...betweenStyle, padding: '0 3px', fontSize: 11.5, color: 'var(--juice-mute)' }}>
+      <div style={{ ...betweenStyle, padding: '0 3px', font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>
         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
           {frameBudgetMs} ms/frame · {springRegime}
         </span>
@@ -1958,16 +1955,15 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
 
   const miniChipStyle: CSSProperties = {
     flex: 1,
-    height: 22,
     padding: 0,
-    fontSize: 11,
+    fontSize: '0.8125rem',
     fontVariantNumeric: 'tabular-nums',
   };
 
   return (
     <div id={id} className="j-slab j-fnd-card">
-      <div style={{ ...betweenStyle, padding: '0 2px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Build monitor</span>
+      <div style={{ ...betweenStyle, padding: '0 2px', flexWrap: 'wrap' }}>
+        <span style={{ font: 'var(--juice-type-item)' }}>Build monitor</span>
         <SegmentedControl
           options={PROGRESS_MODES}
           value={mode}
@@ -1978,7 +1974,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
       <div className="j-ai-grid-2">
         <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
           <div style={betweenStyle}>
-            <code style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 10.5, color: 'var(--juice-mute)' }}>
+            <code style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>
               Server
             </code>
             <Badge tone={meterTone}>{meterStatus}</Badge>
@@ -2005,7 +2001,7 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
 
         <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
           <div style={betweenStyle}>
-            <code style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 10.5, color: 'var(--juice-mute)' }}>
+            <code style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>
               Release
             </code>
             <Badge tone={progressTone}>{progressStatus}</Badge>
@@ -2158,12 +2154,12 @@ function PreviewCardTrigger({ active = false, onActivate, children, style, onCli
     ctx?.openWithDelay(immediate);
   };
   return (
-    <a {...rest} ref={ref} data-preview-trigger="" tabIndex={rest.tabIndex ?? (rest.href ? undefined : 0)}
+    <a {...rest} ref={ref} className={clsx('j-press-row', rest.className)} data-preview-trigger="" tabIndex={rest.tabIndex ?? (rest.href ? undefined : 0)}
       aria-describedby={clsx(rest['aria-describedby'], expanded && ctx.popupId) || undefined}
       data-popup-open={expanded || undefined}
       style={{ color: expanded ? 'var(--juice-signal-ink)' : 'var(--fill-on)', fontWeight: 600,
         textDecoration: 'underline', textUnderlineOffset: 3, borderRadius: 4,
-        transition: jm.active ? 'color 130ms ease-out' : 'none', ...style }}
+        transition: jm.active ? 'var(--juice-paint)' : 'none', ...style }}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
         if (!event.defaultPrevented && event.pointerType !== 'touch') activate();
@@ -2193,7 +2189,6 @@ function PreviewCardTrigger({ active = false, onActivate, children, style, onCli
 function PreviewCardPopup({ inline = false, onPointerEnter, onPointerLeave, onFocus, onKeyDown, ...rest }:
   HTMLAttributes<HTMLDivElement> & { inline?: boolean }) {
   const ctx = useContext(PreviewCardContext);
-  const jm = useJuiceMotion();
   const anchor = useMemo(() => ({ current: ctx?.anchor ?? null }), [ctx?.anchor]);
   if (!ctx) return null;
   const panel = (
@@ -2213,9 +2208,9 @@ function PreviewCardPopup({ inline = false, onPointerEnter, onPointerLeave, onFo
         }
       }} />
   );
-  return <jm.adapter.AnimatePresence>
-    {ctx.open && (inline ? panel : anchor.current && <JuicePortal>{panel}</JuicePortal>)}
-  </jm.adapter.AnimatePresence>;
+  return <SurfacePresence open={ctx.open && (inline || !!anchor.current)}>
+    {inline ? panel : <JuicePortal>{panel}</JuicePortal>}
+  </SurfacePresence>;
 }
 
 export const PreviewCard = {

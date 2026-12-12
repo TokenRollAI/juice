@@ -1,6 +1,7 @@
 "use client";
 import {
   Children,
+  Fragment,
   createContext,
   forwardRef,
   isValidElement,
@@ -17,18 +18,15 @@ import {
   type HTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactElement,
   type ReactNode,
-  type Ref,
   type RefObject,
   type TextareaHTMLAttributes,
 } from 'react';
 import { clsx } from 'clsx';
-import { Calendar, Check, ChevronDown, Loader2, Minus, Plus, Search, Upload, X } from 'lucide-react';
+import { Bookmark, Calendar, Check, ChevronDown, Minus, Plus, Search, Upload, X } from 'lucide-react';
 import {
   chainEvent,
   composeRefs,
-  renderSlottedElement,
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
@@ -36,156 +34,17 @@ import {
   useJuiceMotion,
   useRovingFocus,
   useScrubDrag,
-  type SlottableProps,
 } from './behaviors.tsx';
-import { playJuiceSound, type JuiceSoundName } from './sound.ts';
+import { Button, IconButton, type ButtonVariant } from './button.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
 import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 import { JuicePortal } from './components-composable.tsx';
+import { inertValue } from './react-compat.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { pressEvents } from './press.ts';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger' | 'signal' | 'link';
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
-
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
-  SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }> & {
-    variant?: ButtonVariant;
-    size?: ButtonSize;
-    loading?: boolean;
-    pressed?: boolean;
-    sound?: boolean | JuiceSoundName;
-    leftIcon?: ReactNode;
-    rightIcon?: ReactNode;
-  };
-
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  {
-    variant = 'primary',
-    size = 'md',
-    loading = false,
-    pressed,
-    sound = false,
-    leftIcon,
-    rightIcon,
-    asChild,
-    render,
-    children,
-    className,
-    disabled,
-    type = 'button',
-    onClick,
-    ...rest
-  },
-  forwardedRef,
-) {
-  const jm = useJuiceMotion();
-  const isIcon = size.startsWith('icon') || className?.split(/\s+/).includes('j-icon-btn');
-  const isDisabled = Boolean(disabled || loading);
-
-  const buttonProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
-    'data-pressed': pressed ?? rest['aria-pressed'],
-    ...rest,
-    type,
-    className: clsx('j-btn', className),
-    'data-variant': variant,
-    'data-size': size,
-    disabled: isDisabled,
-    style: loading ? {
-      ...(variant === 'danger' && { background: 'var(--juice-danger-ink, var(--juice-danger))' }),
-      ...rest.style,
-      opacity: 1,
-    } : rest.style,
-    'aria-busy': loading || rest['aria-busy'],
-    'aria-pressed': pressed ?? rest['aria-pressed'],
-    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-      if (sound && !disabled && !loading) {
-        playJuiceSound(sound === true ? 'tap' : sound);
-      }
-      onClick?.(e);
-    },
-  };
-
-  if (typeof render === 'function') {
-    return render({ ...buttonProps, children, ref: forwardedRef });
-  }
-
-  const slotEl = asChild ? children : render;
-  if (slotEl !== undefined) {
-    return renderSlottedElement(slotEl as ReactElement, buttonProps, forwardedRef, {
-      asChild,
-      children,
-      wrapChildren:
-        leftIcon || rightIcon
-          ? (inner) => (
-              <>
-                {leftIcon}
-                {inner}
-                {rightIcon}
-              </>
-            )
-          : undefined,
-    });
-  }
-
-  const press = jm.active && !isDisabled;
-  // Keep the same DOM button (and focus/ref) when loading or policy changes.
-  return (
-    <jm.adapter.button {...buttonProps} ref={forwardedRef}
-      data-motion={jm.active || undefined}
-      data-motion-press={press || undefined}
-      whileTap={press ? { scale: isIcon ? 0.96 : 0.985, y: 0.75 } : undefined}
-      transition={jm.spring('snappy')}
-    >
-      {loading && (
-        <Loader2
-          size={14}
-          aria-hidden="true"
-          className={clsx('j-btn-spinner', jm.active && 'j-btn-spinner-spin')}
-          style={{ position: 'static', flexShrink: 0 }}
-        />
-      )}
-      {(!loading || !isIcon) && (
-        <span className="j-btn-content">{leftIcon}{children}{rightIcon}</span>
-      )}
-    </jm.adapter.button>
-  );
-});
-
-export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
-  SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }> & {
-    label: string;
-    variant?: ButtonVariant;
-    size?: 'xs' | 'sm' | 'md' | 'lg';
-    loading?: boolean;
-    pressed?: boolean;
-    sound?: boolean | JuiceSoundName;
-  };
-
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  {
-    label,
-    variant = 'secondary',
-    size = 'sm',
-    children,
-    className,
-    style,
-    ...rest
-  },
-  forwardedRef,
-) {
-  return (
-    <Button
-      {...rest}
-      ref={forwardedRef}
-      variant={variant}
-      size={size}
-      className={clsx('j-icon-btn', className)}
-      aria-label={label}
-      style={style}
-    >
-      {children}
-    </Button>
-  );
-});
+// Keep existing local form imports working while the button can load independently.
+export { Button, IconButton, type ButtonVariant, type ButtonSize, type ButtonProps, type IconButtonProps } from './button.tsx';
 
 // Bare Input primitive (Issue #21)
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
@@ -559,7 +418,9 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(function
   return (
     <button
       type="button"
+      {...pressEvents}
       data-motion={jm.active || undefined}
+      data-animate={jm.active ? undefined : 'off'}
       role="combobox"
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
@@ -585,7 +446,7 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(function
       })}
     >
       <span className="j-select-trigger-value">{children}</span>
-      <ChevronDown size={14} aria-hidden="true" className="j-select-chevron" data-open={ctx.open ? 'true' : undefined} />
+      <ChevronDown size={16} aria-hidden="true" className="j-select-chevron j-reveal-arrow" />
     </button>
   );
 });
@@ -610,9 +471,30 @@ function SelectValue({
   );
 }
 
+// Keep one exit owner whether Content is inline or portalled. Retained
+// children read the current open state even as their props are held by Motion.
+const SelectVisibility = createContext<{ id: string; open: boolean } | null>(null);
+
+function SelectPresence({ id, open, children }: { id: string; open: boolean; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  const owner = useContext(SelectVisibility);
+  if (owner?.id === id) return <>{children}</>;
+  return (
+    <SelectVisibility.Provider value={{ id, open }}>
+      <jm.adapter.AnimatePresence>
+        {(open || !jm.active) && <Fragment key={id}>{open && children}</Fragment>}
+      </jm.adapter.AnimatePresence>
+    </SelectVisibility.Provider>
+  );
+}
+
 function SelectPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   const ctx = useSelectContext('Portal');
-  return <JuicePortal open={ctx.open} container={container}>{children}</JuicePortal>;
+  return (
+    <SelectPresence id={ctx.id} open={ctx.open}>
+      <JuicePortal container={container}>{children}</JuicePortal>
+    </SelectPresence>
+  );
 }
 
 type SelectContentProps = HTMLAttributes<HTMLDivElement> & {
@@ -625,19 +507,21 @@ type SelectContentProps = HTMLAttributes<HTMLDivElement> & {
 type SelectSurfaceProps = HTMLAttributes<HTMLDivElement> & {
   anchorRef: RefObject<HTMLElement | null>;
   surfaceRef: RefObject<HTMLDivElement | null>;
-  open: boolean;
   placement: FloatingPlacement;
   gap: number;
 };
 
 const SelectSurface = forwardRef<HTMLDivElement, SelectSurfaceProps>(function SelectSurface(
-  { anchorRef, surfaceRef, placement, gap, open, style, ...props }, ref,
+  { anchorRef, surfaceRef, placement, gap, style, ...props }, ref,
 ) {
   const jm = useJuiceMotion();
+  const open = useContext(SelectVisibility)?.open ?? false;
   useFloatingPosition(open, anchorRef, surfaceRef, placement, gap, true);
   return <jm.adapter.div {...props} ref={composeRefs(surfaceRef, ref)}
+    inert={open ? props.inert : inertValue} aria-hidden={open ? props['aria-hidden'] : true}
     initial={jm.active ? floatingEntrance : false} animate={floatingRest}
-    transition={jm.spring('snappy')} style={{ position: 'fixed', zIndex: 1002, ...style, animation: 'none' }} />;
+    exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
+    transition={jm.spring('sheet', { bounded: true })} style={{ position: 'fixed', zIndex: 1002, ...style, animation: 'none' }} />;
 });
 
 const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function SelectContent(
@@ -675,47 +559,47 @@ const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function Se
     };
   }, [ctx.open, ctx.contentRef, ctx.triggerRef, ctx.setOpen]);
 
-  if (!ctx.open) return null;
-
   return (
-    <SelectSurface
-      anchorRef={ctx.triggerRef} surfaceRef={ctx.contentRef} placement={preferred} gap={sideOffset} open={ctx.open}
-      role="listbox"
-      tabIndex={-1}
-      {...rest}
-      id={rest.id ?? `${ctx.id}-content`}
-      ref={forwardedRef}
-      data-juice-floating="true"
-      className={clsx('j-floating-pop', 'j-menu-list', 'j-select-content', className)}
-      style={style}
-      onKeyDown={chainEvent(onKeyDown, (event: ReactKeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Tab') {
-          ctx.setOpen(false);
-          return;
-        }
-        const options = Array.from(
-          event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"]):not(:disabled)'),
-        );
-        if (options.length === 0) return;
-        const idx = options.indexOf(event.target as HTMLElement);
-        let next: HTMLElement | undefined;
-        if (event.key === 'ArrowDown') {
-          next = options[(idx + 1) % options.length];
-        } else if (event.key === 'ArrowUp') {
-          next = options[(idx - 1 + options.length) % options.length];
-        } else if (event.key === 'Home') {
-          next = options[0];
-        } else if (event.key === 'End') {
-          next = options.at(-1);
-        } else {
-          return;
-        }
-        event.preventDefault();
-        next?.focus();
-      })}
-    >
-      {children}
-    </SelectSurface>
+    <SelectPresence id={ctx.id} open={ctx.open}>
+      <SelectSurface
+        anchorRef={ctx.triggerRef} surfaceRef={ctx.contentRef} placement={preferred} gap={sideOffset}
+        role="listbox"
+        tabIndex={-1}
+        {...rest}
+        id={rest.id ?? `${ctx.id}-content`}
+        ref={forwardedRef}
+        data-juice-floating="true"
+        className={clsx('j-floating-pop', 'j-menu-list', 'j-select-content', className)}
+        style={style}
+        onKeyDown={chainEvent(onKeyDown, (event: ReactKeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Tab') {
+            ctx.setOpen(false);
+            return;
+          }
+          const options = Array.from(
+            event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]:not([aria-disabled="true"]):not(:disabled)'),
+          );
+          if (options.length === 0) return;
+          const idx = options.indexOf(event.target as HTMLElement);
+          let next: HTMLElement | undefined;
+          if (event.key === 'ArrowDown') {
+            next = options[(idx + 1) % options.length];
+          } else if (event.key === 'ArrowUp') {
+            next = options[(idx - 1 + options.length) % options.length];
+          } else if (event.key === 'Home') {
+            next = options[0];
+          } else if (event.key === 'End') {
+            next = options.at(-1);
+          } else {
+            return;
+          }
+          event.preventDefault();
+          next?.focus();
+        })}
+      >
+        {children}
+      </SelectSurface>
+    </SelectPresence>
   );
 });
 
@@ -1146,6 +1030,7 @@ function LegacySelect<T extends string>({
         />
         <IconButton
           label={toggleLabel ?? `${expanded ? 'Close' : 'Open'} ${label ?? 'options'}`}
+          aria-expanded={expanded}
           size="xs"
           variant="ghost"
           disabled={disabled}
@@ -1156,37 +1041,39 @@ function LegacySelect<T extends string>({
             inputRef.current?.focus();
           }}
         >
-          <ChevronDown size={14} aria-hidden="true" style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
+          <ChevronDown size={16} aria-hidden="true" className="j-reveal-arrow" />
         </IconButton>
       </div>
-      <JuicePortal open={expanded}>
-        <SelectSurface surfaceRef={popoverRef} anchorRef={anchorRef} open={expanded} placement="bottom-start" gap={6} data-juice-floating="true" className="j-floating-pop j-menu-list j-select-content">
-          <div ref={listRef} id={listId} role="listbox" aria-label={label ?? placeholder} style={{ maxHeight: 184, overflowY: 'auto' }}>
-            {filtered.map((option, index) => (
-              <div
-                key={option.value}
-                id={`${listId}-${index}`}
-                role="option"
-                data-option-value={option.value}
-                aria-selected={option.value === value}
-                aria-disabled={option.disabled || undefined}
-                className="j-menu-item j-select-item"
-                data-highlighted={option.value === active || undefined}
-                onMouseMove={() => { if (!option.disabled) setHighlighted(option.value); }}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => { if (!option.disabled) choose(option.value); }}
-              >
-                <span className="j-select-item-body">
-                  <span className="j-select-item-label">{option.label}</span>
-                  {option.hint != null && <span className="j-select-item-hint">{option.hint}</span>}
-                </span>
-                {option.value === value && <Check size={14} aria-hidden="true" className="j-select-check" />}
-              </div>
-            ))}
-          </div>
-          {filtered.length === 0 && <div role="status" className="j-select-empty">{emptyLabel}</div>}
-        </SelectSurface>
-      </JuicePortal>
+      <SelectPresence id={listId} open={expanded}>
+        <JuicePortal>
+          <SelectSurface surfaceRef={popoverRef} anchorRef={anchorRef} placement="bottom-start" gap={6} data-juice-floating="true" className="j-floating-pop j-menu-list j-select-content">
+            <div ref={listRef} id={listId} role="listbox" aria-label={label ?? placeholder} style={{ maxHeight: 184, overflowY: 'auto' }}>
+              {filtered.map((option, index) => (
+                <div
+                  key={option.value}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  data-option-value={option.value}
+                  aria-selected={option.value === value}
+                  aria-disabled={option.disabled || undefined}
+                  className="j-menu-item j-select-item"
+                  data-highlighted={option.value === active || undefined}
+                  onMouseMove={() => { if (!option.disabled) setHighlighted(option.value); }}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => { if (!option.disabled) choose(option.value); }}
+                >
+                  <span className="j-select-item-body">
+                    <span className="j-select-item-label">{option.label}</span>
+                    {option.hint != null && <span className="j-select-item-hint">{option.hint}</span>}
+                  </span>
+                  {option.value === value && <Check size={14} aria-hidden="true" className="j-select-check" />}
+                </div>
+              ))}
+            </div>
+            {filtered.length === 0 && <div role="status" className="j-select-empty">{emptyLabel}</div>}
+          </SelectSurface>
+        </JuicePortal>
+      </SelectPresence>
       <FieldDescription id={inputId} hint={hint} error={error} />
     </div>
   );
@@ -1297,17 +1184,17 @@ export function NumberField({
   }
 
   return (
-    <div className="j-field-label-row">
+    <div className="j-field-label-row j-number-row">
       <span id={labelId}>{label}</span>
-      <div className="j-num-stepper" role="group" aria-labelledby={labelId} style={{ background: 'var(--juice-w12)' }}>
+      <div className="j-num-stepper" {...pressEvents} role="group" aria-labelledby={labelId} style={{ background: 'var(--juice-w12)' }}>
         {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
-        <button className="j-num-btn" type="button" aria-label={`Decrease ${label}`} disabled={disabled || decrease >= value} style={{ opacity: disabled || decrease >= value ? 0.4 : undefined }} onClick={() => change(decrease)}>
+        <button className="j-num-btn j-press-icon" data-motion-press="true" type="button" aria-label={`Decrease ${label}`} disabled={disabled || decrease >= value} style={{ opacity: disabled || decrease >= value ? 0.4 : undefined }} onClick={() => change(decrease)}>
           <Minus size={14} aria-hidden="true" />
         </button>
         <output className="j-num-val" aria-label={`${label}: ${value}`}>
           <span aria-hidden="true"><RollingNumber value={value} decimals={Math.min(100, decimals)} /></span>
         </output>
-        <button className="j-num-btn" type="button" aria-label={`Increase ${label}`} disabled={disabled || increase <= value} style={{ opacity: disabled || increase <= value ? 0.4 : undefined }} onClick={() => change(increase)}>
+        <button className="j-num-btn j-press-icon" data-motion-press="true" type="button" aria-label={`Increase ${label}`} disabled={disabled || increase <= value} style={{ opacity: disabled || increase <= value ? 0.4 : undefined }} onClick={() => change(increase)}>
           <Plus size={14} aria-hidden="true" />
         </button>
       </div>
@@ -1329,13 +1216,13 @@ export function Slider({ label, value, min = 0, max = 100, step = 1, unit, onCha
   const labelId = useId();
   const valueText = unit ? `${value} ${unit}` : String(value);
   const scrub = useScrubDrag({
-    value, min, max, step, onChange,
+    value, min, max, step, onChange, panY: true,
     onScrubSound: () => playSound('tap'),
   });
 
   return (
     <div className="j-field">
-      <div className="j-field-label-row">
+      <div className="j-field-label-row j-number-row">
         <span id={labelId}>{label}</span>
         <span style={{ color: 'var(--fill-on)', fontVariantNumeric: 'tabular-nums' }}>{valueText}</span>
       </div>
@@ -1367,60 +1254,87 @@ const rowStyle = {
   alignItems: 'center',
   justifyContent: 'space-between',
   gap: 8,
-  minHeight: 30,
-  fontSize: 12,
+  minHeight: 34,
+  font: 'var(--juice-type-compact)',
 } as const;
 
-const variants = ['primary', 'signal', 'secondary', 'outline', 'ghost', 'danger'] as const;
+const variants = ['primary', 'secondary', 'signal', 'outline', 'ghost', 'danger', 'link'] as const;
 const variantOptions = variants.map((v) => ({ value: v, label: `${v[0]!.toUpperCase()}${v.slice(1)}` }));
 const sizeOptions = [
   { value: 'xs', label: 'XS' },
   { value: 'sm', label: 'SM' },
   { value: 'md', label: 'MD' },
+  { value: 'lg', label: 'LG' },
 ] as const;
 
 export function ButtonKit({ id = 'button-kit' }: ShowcaseProps = {}) {
-  const { playSound } = useJuice();
+  const button = useRef<HTMLButtonElement>(null);
   const [variant, setVariant] = useState<ButtonVariant>('primary');
   const [size, setSize] = useState<(typeof sizeOptions)[number]['value']>('md');
   const [loading, setLoading] = useState(false);
   const [presses, setPresses] = useState(0);
+  const saved = presses % 2 === 1;
 
-  function triggerPress() {
-    if (loading) return;
-    playSound('tap');
-    setPresses((current) => current + 1);
-  }
-
-  useJuiceAgentNode(id, 'ButtonKit', { variant, size, loading, presses }, {
+  useJuiceAgentNode(id, 'ButtonKit', { variant, size, loading, presses, saved }, {
     setVariant: (value: string) => {
       const next = variants.find((item) => item === value);
-      if (next) setVariant(next);
+      if (!next) return false;
+      setVariant(next);
+    },
+    setSize: (value: string) => {
+      const next = sizeOptions.find((item) => item.value === value);
+      if (!next) return false;
+      setSize(next.value);
     },
     toggleLoading: () => setLoading((current) => !current),
-    triggerPress,
+    triggerPress: () => {
+      if (loading || !button.current) return false;
+      button.current.click();
+    },
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-fnd-card j-button-kit">
       <div className="j-ai-header">
-        <span className="j-ai-title">Deploy action</span>
-        <span className="j-ai-sub" role="status">{presses} {presses === 1 ? 'press' : 'presses'}</span>
+        <span className="j-ai-title">Reading list</span>
+        <span className="j-ai-sub j-button-swap" role="status" aria-atomic="true">
+          <span aria-hidden={saved}>0 articles</span>
+          <span aria-hidden={!saved}>1 article</span>
+        </span>
       </div>
       <div className="j-ai-surface">
-        <div style={{ display: 'grid', placeItems: 'center', minHeight: 52 }}>
-          <Button variant={variant} size={size} loading={loading} onClick={triggerPress}>Deploy</Button>
+        <div className="j-button-preview">
+          <Button
+            ref={button}
+            variant={variant}
+            size={size}
+            loading={loading}
+            pressed={saved}
+            sound
+            onClick={() => setPresses((current) => current + 1)}
+            leftIcon={
+              <span className="j-button-swap" aria-hidden="true">
+                <Bookmark size={15} aria-hidden={saved} />
+                <Check size={15} aria-hidden={!saved} />
+              </span>
+            }
+          >
+            <span className="j-button-swap">
+              <span aria-hidden={saved}>Save article</span>
+              <span aria-hidden={!saved}>Saved to list</span>
+            </span>
+          </Button>
         </div>
         <SegmentedControl
+          className="j-button-variants"
           options={variantOptions}
           value={variant}
           onChange={setVariant}
           aria-label="Button variant"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
         />
         <div className="j-field-label-row">
-          <span>Button size</span>
-          <SegmentedControl options={sizeOptions} value={size} onChange={setSize} />
+          <span>Size</span>
+          <SegmentedControl options={sizeOptions} value={size} onChange={setSize} aria-label="Button size" />
         </div>
         <label className="j-field-label-row" style={{ cursor: 'pointer', minHeight: 32 }}>
           <span>Loading</span>
@@ -1583,13 +1497,13 @@ export function ChoiceCards({ id = 'choice-cards' }: ShowcaseProps = {}) {
             name={radioName}
             value={value}
             checked={plan === value}
-            label={<span style={{ fontSize: 13 }}>{label} <span className="j-field-hint">· {price}</span></span>}
+            label={<span style={{ font: 'var(--juice-type-label)' }}>{label} <span className="j-field-hint">· {price}</span></span>}
             onChange={() => selectPlan(value)}
           />
         ))}
       </div>
       <div className="j-ai-surface" role="group" aria-label="Plan add-ons">
-        <label className="j-field-label-row" style={{ minHeight: 32, paddingInline: 5, cursor: 'pointer' }}>
+        <label className="j-field-label-row" style={{ minHeight: 'var(--juice-target-min)', paddingInline: 5, cursor: 'pointer' }}>
           <span>Select all add-ons <span className="j-field-hint">({enabledAddons.length}/{addons.length})</span></span>
           <Checkbox
             checked={allEnabled}
@@ -1599,7 +1513,7 @@ export function ChoiceCards({ id = 'choice-cards' }: ShowcaseProps = {}) {
           />
         </label>
         {addons.map(({ key, label }) => (
-          <label key={key} className="j-field-label-row" style={{ minHeight: 32, paddingInline: 5, cursor: 'pointer' }}>
+          <label key={key} className="j-field-label-row" style={{ minHeight: 'var(--juice-target-min)', paddingInline: 5, cursor: 'pointer' }}>
             <span>{label}</span>
             <Checkbox checked={enabledAddons.includes(key)} aria-label={label} onChange={(checked) => setAddon(key, checked)} />
           </label>
@@ -1747,7 +1661,7 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
         )}
       </div>
       <div className="j-ai-surface">
-        <div className="j-field-label-row">
+        <div className="j-field-label-row" style={{ flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Calendar size={13} aria-hidden="true" /> {dates.pickingEnd ? 'Pick end date' : 'Date range'}</span>
           <output>{dateLabel}</output>
         </div>
@@ -1816,7 +1730,7 @@ export function SettingsRows({ id = 'settings-rows' }: ShowcaseProps = {}) {
       </div>
       <div className="j-ai-surface">
         {settings.map(({ key, label }) => (
-          <label key={key} style={{ ...rowStyle, minHeight: 34, cursor: 'pointer' }}>
+          <label key={key} style={{ ...rowStyle, minHeight: 40, fontWeight: 490, cursor: 'pointer' }}>
             <span>{label}</span>
             <Switch checked={enabled[key]} aria-label={label} onChange={(checked) => setEnabled((current) => ({ ...current, [key]: checked }))} />
           </label>
@@ -1926,7 +1840,7 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
           acceptFiles(event.dataTransfer.files);
         }}
       >
-        <span style={{ fontSize: 13, fontWeight: 500 }}>{dragging ? 'Release to add files' : 'Drop assets here'}</span>
+        <span style={{ font: 'var(--juice-type-item)' }}>{dragging ? 'Release to add files' : 'Drop assets here'}</span>
         <Button ref={chooseButton} variant="secondary" size="sm" leftIcon={<Upload size={14} aria-hidden="true" />} onClick={() => fileInput.current?.click()}>
           Choose files
         </Button>

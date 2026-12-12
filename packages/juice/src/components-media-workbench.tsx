@@ -1,5 +1,6 @@
 "use client";
 import {
+  forwardRef,
   isValidElement,
   useCallback,
   useEffect,
@@ -23,6 +24,7 @@ import { clsx } from 'clsx';
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -37,12 +39,14 @@ import {
   Plus,
   RotateCcw,
   Send,
-  ShieldCheck,
   Trash2,
   Volume2,
   X,
 } from 'lucide-react';
 import { composeRefs, useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { Button } from './button.tsx';
+import { pressEvents } from './press.ts';
+import { inertValue } from './react-compat.ts';
 import { JuicePortal } from './components-composable.tsx';
 import { useFloatingPosition } from './components-portal-floating.tsx';
 import { Badge, SegmentedControl, Switch } from './components.tsx';
@@ -50,11 +54,11 @@ import { Badge, SegmentedControl, Switch } from './components.tsx';
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
 const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
-const muted = { color: 'var(--juice-soft)', fontSize: 12 } as const;
-const heading = { fontSize: 14, fontWeight: 650, letterSpacing: '-0.025em', lineHeight: 1.25 } as const;
-const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: 11, fontVariantNumeric: 'tabular-nums' } as const;
-const header = { ...between, minHeight: 28, paddingInline: 3 } as const;
-const card = { padding: 8, maxWidth: '100%' } as const;
+const muted = { color: 'var(--juice-mute)', font: 'var(--juice-type-caption)', fontVariantNumeric: 'tabular-nums' } as const;
+const heading = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)', overflowWrap: 'anywhere' } as const;
+const mono = { font: 'var(--juice-type-code)', fontVariantNumeric: 'tabular-nums' } as const;
+const header = { ...between, flexWrap: 'wrap', minHeight: 'var(--juice-control-height)', paddingInline: 3 } as const;
+const card = { padding: 'var(--juice-space-8)', maxWidth: '100%', minWidth: 0 } as const;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -71,7 +75,7 @@ function IconSwap({ state, children }: { state: string; children: ReactNode }) {
       <jm.adapter.AnimatePresence initial={false}>
         <jm.adapter.span key={state}
           initial={jm.active ? { scale: 0.7, opacity: 0 } : false}
-          animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.7, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }} exit={jm.active ? { scale: 0.7, opacity: 0 } : undefined}
           transition={{ ...jm.spring('snappy'), opacity: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
           style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
           {children}
@@ -93,7 +97,6 @@ function IconButton({
   buttonRef?: Ref<HTMLButtonElement>;
   extraProps?: HTMLAttributes<HTMLButtonElement> & DataAttributes;
 }) {
-  const jm = useJuiceMotion();
   const {
     className: extraClassName,
     style: extraStyle,
@@ -105,20 +108,17 @@ function IconButton({
   const resolvedLabel = extraAriaLabel ?? label;
 
   return (
-    <jm.adapter.button
+    <Button
       {...restExtra}
       ref={buttonRef}
-      data-motion-press="true"
-      whileTap={jm.active && !disabled ? { scale: 0.94 } : undefined}
-      transition={jm.spring('snappy')}
       type="button"
-      className={clsx('j-btn', extraClassName)}
-      data-size="xs"
-      data-variant={primary ? 'primary' : 'ghost'}
+      className={extraClassName}
+      size="icon-sm"
+      variant={primary ? 'primary' : 'ghost'}
       aria-label={resolvedLabel}
       aria-pressed={pressed ?? restExtra['aria-pressed']}
       title={extraTitle ?? (restExtra['aria-describedby'] ? undefined : resolvedLabel)}
-      style={{ width: 28, height: 28, padding: 0, flexShrink: 0, ...extraStyle }}
+      style={{ flexShrink: 0, ...extraStyle }}
       disabled={disabled}
       onClick={(event: MouseEvent<HTMLButtonElement>) => {
         extraOnClick?.(event);
@@ -126,24 +126,24 @@ function IconButton({
       }}
     >
       {children}
-    </jm.adapter.button>
+    </Button>
   );
 }
 
-export function ProgressRing({ value, size = 16 }: { value: number; size?: number }) {
+export function ProgressRing({ value, size = 16, decorative = false }: { value: number; size?: number; decorative?: boolean }) {
   const jm = useJuiceMotion();
   const percent = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   return (
     <svg className="j-ring-svg" width={size} height={size} viewBox="0 0 32 32"
-      role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+      aria-hidden={decorative || undefined} role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
       aria-valuetext={`${percent}%`} style={{ transform: 'none' }}>
       <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="2.5" opacity=".22" />
       <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="2.5"
         transform="rotate(-90 16 16)" pathLength="100" strokeDasharray="100 100"
         strokeLinecap={percent === 0 ? 'butt' : 'round'}
-        style={{ strokeDashoffset: 100 - percent, transition: jm.active ? 'stroke-dashoffset 220ms ease-out' : 'none' }} />
-      <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fill="currentColor"
-        aria-hidden="true" style={{ ...mono, fontSize: 10, fontWeight: 600 }}>{Math.round(percent)}</text>
+        style={{ strokeDashoffset: 100 - percent, transition: jm.active ? 'stroke-dashoffset var(--juice-travel)' : 'none' }} />
+      {!decorative && <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fill="currentColor"
+        aria-hidden="true" style={{ ...mono, fontSize: 10, fontWeight: 600 }}>{Math.round(percent)}</text>}
     </svg>
   );
 }
@@ -232,16 +232,13 @@ export function CopySnippet({
   const resolvedCopyLabel = copyLabel ?? (label ? `Copy ${label}` : 'Copy snippet');
   const displayContent = children !== undefined ? children : code;
   const copyButton = (
-    <button
+    <Button
       ref={copyButtonRef}
-      type="button"
-      className="j-btn"
-      data-size="xs"
-      data-variant="ghost"
+      size="icon-sm"
+      variant="ghost"
       aria-label={resolvedCopyLabel}
       title={resolvedCopyLabel}
       onClick={copy}
-      style={{ width: 28, padding: 0, flexShrink: 0 }}
     >
       <IconSwap state={status ? (status.copied ? 'copied' : 'error') : 'copy'}>
         {status?.copied ? (
@@ -252,7 +249,7 @@ export function CopySnippet({
           <Copy size={14} aria-hidden="true" />
         )}
       </IconSwap>
-    </button>
+    </Button>
   );
 
   return (
@@ -295,7 +292,7 @@ export function CopySnippet({
         aria-live="polite"
         style={
           status?.copied === false
-            ? { ...muted, color: 'var(--juice-danger)', fontFamily: 'var(--juice-font-ui)', paddingTop: 2 }
+            ? { ...muted, color: 'var(--juice-danger-ink)', paddingTop: 2 }
             : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }
         }
       >
@@ -359,7 +356,6 @@ export function MediaTransport({
   style?: CSSProperties;
   children?: ReactNode;
 }) {
-  const jm = useJuiceMotion();
   const icon = <IconSwap state={playing ? 'pause' : 'play'}>{playing ? <Pause size={13} /> : <Play size={13} />}</IconSwap>;
   const copy = { ...defaultMediaTransportLabels, ...labels };
   const playProps = getButtonProps?.('play');
@@ -380,7 +376,7 @@ export function MediaTransport({
       aria-label={copy.controls}
       style={{ flexWrap: 'wrap', ...style }}
     >
-      <div style={{ ...row, gap: 2 }}>
+      <div style={{ ...row, minWidth: 0, maxWidth: '100%', gap: 2 }}>
         <IconButton label={copy.restart} onClick={onRestart} extraProps={getButtonProps?.('restart')}>
           <RotateCcw size={13} aria-hidden="true" />
         </IconButton>
@@ -388,18 +384,14 @@ export function MediaTransport({
           <ChevronLeft size={15} aria-hidden="true" />
         </IconButton>
         {primaryLabel !== undefined ? (
-          <jm.adapter.button
+          <Button
             {...restPlayProps}
-            data-motion-press="true" whileTap={jm.active ? { scale: 0.94 } : undefined}
-            transition={jm.spring('snappy')}
             ref={primaryButtonRef}
-            type="button"
-            className={clsx('j-btn', playClassName)}
-            data-size="xs"
-            data-variant="primary"
+            className={playClassName}
+            size="sm"
             aria-label={resolvedPlayLabel}
             title={playTitle ?? (restPlayProps['aria-describedby'] ? undefined : resolvedPlayLabel)}
-            style={{ height: 28, paddingInline: 10, gap: 5, flexShrink: 0, ...playStyle }}
+            style={{ minWidth: 0, minHeight: 'var(--juice-control-height)', paddingInline: 10, gap: 5, ...playStyle }}
             onClick={(event: MouseEvent<HTMLButtonElement>) => {
               playOnClick?.(event);
               if (!event.defaultPrevented) onTogglePlay();
@@ -407,7 +399,7 @@ export function MediaTransport({
           >
             {icon}
             <span>{primaryLabel}</span>
-          </jm.adapter.button>
+          </Button>
         ) : (
           <IconButton
             label={resolvedPlayLabel}
@@ -502,6 +494,7 @@ export function StepTimeline({
 
   return (
     <div
+      {...pressEvents}
       className={clsx('j-timeline-track', className)}
       ref={track}
       role="group"
@@ -527,7 +520,7 @@ export function StepTimeline({
 
         const activeDot = isActive && (
           <jm.adapter.span aria-hidden="true" layoutId={jm.active ? dotId : undefined}
-            transition={jm.spring('tactile')}
+            transition={jm.spring('tactile', { bounded: true })}
             style={{ width: 5, height: 5, borderRadius: '50%', background: 'currentColor', flexShrink: 0 }} />
         );
         if (compactInactive) {
@@ -549,7 +542,8 @@ export function StepTimeline({
               ref={isActive ? active : undefined}
               style={{
                 flex: '0 0 auto',
-                height: 28,
+                height: 'auto',
+                minHeight: 'var(--juice-target-min)',
                 padding: isActive ? '0 10px' : '0 8px',
                 boxSizing: 'border-box',
                 gap: 5,
@@ -589,7 +583,8 @@ export function StepTimeline({
             style={{
               flex: `0 0 calc((100% - ${(steps.length - 1) * 3}px) * ${zoom / (100 * Math.max(1, steps.length))})`,
               minWidth: 'max-content',
-              height: 48,
+              height: 'auto',
+              minHeight: 'var(--juice-row-height)',
               boxSizing: 'border-box',
               padding: '6px',
               flexDirection: 'column',
@@ -674,11 +669,11 @@ export function MediaTransportDock({ id = 'media-transport-dock' }: { id?: strin
         </span>
       </div>
       <div style={inset}>
-        <div style={{ ...between, marginBottom: 5 }}>
-          <span style={{ ...muted, fontWeight: 550 }}>Step timeline</span>
-          <div className="j-zoom-bar" role="group" aria-label="Timeline zoom" style={{ height: 30 }}>
+        <div style={{ ...between, flexWrap: 'wrap', marginBottom: 5 }}>
+          <span style={{ font: 'var(--juice-type-label)' }}>Step timeline</span>
+          <div className="j-zoom-bar" role="group" aria-label="Timeline zoom" style={{ minHeight: 'var(--juice-control-height)', height: 'auto' }}>
             <IconButton label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}><Minus size={12} /></IconButton>
-            <output style={{ ...mono, minWidth: 32, textAlign: 'center' }}>{zoom}%</output>
+            <output style={{ ...mono, minWidth: '4ch', textAlign: 'center' }}>{zoom}%</output>
             <IconButton label="Zoom in" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}><Plus size={12} /></IconButton>
           </div>
         </div>
@@ -810,7 +805,7 @@ export function IdleAutoHideBar({
       style={{ position, bottom, left, right, top, translate, zIndex,
         pointerEvents: !visible && (pointerEventsWhenHidden === false || (activityRef && !pointerEventsWhenHidden)) ? 'none' : undefined }}>
       <jm.adapter.div className={clsx('j-transport-bar', className)}
-        data-idle={!visible} inert={!visible} initial={false}
+        data-idle={!visible} inert={visible ? undefined : inertValue} initial={false}
         animate={{ y: visible ? 0 : 8, opacity: visible ? 1 : hiddenOpacity }}
         transition={jm.spring('snappy')}
         style={{
@@ -859,27 +854,30 @@ export function IdleFullscreenPill({ id = 'idle-fullscreen-pill' }: { id?: strin
           <Switch checked={idle} onChange={setIdle} aria-label="Auto-hide transport" />
         </div>
       </div>
-      <div ref={stage} style={{ ...inset, position: 'relative', padding: '14px 14px 60px', overflow: 'hidden' }}>
+      <div ref={stage} style={{ ...inset, position: 'relative', padding: '14px', overflow: 'hidden' }}>
         <div role="status">
           <div style={between}>
             <span style={row}>
               <span aria-hidden="true" style={{ ...mono, display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: '50%', background: 'var(--fill-on)', color: 'var(--fill-slab)' }}>{caption.initials}</span>
-              <strong style={{ ...muted, fontWeight: 600 }}>{caption.speaker}</strong>
+              <strong style={{ font: 'var(--juice-type-label)' }}>{caption.speaker}</strong>
             </span>
             <Badge><Volume2 size={12} /> {caption.audio}</Badge>
           </div>
-          <p style={{ margin: '14px 0 2px', maxWidth: '17ch', minHeight: '2.4em', fontSize: 23, fontWeight: 550, letterSpacing: '-0.045em', lineHeight: 1.2 }}>
+          <p style={{ margin: '14px 0 10px', maxWidth: '20ch', minHeight: '2lh', font: 'var(--juice-type-heading)', letterSpacing: 'var(--juice-tracking-heading)' }}>
             {caption.subtitle}
           </p>
         </div>
-        <IdleAutoHideBar idle={idle} activityRef={stage}>
+        <IdleAutoHideBar idle={idle} activityRef={stage} style={{
+          position: 'relative', bottom: 0, width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box',
+          gap: 4, padding: 4, whiteSpace: 'normal', borderRadius: 'var(--juice-r-inner)',
+        }}>
           <span aria-label={`Caption ${captionIndex + 1} of ${captions.length}`} style={{ ...mono, paddingLeft: 4 }}>{captionIndex + 1}/{captions.length}</span>
           <IconButton label="Next caption" onClick={nextCaption}><ChevronRight size={15} /></IconButton>
-          <button type="button" className="j-chip" aria-pressed={followCamera} onClick={toggleFollowCamera}
-            style={followCamera ? { background: 'var(--fill-on)', color: 'var(--fill-slab)' } : undefined}
-          >
-            <Maximize2 size={12} /> Follow camera
-          </button>
+          <Button variant="secondary" size="xs" aria-pressed={followCamera} onClick={toggleFollowCamera}
+            style={{ paddingInline: 6, gap: 4, minHeight: 'var(--juice-target-min)', overflowWrap: 'normal',
+              ...(followCamera && { background: 'var(--fill-on)', color: 'var(--fill-slab)' }) }}>
+            <Maximize2 size={12} aria-hidden="true" />Follow camera
+          </Button>
         </IdleAutoHideBar>
       </div>
     </div>
@@ -940,7 +938,7 @@ function getStageMetrics(button: HTMLButtonElement): { stage: HTMLElement | null
   return { stage, width, height };
 }
 
-export function CornerSnapOrb({
+export const CornerSnapOrb = forwardRef<HTMLButtonElement, CornerSnapOrbProps>(function CornerSnapOrb({
   mode = 'corners',
   corner = 'bottom-right',
   onSnap,
@@ -957,7 +955,6 @@ export function CornerSnapOrb({
   'aria-label': ariaLabel,
   children,
   buttonRef,
-  ref,
   className,
   style,
   onClick,
@@ -968,10 +965,10 @@ export function CornerSnapOrb({
   onPointerCancel,
   onLostPointerCapture,
   ...rest
-}: CornerSnapOrbProps) {
+}, ref) {
   const jm = useJuiceMotion();
   const orbRef = useRef<HTMLButtonElement>(null);
-  const mergedRef = useMemo(() => composeRefs(orbRef, buttonRef ?? ref), [buttonRef, ref]);
+  const mergedRef = useMemo(() => composeRefs(orbRef, buttonRef, ref), [buttonRef, ref]);
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
   useIsomorphicLayoutEffect(() => {
     const button = orbRef.current;
@@ -1161,16 +1158,20 @@ export function CornerSnapOrb({
       {children}
     </jm.adapter.button>
   );
-}
+});
 
 export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } = {}) {
   const { playSound } = useJuice();
   const panelId = useId();
   const orb = useRef<HTMLButtonElement>(null);
+  const note = useRef<HTMLInputElement>(null);
   const [corner, setCorner] = useState<SnapCorner>('bottom-right');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [status, setStatus] = useState<'Note sent' | 'Approved'>();
+  useIsomorphicLayoutEffect(() => {
+    if (open) note.current?.focus({ preventScroll: true });
+  }, [open]);
   const snapToCorner = (value: SnapCorner) => {
     if (!corners.includes(value)) return;
     playSound('tap');
@@ -1199,12 +1200,12 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={header}>
         <strong style={heading}>Snap orb</strong>
-        <button type="button" className="j-chip" onClick={() => {
+        <Button size="sm" variant="secondary" onClick={() => {
           const next = (corners.indexOf(corner) + 1) % corners.length;
           snapToCorner(corners[next]!);
         }}>
-          <RotateCcw size={12} /> Cycle corner
-        </button>
+          <RotateCcw size={13} aria-hidden="true" /> Cycle corner
+        </Button>
       </div>
       <div className="j-snap-stage" style={{
         backgroundImage: 'radial-gradient(var(--juice-w20) 0.9px, transparent 1px)', backgroundSize: '10px 10px',
@@ -1221,39 +1222,43 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
             }} />
           );
         })}
-        <CornerSnapOrb buttonRef={orb} corner={corner} onSnap={snapToCorner} onActivate={togglePopover} expanded={open} controls={panelId}>
+        <CornerSnapOrb buttonRef={orb} orbHeight={44} orbWidth={116} style={{ borderRadius: 'var(--juice-r-pill, 999px)' }} corner={corner} onSnap={snapToCorner} onActivate={togglePopover} expanded={open} controls={panelId}>
           <MessageSquare size={14} /> Feedback
         </CornerSnapOrb>
       </div>
-      {open && (
-        <form
-          id={panelId}
+      <div id={panelId} className="j-reveal" data-open={open} aria-hidden={!open} inert={open ? undefined : inertValue}
+        style={{ width: '100%', marginBlockStart: 'calc(-1 * var(--juice-space-8))' }}>
+        <div><form
           aria-label="Draft note"
-          onKeyDown={(event) => { if (event.key === 'Escape') closeNote(); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+              event.preventDefault(); event.stopPropagation(); closeNote();
+            }
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             submitNote();
           }}
-          style={{ ...inset, display: 'grid', gap: 8 }}
+          style={{ ...inset, display: 'grid', gap: 8, marginBlockStart: 'var(--juice-space-8)' }}
         >
           <div className="j-input-box" style={{ background: 'var(--fill-slab)' }}>
-            <input autoFocus className="j-input-el" aria-label="Note" placeholder="Leave a note…" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <input ref={note} className="j-input-el" aria-label="Note" placeholder="Leave a note…" value={draft} onChange={(event) => setDraft(event.target.value)} />
           </div>
-          <div style={{ ...row, justifyContent: 'flex-end' }}>
-            <button type="button" className="j-btn" data-size="sm" data-variant="ghost" onClick={() => {
+          <div style={{ ...row, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <Button size="sm" variant="ghost" onClick={() => {
               playSound('paid');
               setStatus('Approved');
               closeNote();
             }}>
               <Check size={14} /> Approve
-            </button>
-            <button type="submit" className="j-btn" data-size="sm" disabled={!draft.trim()}>
+            </Button>
+            <Button type="submit" size="sm" disabled={!draft.trim()}>
               <Send size={13} /> Send Note
-            </button>
+            </Button>
           </div>
-        </form>
-      )}
-      <div style={{ ...between, ...muted, padding: '0 3px 2px' }}>
+        </form></div>
+      </div>
+      <div style={{ ...between, ...muted, flexWrap: 'wrap', padding: '0 3px 2px' }}>
         <span role="status">{status ?? 'Drag to snap'}</span>
         <output style={{ ...mono, textTransform: 'capitalize' }}>{corner.replace('-', ' ')}</output>
       </div>
@@ -1290,38 +1295,20 @@ export function TaskProgressCard({
     ...restCancelProps
   } = cancelButtonProps ?? {};
 
+  const retry = onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>{retryLabel}</Button>;
   return (
-    <jm.adapter.div layout={jm.active ? 'position' : false} transition={jm.spring('fluid')} style={{ ...inset, display: 'grid', gap: 8 }}>
-      <div style={between}>
+    <div style={{ ...inset, display: 'grid', gap: 'var(--juice-space-8)', overflowWrap: 'anywhere' }}>
+      <div style={{ ...between, flexWrap: 'wrap' }}>
         <span role="status" style={{ ...heading, fontVariantNumeric: 'tabular-nums' }}>{step} · {percent}%</span>
         {(onCancel || onRetry) && (
-          <div style={row}>
-            {onCancel && (
-              <button
-                {...restCancelProps}
-                type="button"
-                className={clsx('j-btn', cancelClassName)}
-                data-size="xs"
-                data-variant="ghost"
-                onClick={(event) => {
-                  cancelOnClick?.(event);
-                  if (!event.defaultPrevented) onCancel();
-                }}
-              >
-                {cancelLabel}
-              </button>
-            )}
-            {onRetry && (
-              <button
-                type="button"
-                className="j-btn"
-                data-size="xs"
-                data-variant="secondary"
-                onClick={onRetry}
-              >
-                {retryLabel}
-              </button>
-            )}
+          <div style={{ ...row, flexWrap: 'wrap' }}>
+            {onCancel ? (
+              <Button {...restCancelProps} className={cancelClassName} size="sm" variant="ghost" onClick={event => {
+                cancelOnClick?.(event);
+                if (!event.defaultPrevented) onCancel();
+              }}>{cancelLabel}</Button>
+            ) : retry}
+            {onCancel && retry}
           </div>
         )}
       </div>
@@ -1333,46 +1320,51 @@ export function TaskProgressCard({
         aria-valuenow={percent}
         style={{ height: 5, borderRadius: 999, background: 'var(--juice-w12)' }}
       >
-        <jm.adapter.div initial={false} animate={{ width: `${percent}%` }} transition={jm.spring('fluid')} style={{ height: '100%', borderRadius: 'inherit', background: 'var(--fill-on)' }} />
+        <jm.adapter.div initial={false} animate={{ width: `${percent}%` }} transition={jm.spring('fluid', { bounded: true })} style={{ height: '100%', borderRadius: 'inherit', background: 'var(--fill-on)' }} />
       </div>
       {children}
-    </jm.adapter.div>
+    </div>
   );
 }
 
 const frameTotal = 5;
 type Job = { status: 'idle' | 'running' | 'complete' | 'canceled'; frame: number };
 
-function TaskMenuPopover({ id, trigger, onDismiss, children }: {
+function TaskMenuPopover({ id, trigger, panel, onDismiss, children }: {
   id: string;
+  panel: RefObject<HTMLDivElement | null>;
   trigger: RefObject<HTMLButtonElement | null>;
   onDismiss: (restoreFocus: boolean) => void;
   children: ReactNode;
 }) {
   const jm = useJuiceMotion();
-  const panel = useRef<HTMLDivElement>(null);
   useFloatingPosition(true, trigger, panel, 'bottom-end', 6);
-  useIsomorphicLayoutEffect(() => { panel.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     const doc = panel.current?.ownerDocument;
-    const outside = (event: globalThis.PointerEvent) => {
+    const outside = (event: Event) => {
       const target = event.target as Node;
+      // A tap can focus the trigger's host before its click in WebKit.
+      if (event.type === 'focusin' && target.contains(trigger.current)) return;
       if (!panel.current?.contains(target) && !trigger.current?.contains(target)) onDismiss(false);
     };
     doc?.addEventListener('pointerdown', outside, true);
-    return () => doc?.removeEventListener('pointerdown', outside, true);
-  }, [onDismiss, trigger]);
+    doc?.addEventListener('focusin', outside, true);
+    return () => {
+      doc?.removeEventListener('pointerdown', outside, true);
+      doc?.removeEventListener('focusin', outside, true);
+    };
+  }, [onDismiss, panel, trigger]);
 
   return (
     <jm.adapter.div ref={panel} id={id} role="region" aria-label="Export details" tabIndex={-1}
       initial={jm.active ? { y: -4, opacity: 0, scale: 0.985 } : false}
-      animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -3, opacity: 0 }}
-      transition={jm.spring('snappy')}
+      animate={{ y: 0, opacity: 1, scale: 1 }} exit={jm.active ? { y: -4, opacity: 0 } : undefined}
+      transition={jm.spring('snappy', { bounded: true })}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (event.key === 'Escape') { event.preventDefault(); onDismiss(true); }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDismiss(true); }
       }}
       style={{ position: 'fixed', zIndex: 1002, width: 'min(310px, calc(100vw - 16px))',
-        maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto', borderRadius: 'var(--juice-r-inner-card)',
+        maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto', overscrollBehavior: 'contain', borderRadius: 'var(--juice-r-inner-card)',
         background: 'var(--fill-slab)', boxShadow: 'var(--juice-shadow-pop)' }}>
       {children}
     </jm.adapter.div>
@@ -1384,11 +1376,17 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
   const jm = useJuiceMotion();
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [job, setJob] = useState<Job>({ status: 'idle', frame: 0 });
   const { status, frame } = job;
   const percent = (frame / frameTotal) * 100;
   const running = status === 'running';
+
+  // An interrupted exit can reuse the existing panel. Focus after its host is no longer inert.
+  useIsomorphicLayoutEffect(() => {
+    if (open) panel.current?.focus({ preventScroll: true });
+  }, [open]);
 
   const advanceJob = () => {
     setJob((current) => {
@@ -1427,14 +1425,20 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={header}>
         <strong style={heading}>Frame export</strong>
-        <button
-          ref={trigger} type="button" className="j-btn" data-size="sm" data-variant={status === 'idle' ? 'primary' : 'secondary'}
-          aria-label={running ? `${triggerLabel} · ${percent}%` : triggerLabel}
+        <Button
+          ref={trigger} size="sm" variant={status === 'idle' ? 'primary' : 'secondary'}
+          style={{ minHeight: 'var(--juice-control-height)' }}
           aria-expanded={open} aria-controls={open ? panelId : undefined}
-          onClick={() => status === 'idle' ? startJob() : setOpen((value) => !value)}
+          onClick={() => {
+            if (status === 'idle') startJob();
+            else if (open) closeDetails();
+            else setOpen(true);
+          }}
         >
-          <ProgressRing value={percent} size={28} /> {triggerLabel}{running && ` · ${percent}%`}
-        </button>
+          <ProgressRing value={percent} size={17} decorative />
+          <span>{triggerLabel}{running && ` · ${percent}%`}</span>
+          <ChevronDown className="j-reveal-arrow" size={15} aria-hidden="true" />
+        </Button>
       </div>
       <div role="img" aria-label={`Frame sequence, ${frame} of ${frameTotal} recorded`} style={{ ...inset, display: 'flex', gap: 3, padding: 6 }}>
         {Array.from({ length: frameTotal }, (_, index) => {
@@ -1448,15 +1452,15 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
             }}>
               <span style={{ position: 'absolute', bottom: 8, left: '16%', right: '16%', height: 1, background: 'currentColor', opacity: 0.18 }} />
               <span style={{ position: 'absolute', width: 13, height: 13, borderRadius: '50%', background: 'currentColor', left: `${20 + 40 * phase}%`, bottom: 9 + 20 * height }} />
-              <span style={{ position: 'absolute', top: 4, left: 5, ...mono, fontSize: 9 }}>{String(index + 1).padStart(2, '0')}</span>
+              <span style={{ position: 'absolute', top: 4, insetInlineStart: 5, ...mono, fontSize: '.75rem' }}>{String(index + 1).padStart(2, '0')}</span>
             </div>
           );
         })}
       </div>
       <JuicePortal>
-        <div inert={!open} style={{ display: 'contents' }}>
+        <div inert={open ? undefined : inertValue} aria-hidden={!open} style={{ display: 'contents' }}>
           <jm.adapter.AnimatePresence initial={false}>
-            {open && <TaskMenuPopover key="details" id={panelId} trigger={trigger} onDismiss={closeDetails}>
+            {open && <TaskMenuPopover key="details" id={panelId} trigger={trigger} panel={panel} onDismiss={closeDetails}>
               <TaskProgressCard
                 step={progressLabel} value={percent}
                 onCancel={running ? cancelJob : undefined}
@@ -1534,8 +1538,7 @@ export type MaskedSecretFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>,
   onRevealedChange?: (revealed: boolean) => void;
 };
 
-export function MaskedSecretField({
-  ref,
+export const MaskedSecretField = forwardRef<HTMLInputElement, MaskedSecretFieldProps>(function MaskedSecretField({
   id,
   label,
   hint,
@@ -1551,7 +1554,7 @@ export function MaskedSecretField({
   readOnly,
   autoComplete = 'off',
   ...rest
-}: MaskedSecretFieldProps) {
+}, ref) {
   const fieldRef = useRef<HTMLInputElement>(null);
   const mergedRef = useMemo(() => composeRefs(fieldRef, ref), [ref]);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
@@ -1585,15 +1588,15 @@ export function MaskedSecretField({
   const toggleLabel = revealed ? hideLabel : revealLabel;
 
   return (
-    <div className="j-field">
+    <div className="j-field" style={{ minWidth: 0 }} {...pressEvents}>
       {label !== undefined && (
         <div className="j-field-label-row">
-          <label htmlFor={inputId}>{label}</label>
+          <label htmlFor={inputId} style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</label>
         </div>
       )}
       <div
         className="j-input-box"
-        style={{ opacity: disabled ? 0.55 : undefined }}
+        style={{ minWidth: 0, gap: 'var(--juice-space-4)', paddingInlineEnd: 2, opacity: disabled ? 0.55 : undefined }}
         data-invalid={invalid && invalid !== 'false' ? true : undefined}
       >
         <KeyRound size={14} aria-hidden="true" style={{ color: 'var(--juice-mute)', flexShrink: 0 }} />
@@ -1615,25 +1618,23 @@ export function MaskedSecretField({
           aria-invalid={invalid}
           aria-describedby={describedBy || undefined}
         />
-        <button
+        <Button
           type="button"
-          className="j-btn"
-          data-size="xs"
-          data-variant="ghost"
+          size="icon-sm"
+          variant="ghost"
           disabled={disabled}
           aria-label={toggleLabel}
           aria-pressed={revealed}
           title={toggleLabel}
-          style={{ width: 24, height: 24, padding: 0, flexShrink: 0 }}
           onClick={() => setRevealed(!revealed)}
         >
           <IconSwap state={revealed ? 'revealed' : 'masked'}>{revealed ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}</IconSwap>
-        </button>
+        </Button>
         {copyLabel && <IconButton label={copyLabel} disabled={disabled} onClick={copyValue}>
           <IconSwap state={copyState}>{copyState === 'copied' ? <Check size={14} /> : copyState === 'error' ? <AlertCircle size={14} /> : <Copy size={14} />}</IconSwap>
         </IconButton>}
       </div>
-      {copyLabel && <span role="status" style={copyState === 'error' ? muted : { position: 'absolute', clipPath: 'inset(50%)', width: 1, height: 1, overflow: 'hidden' }}>
+      {copyLabel && <span role="status" style={copyState === 'error' ? { ...muted, color: 'var(--juice-danger-ink)' } : { position: 'absolute', clipPath: 'inset(50%)', width: 1, height: 1, overflow: 'hidden' }}>
         {copyState === 'copied' ? 'Key copied.' : copyState === 'error' ? 'Could not copy. Select the key and copy it manually.' : ''}
       </span>}
       {hint !== undefined && (
@@ -1651,7 +1652,7 @@ export function MaskedSecretField({
       </div>
     </div>
   );
-}
+});
 
 export function MaskedSecretInput({
   label, onSave, onCancel,
@@ -1663,8 +1664,14 @@ export function MaskedSecretInput({
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
-      style={{ display: 'grid', gap: 6 }}
-      onKeyDown={(event) => { if (event.key === 'Escape') onCancel?.(); }}
+      style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--juice-space-8)' }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && onCancel && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const field = input.current;
@@ -1679,12 +1686,12 @@ export function MaskedSecretInput({
         onSave(secret);
       }}
     >
-      <MaskedSecretField ref={input} autoFocus aria-label={label} autoComplete="new-password"
-        placeholder={label} copyLabel="Copy key" minLength={5} required
+      <MaskedSecretField ref={input} autoFocus label={label} autoComplete="new-password"
+        copyLabel="Copy key" minLength={5} required
         onInput={(event) => event.currentTarget.setCustomValidity('')} />
-      <div style={{ ...row, justifyContent: 'flex-end' }}>
-        {onCancel && <button type="button" className="j-btn" data-size="xs" data-variant="ghost" onClick={onCancel}>Cancel</button>}
-        <button type="submit" className="j-btn" data-size="xs">Save key</button>
+      <div style={{ ...row, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+        {onCancel && <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" size="sm" style={{ minHeight: 'var(--juice-control-height)' }}>Save key</Button>
       </div>
     </form>
   );
@@ -1707,6 +1714,7 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
     ElevenLabs: { suffix: '4c91' },
   });
   const [editing, setEditing] = useState<Provider | null>(null);
+  const uid = useId();
   const editButtons = useRef<Partial<Record<Provider, HTMLButtonElement | null>>>({});
 
   const saveKey = (provider: string, rawKey?: string) => {
@@ -1750,99 +1758,80 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
+    <div id={id} className="j-slab j-fnd-card" style={card} {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
       <div style={header}>
         <strong style={heading}>API keys</strong>
         <span style={{ ...row, ...muted }}><KeyRound size={12} /> {providers.filter((provider) => entries[provider].suffix).length} saved</span>
       </div>
       <div style={{ ...inset, paddingBlock: 0 }}>
-      {providers.map((provider) => {
-        const entry = entries[provider];
-        const editLabel = entry.suffix ? 'Replace key' : 'Add key';
-        const closeEditor = () => {
-          setEditing(null);
-          editButtons.current[provider]?.focus();
-        };
-        const testedOk = entry.status === 'ok';
-        return (
-          <div key={provider} role="group" aria-label={provider} style={{
-            display: 'grid', gap: 7, paddingBlock: 10,
-            borderTop: provider === providers[0] ? undefined : '1px solid var(--juice-edge)',
-          }}>
-            <div style={between}>
-              <span style={{ display: 'grid', gap: 3 }}>
-                <strong style={heading}>{provider}</strong>
-                {entry.suffix
-                  ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <code aria-label={`Key ending in ${entry.suffix}`} style={{ ...muted, ...mono, letterSpacing: '0.08em' }}>••••{entry.suffix}</code>
-                      {entry.status === 'saved' && (
-                        <span role="status" style={{ fontSize: 11, fontWeight: 550, color: 'var(--juice-ok-ink, var(--juice-ok))' }}>
-                          Saved
-                        </span>
-                      )}
-                    </span>
-                  )
-                  : (
+        {providers.map((provider) => {
+          const entry = entries[provider];
+          const editLabel = entry.suffix ? 'Replace key' : 'Add key';
+          const closeEditor = () => {
+            setEditing(null);
+            editButtons.current[provider]?.focus();
+          };
+          const testedOk = entry.status === 'ok';
+          const open = editing === provider;
+          const panelId = uid + '-' + provider;
+          return (
+            <div key={provider} role="group" aria-label={provider} style={{
+              display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', paddingBlock: 'var(--juice-space-10)',
+              borderTop: provider === providers[0] ? undefined : '1px solid var(--juice-edge)',
+            }}>
+              <div style={{ ...between, marginBlockEnd: 'var(--juice-space-8)' }}>
+                <div style={{ ...row, minWidth: 0, flexWrap: 'wrap', rowGap: 2 }}>
+                  <strong style={heading}>{provider}</strong>
+                  {entry.suffix ? (
+                    <code aria-label={`Key ending in ${entry.suffix}`} style={{ ...mono, fontSize: '.75rem', color: 'var(--juice-mute)' }}>
+                      ••••{entry.suffix}
+                    </code>
+                  ) : (
                     <span role={entry.status === 'removed' ? 'status' : undefined} style={muted}>
                       {entry.status === 'removed' ? 'Key removed' : 'No key saved'}
                     </span>
                   )}
-              </span>
-              <div style={row}>
-                <button type="button" ref={(node) => { editButtons.current[provider] = node; }}
-                  className="j-btn" data-size="xs" data-variant="secondary"
-                  aria-expanded={editing === provider}
-                  onClick={() => editing === provider ? closeEditor() : saveKey(provider)}
-                ><jm.adapter.span aria-hidden="true" initial={false} animate={{ rotate: editing === provider ? -90 : 0 }}
-                    transition={jm.spring('snappy')} style={{ display: 'inline-flex' }}><RotateCcw size={12} /></jm.adapter.span>{editLabel}</button>
-                {entry.suffix && <IconButton label={`Remove ${provider} key`} onClick={() => removeKey(provider)}><Trash2 size={13} /></IconButton>}
+                  {entry.status === 'saved' && <span role="status" style={{ ...muted, color: 'var(--juice-ok-ink)' }}>Saved</span>}
+                </div>
+                {entry.suffix && <IconButton label={`Remove ${provider} key`} onClick={() => removeKey(provider)}><Trash2 size={14} /></IconButton>}
+              </div>
+              <div style={{
+                display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr))',
+                gap: 'var(--juice-space-6)',
+              }}>
+                <Button ref={(node) => { editButtons.current[provider] = node; }}
+                  size="xs" variant="secondary" aria-controls={panelId} aria-expanded={open}
+                  style={{ minHeight: 'var(--juice-target-min)', paddingInline: 4, gap: 4, overflowWrap: 'normal' }}
+                  onClick={() => open ? closeEditor() : saveKey(provider)}>
+                  {editLabel}<ChevronDown className="j-reveal-arrow" size={15} aria-hidden="true" />
+                </Button>
+                {entry.suffix && (
+                  <Button size="xs" variant="ghost" disabled={open} aria-live="polite"
+                    style={{ minHeight: 'var(--juice-target-min)', paddingInline: 4, gap: 4, overflowWrap: 'normal',
+                      ...(testedOk && { background: 'var(--juice-ok-tint)', color: 'var(--juice-ok-ink)' }) }}
+                    onClick={() => testConnection(provider)}>
+                    {testedOk && <IconSwap state="verified"><Check size={14} /></IconSwap>}
+                    {testedOk ? entry.message : 'Test connection'}
+                  </Button>
+                )}
+              </div>
+              <div className="j-reveal" id={panelId} data-open={open} aria-hidden={!open} inert={open ? undefined : inertValue}>
+                <div>
+                  {/* Unmount the secret immediately. Reserve its label and two rows while the panel closes. */}
+                  <div style={{
+                    paddingBlockStart: 'var(--juice-space-8)', boxSizing: 'border-box', font: 'var(--juice-type-label)',
+                    minHeight: 'calc(1lh + var(--juice-space-6) + 2 * var(--juice-control-height) + var(--juice-space-16))',
+                  }}>
+                    {open && <MaskedSecretInput label={`New ${provider} key`} onSave={(secret) => saveKey(provider, secret)} onCancel={closeEditor} />}
+                    {open && entry.status === 'error' && entry.message && (
+                      <span role="alert" style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-danger-ink)' }}>{entry.message}</span>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
-            {editing === provider ? (
-              <>
-                <MaskedSecretInput label={`New ${provider} key`} onSave={(secret) => saveKey(provider, secret)} onCancel={closeEditor} />
-                {entry.status === 'error' && entry.message && (
-                  <span role="alert" style={{ fontSize: 11.5, color: 'var(--juice-danger-ink, var(--juice-danger))' }}>
-                    {entry.message}
-                  </span>
-                )}
-              </>
-            ) : (
-              entry.suffix && (
-                <button
-                  type="button"
-                  className="j-chip"
-                  data-motion-press={jm.active ? 'true' : undefined}
-                  aria-live="polite"
-                  style={{
-                    justifySelf: 'start',
-                    ...(testedOk
-                      ? {
-                          background: 'var(--juice-ok-tint)',
-                          color: 'var(--juice-ok-ink, var(--juice-ok))',
-                          boxShadow: 'inset 0 0 0 1px color-mix(in oklab, var(--juice-ok) 22%, transparent)',
-                        }
-                      : {}),
-                  }}
-                  onClick={() => testConnection(provider)}
-                >
-                  <jm.adapter.span
-                    key={testedOk ? 'ok' : 'idle'}
-                    initial={jm.active ? { opacity: 0, scale: 0.85 } : false}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={jm.spring('snappy')}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                  >
-                    {testedOk ? <Check size={13} aria-hidden="true" /> : <ShieldCheck size={13} aria-hidden="true" />}
-                    <span>{testedOk ? entry.message : 'Test connection'}</span>
-                  </jm.adapter.span>
-                </button>
-              )
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
       </div>
     </div>
   );

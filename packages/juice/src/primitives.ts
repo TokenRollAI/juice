@@ -9,6 +9,10 @@
 /** @deprecated Import sound utilities from @tokenroll/juice/sound. */
 export * from './sound.ts';
 export * from './behaviors.tsx';
+export * from './patterns.ts';
+export { SwipeRow, type SwipeAction, type SwipeResult, type SwipeRowProps, type SwipeSide, type SwipeTone } from './components-swipe.tsx';
+export * from './components-composer.tsx';
+export * from './components-toasts.tsx';
 
 // Core tactile primitives
 export {
@@ -25,6 +29,7 @@ export {
   type BadgeSize,
   type TagProps,
   type SegmentedOption,
+  type ToggleProps,
   type ActionButtonStage,
   type IslandMode,
 } from './components.tsx';
@@ -33,6 +38,12 @@ export {
 export {
   Button,
   IconButton,
+  type ButtonVariant,
+  type ButtonSize,
+  type ButtonProps,
+  type IconButtonProps,
+} from './button.tsx';
+export {
   Input,
   TextField,
   Textarea,
@@ -42,10 +53,6 @@ export {
   RadioCard,
   NumberField,
   Slider,
-  type ButtonVariant,
-  type ButtonSize,
-  type ButtonProps,
-  type IconButtonProps,
   type InputProps,
   type TextFieldProps,
   type SelectOption,
