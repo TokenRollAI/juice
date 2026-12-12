@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { AudioLines, FileText, Headphones, Mic, Pause, Play, Search } from 'lucide-react';
 import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { pressEvents } from './press.ts';
 import { SegmentedControl, Switch } from './components.tsx';
 import type { JuiceSoundName } from './sound.ts';
 
@@ -73,7 +74,7 @@ export function ThinkingOrb({ state = 'working', size = 24, className }: Thinkin
   return (
     <svg aria-hidden="true" focusable="false" width={extent} height={extent} viewBox="-4.6 -4.6 9.2 9.2"
       className={clsx('j-amb-orb', className)} fill="currentColor" data-state={state}
-      style={{ width: extent, height: extent, transition: jm.active ? 'width 240ms var(--juice-out), height 240ms var(--juice-out)' : 'none' }}>
+      style={{ width: extent, height: extent, transition: jm.active ? 'width var(--juice-travel), height var(--juice-travel)' : 'none' }}>
       {matrix.map(({ x, y }) => {
         const key = `${x},${y}`;
         if (!live) return marks[state].includes(key) ? <circle key={key} cx={x} cy={y} r=".46" /> : null;
@@ -91,15 +92,14 @@ export type VoiceGlowProps = Styled & { state?: VoiceGlowState; level?: number; 
 export function VoiceGlow({ state = 'idle', level = 0.5, paint = 'signal', className }: VoiceGlowProps = {}) {
   const jm = useJuiceMotion();
   const input = unit(level);
-  const glow = <jm.adapter.span key={state} aria-hidden="true" className={clsx('j-amb-glow', className)}
-    data-state={state} data-amb-paint={paint}
-    initial={jm.active && state !== 'idle' ? { opacity: 0 } : false}
-    animate={{ opacity: state === 'speaking' || state === 'thinking' ? 0.3 + input * 0.7 : 1 }} exit={{ opacity: 0 }}
-    transition={{ duration: jm.active ? 0.14 : 0 }}
-    style={{ '--j-amb-rise': `${12 + input * 86}%`, '--j-amb-intensity': 0.12 + input * 0.64 } as CSSVars} />;
-  return <span aria-hidden="true" data-animate={jm.active ? undefined : 'off'} style={{ display: 'contents' }}>
-    {jm.active && state !== 'idle' ? <jm.adapter.AnimatePresence initial={false}>{glow}</jm.adapter.AnimatePresence> : glow}
-  </span>;
+  // Keep one paint layer. Changing the voice state retargets the existing glow.
+  return <span aria-hidden="true" className={clsx('j-amb-glow', className)}
+    data-animate={jm.active ? undefined : 'off'} data-state={state} data-amb-paint={paint}
+    style={{
+      opacity: state === 'speaking' || state === 'thinking' ? 0.3 + input * 0.7 : 1,
+      '--j-amb-rise': `${12 + input * 86}%`,
+      '--j-amb-intensity': 0.12 + input * 0.64,
+    } as CSSVars} />;
 }
 
 function wordCountAt(progress: number, total: number) {
@@ -236,7 +236,7 @@ function Scrubber({ label, value, max, readout, onChange }: {
 
 function Panel({ id, className, label, preview, children }: BlockProps & { label: string; preview: ReactNode; children: ReactNode }) {
   const jm = useJuiceMotion();
-  return <section id={id} data-animate={jm.active ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-amb-panel', className)}>
+  return <section id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-amb-panel', className)}>
     <div className="j-amb-stage">{preview}</div>
     <div className="j-amb-controls">{children}</div>
   </section>;
@@ -251,13 +251,15 @@ export function BeamCard({ id = 'beam-card', className, ...props }: BeamCardProp
   const jm = useJuiceMotion();
   const [active, setActive] = useActive(props);
   const [paint, setPaint] = usePaint(props);
+  const [query, setQuery] = useState('');
   const [shape, setShape] = useChoice(shapes, props.shape, props.defaultShape ?? 'card', props.onShapeChange, 'tap');
   useJuiceAgentNode(id, 'BeamCard', { active, paint, shape }, { setActive, toggleActive: () => setActive(!active), setPaint, setShape });
   return <Panel id={id} className={className} label="Beam" preview={
     <jm.adapter.div className="j-amb-beam-host" data-shape={shape} layout={jm.active}
       transition={jm.spring('fluid')} style={{ borderRadius: shape === 'pill' ? 999 : shape === 'input' ? 'var(--juice-r-inner-card)' : 'var(--juice-r-outer)' }}>
       {shape === 'card' && <><FileText aria-hidden="true" size={22} strokeWidth={1.5} /><div><strong>Session notes</strong><small>Transcript attached</small></div></>}
-      {shape === 'input' && <><Search aria-hidden="true" size={15} /><input aria-label="Search transcript" placeholder="Search transcript…" /></>}
+      {shape === 'input' && <><Search aria-hidden="true" size={15} /><input aria-label="Search transcript" placeholder="Search transcript…"
+        value={query} onChange={event => setQuery(event.currentTarget.value)} /></>}
       {shape === 'pill' && <><Headphones aria-hidden="true" size={15} /><strong>Voice session</strong></>}
       <Beam active={active} paint={paint} />
     </jm.adapter.div>
@@ -275,7 +277,6 @@ export type ThinkingOrbShowcaseProps = BlockProps & StateControl<ThinkingOrbStat
 const orbLabels = { reading: 'Reading notes', writing: 'Writing reply', working: 'Processing', done: 'Complete', error: 'Failed', warn: 'Needs review' };
 
 export function ThinkingOrbShowcase({ id = 'thinking-orb', className, ...props }: ThinkingOrbShowcaseProps = {}) {
-  const jm = useJuiceMotion();
   const [state, setState] = useChoice(orbStates, props.state, props.defaultState ?? 'reading', props.onStateChange, 'tap');
   const tone = state === 'done' ? 'ok' : state === 'error' ? 'danger' : state === 'warn' ? 'warn' : 'signal';
   const [size, setSize] = useChoice(sizes, props.size, props.defaultSize ?? 24, props.onSizeChange, 'tick');
@@ -284,14 +285,7 @@ export function ThinkingOrbShowcase({ id = 'thinking-orb', className, ...props }
     <span className="j-amb-status-tag" data-state={state} role="status"
       style={{ width: '12.5em', maxWidth: '100%', minWidth: 0 }}>
       <span className="j-amb-orb-slot" style={{ color: `var(--juice-${tone}-ink)` }}><ThinkingOrb state={state} size={size} /></span>
-      <span style={{ position: 'relative', flex: 1, minWidth: 0, height: '1.45em', overflow: 'hidden', display: 'flex', alignItems: 'center' }}>
-        <jm.adapter.AnimatePresence mode="popLayout" initial={false}>
-          <jm.adapter.span key={state} initial={jm.active ? { y: 5, opacity: 0 } : false}
-            animate={{ y: 0, opacity: 1 }} exit={jm.active ? { y: -5, opacity: 0 } : undefined}
-            transition={{ duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] }}
-            style={{ display: 'block', whiteSpace: 'nowrap' }}>{orbLabels[state]}</jm.adapter.span>
-        </jm.adapter.AnimatePresence>
-      </span>
+      <span key={state} className="j-amb-status-label">{orbLabels[state]}</span>
     </span>
   }>
     <SegmentedControl aria-label="Assistant state" role="group" className="j-amb-six" options={orbOptions} value={state} onChange={v => setState(v, false)} />
@@ -340,7 +334,6 @@ export type VoiceWordsCaptionProps = BlockProps & PaintControl & {
 
 export function VoiceWordsCaption({ id = 'voice-words', className, ...props }: VoiceWordsCaptionProps = {}) {
   const [paint, setPaint] = usePaint(props);
-  const jm = useJuiceMotion();
   const [mode, setMode] = useChoice(modes, props.mode, props.defaultMode ?? 'said', props.onModeChange, 'latch');
   const [rawProgress, changeProgress] = useControllableState({ value: props.progress, defaultValue: props.defaultProgress ?? 3 / captionLength, onChange: props.onProgressChange });
   const [playing, changePlaying] = useControllableState({ value: props.playing, defaultValue: props.defaultPlaying ?? false, onChange: props.onPlayingChange });
@@ -380,12 +373,10 @@ export function VoiceWordsCaption({ id = 'voice-words', className, ...props }: V
   return <Panel id={id} className={className} label="Voice words" preview={
     <div className="j-amb-caption">
       <div className="j-amb-row"><span className="j-amb-field-status"><AudioLines size={15} aria-hidden="true" />{mode === 'said' ? 'Playback' : 'Dictation'}</span>
-        <jm.adapter.button type="button" className="j-amb-transport" data-motion-press="true"
-          whileTap={jm.active ? { scale: 0.95 } : undefined} transition={jm.spring('snappy')}
-          style={{ transform: 'none', transitionProperty: 'background-color' }}
+        <button type="button" className="j-amb-transport" data-motion-press="true" data-playing={playing}
           aria-label={playing ? 'Pause' : count === captionLength ? 'Replay' : 'Play'} onClick={playing ? pause : play}>
-          {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-        </jm.adapter.button></div>
+          <span aria-hidden="true"><Play size={15} /><Pause size={15} /></span>
+        </button></div>
       <p><VoiceWords text={caption} mode={mode} progress={progress} paint={paint} /></p>
     </div>
   }>

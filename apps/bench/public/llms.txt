@@ -1,46 +1,133 @@
 # Juice UI
 
-> Accessible React UI with 108 interactive blocks, 200+ primitives and built-in tactile Motion.
+> 124 live React examples, 35 native Vue 3 examples and 9 workflows in both frameworks.
 
-## Install
+## Start with a task
 
-- Package: pnpm add @tokenroll/juice motion
-- Tailwind v4 / shadcn theme: add `@import "@tokenroll/juice/tailwind.css";` after Tailwind in your global CSS.
-- Editable source: npx shadcn@latest add https://juice.tokenroll.ai/r/button.json https://juice.tokenroll.ai/r/text-field.json https://juice.tokenroll.ai/r/switch.json https://juice.tokenroll.ai/r/dialog.json https://juice.tokenroll.ai/r/tool-approval-gate.json
-- Registry components import their local styles automatically. Import each component from its file under components/juice.
-- Motion works without a provider. It respects reduced motion and optional JuiceProvider animate={false}.
-- Optional sound utilities: import from @tokenroll/juice/sound. Sound is off by default.
+- [Complete React and Vue 3 patterns with code and verifiable actions](https://juice.tokenroll.ai/patterns.json)
+- [Reading](https://juice.tokenroll.ai/#/patterns/reading) — Prose, PageOutline, Callout, Button, SegmentedControl. Read a motion guide, try the examples and change the text size without losing your place.
+- [Content library](https://juice.tokenroll.ai/#/patterns/library) — ResourceTable, TextField, SegmentedControl, Button. Find articles, sort by readership, and archive a selection. Only visible articles stay selected. Undo restores the last batch.
+- [Workspace settings](https://juice.tokenroll.ai/#/patterns/settings) — ErrorSummary, TextField, Switch, SaveBar, Button. Correct an address, save locally and undo the change. Try “admin” to test a reserved address.
+- [Review changes](https://juice.tokenroll.ai/#/patterns/review) — ChangeReview, Checkbox, Button. Compare article edits, check who can read the draft and undo changes without publishing.
+- [Notifications](https://juice.tokenroll.ai/#/patterns/inbox) — NotificationCenter, NotificationBell, NotificationBadge. Receive an update, filter unread messages and undo bulk changes without losing new arrivals.
+- [Release actions](https://juice.tokenroll.ai/#/patterns/delight) — ReactionBar, HoldToConfirm, ProgressButton. React to release notes, prepare a local Markdown file, then archive and restore the draft.
+- [Agent run](https://juice.tokenroll.ai/#/patterns/agent) — AgentRun, RunTimeline, RunCheckpoint, Button. Inspect the sources behind a release note, retry one missing link and edit a draft. Apply it locally or restore the original. Nothing is published.
+- [Analytics](https://juice.tokenroll.ai/#/patterns/workspace) — MetricCard, TrendChart, SegmentedControl, Button, IconButton. Compare article performance, focus on a day or drag across dates, and save an article with its numbers for review.
+- [Weekly briefing](https://juice.tokenroll.ai/#/patterns/briefing) — MetricCard, StreamingText, QuickActions, DurationPicker, Button. See which article led on the busiest day. Replay the recap, pin a topic and prepare a calendar reminder.
+- Search offline after installing the package with `juice find "form validation" --json`. Get the exact source and preview actions with `juice show settings --json`.
+- Use `react` with `install` or `vue` with `vueInstall`. For editable files pair `source.cli` with the `cli` command or `source.shadcn` with the `shadcn` command. Keep relative imports. The comments in the sample explain where to save it.
 
-## React quickstart (package imports)
+## Choose a component
+
+- [Code and installation commands for 124 live examples](https://juice.tokenroll.ai/components.json)
+- Match the title, aliases or category. The react field is a complete example. Use Vue or shadcn only if the matching field exists. Open the native Vue preview with vueUrl and check vueComponents for exact import names.
+- For presses use Button, IconButton or ReactionBar. Bind loading to real pending work. For progress, cancellation or deliberate confirmation use ProgressButton, HoldToConfirm or SlideConfirm.
+- For compact controls try QuickActions, SwipeRow, WheelPicker and DurationPicker. A duration is a number of minutes. A swipe reveals actions and needs a separate activation.
+- For an assistant use Composer with a send callback, StreamingText with an accumulated string, and AgentRun with RunTimeline and RunCheckpoint. Model access, data writes and approvals belong to the host.
+- Preview IDs and actions describe the running playground. Assign unique IDs in your app.
+- [Interactive playground](https://juice.tokenroll.ai/)
+
+## Installation
+
+- React 18/19: pnpm add @tokenroll/juice motion
+- Import `@tokenroll/juice/styles.css` once. No provider is required. Optional local Inter and JetBrains Mono fonts are in `@tokenroll/juice/fonts.css`.
+- Vue 3: pnpm add @tokenroll/juice-vue. Import `@tokenroll/juice-vue/styles.css` once.
+- Tailwind v4: import `@tokenroll/juice/tailwind.css` after Tailwind instead of styles.css. Use the same subpath in the Vue package.
+- Editable React source: npx shadcn@latest add https://juice.tokenroll.ai/r/button.json https://juice.tokenroll.ai/r/text-field.json https://juice.tokenroll.ai/r/switch.json https://juice.tokenroll.ai/r/dialog.json https://juice.tokenroll.ai/r/tool-approval-gate.json
+- Registry components load their local CSS. Import them from the generated files in components/juice.
+
+## Motion and interaction
+
+- Use light surfaces, high-contrast text, a citrus accent and visible keyboard focus. Reserve --juice-signal-ink for accent text.
+- [Preview the type scale and layouts](https://juice.tokenroll.ai/#/docs/theming-tokens) or read the [design variables](https://juice.tokenroll.ai/tokens.json). Resolve $ aliases using mode, device and motion. Both packages export tokens.json and tokens.css.
+- Choose --juice-type-title for a task, --juice-type-body for reading, --juice-type-label for controls and --juice-type-caption for metadata. Use --fill-on for headings, --juice-soft for body text and --juice-mute for secondary text.
+- Default sizing follows the pointer and viewport. Set device="h5" on JuiceProvider or JProvider for embedded web views. Preserve 44px primary touch targets.
+- Keep the focused control mounted and its hit area still. Press in over 64ms, hold short tap feedback for 104ms, transition paint in both directions over 180ms. Move the disclosure arrow, height and following content together over 340ms opening and 270ms closing. Support immediate reversal.
+- Use {"type":"spring","stiffness":280,"damping":20,"mass":0.9} for custom Motion transitions.
+- Use resolveJuiceSpring('bouncy', { bounded: true }) for constrained movement. Switch and SegmentedControl apply this constraint internally.
+- Respect reduced motion. JuiceProvider animate={false} freezes a subtree. Sound is off by default.
+- On mounted previews use window.__juiceAgent.query(id), actions(id), act(id, action, payload) and subscribe(id, callback). Read snapshot() after the state commits. Call the returned unsubscribe function on cleanup.
+- Each pattern includes a complete file for each framework. The playground retains local edits when switching renderers. Start a guided replay from a fresh example. Inspect existing state before resetting or changing a user's draft.
+- Run each preview step in order. Stop on any result other than "verified". Preview actions are local examples. Keep credentials and drafts out of snapshots. Authorize real writes on the server. ToolApprovalGate only exposes decisions to the bridge if allowAgentDecision is explicitly enabled for a local demo.
+
+```js
+const { id, actions } = pattern.preview
+for (const step of actions) {
+  const result = await window.__juiceAgent.run(id, step)
+  if (result !== 'verified') throw new Error(step.label + ' ' + result)
+}
+```
+
+## React quickstart
 
 ```tsx
-"use client";
-import { useState } from "react";
-import { Button, TextField, Switch, Dialog } from "@tokenroll/juice/primitives";
-import { ToolApprovalGate } from "@tokenroll/juice/blocks";
+'use client';
 
-export default function ReviewJob() {
-  const [name, setName] = useState("Weekly report");
-  const [dryRun, setDryRun] = useState(true);
-  return <>
-    <TextField label="Job name" value={name} onChange={setName} />
-    <Switch label="Dry run" checked={dryRun} onChange={setDryRun} />
-    <Dialog.Root>
-      <Dialog.Trigger asChild><Button>Review job</Button></Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay />
-        <Dialog.Content>
-          <Dialog.Title>Review {name}</Dialog.Title>
-          <ToolApprovalGate tool="reports.generate" command={name} risk="Read only"
-            mode={dryRun ? "dry-run" : "execute"}
-            onModeChange={mode => setDryRun(mode === "dry-run")}
-            onDecision={({ decision, mode }) => console.info(name, decision, mode)} />
-          <Dialog.Close>Close review</Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  </>;
+import '@tokenroll/juice/styles.css';
+import { useState } from 'react';
+import { Switch } from '@tokenroll/juice';
+
+const settings = [
+  { id: 'previews', label: 'Preview deployments' },
+  { id: 'comments', label: 'Comments on previews' },
+  { id: 'protection', label: 'Branch protection' },
+];
+
+export default function Example() {
+  const [enabled, setEnabled] = useState<Record<string, boolean>>({ previews: true });
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {settings.map((item) => (
+        <Switch
+          key={item.id}
+          label={item.label}
+          checked={enabled[item.id] ?? false}
+          onChange={(checked) => setEnabled({ ...enabled, [item.id]: checked })}
+        />
+      ))}
+    </div>
+  );
 }
+```
+
+## Vue quickstart
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
+import '@tokenroll/juice-vue/styles.css';
+
+const settings = ref([
+  { id: 'preview-comments', title: 'Preview comments', enabled: true },
+  { id: 'release-notes', title: 'Release notes', enabled: false },
+  { id: 'weekly-digest', title: 'Weekly digest', enabled: true },
+]);
+useJuiceAgentNode('settings-rows', 'SettingsRows', () => ({
+  enabled: settings.value.filter(item => item.enabled).map(item => item.id),
+}), {
+  toggleSetting(id: string) {
+    const row = settings.value.find(item => item.id === id);
+    if (!row) return false;
+    row.enabled = !row.enabled;
+  },
+  enableAll() {
+    settings.value.forEach(item => { item.enabled = true; });
+  },
+});
+</script>
+
+<template>
+  <div class="j-slab j-fnd-card">
+    <div class="j-ai-header"><span class="j-ai-title">Notifications</span></div>
+    <label v-for="item in settings" :key="item.id" class="j-field-label-row" style="min-height: 40px; cursor: pointer">
+      {{ item.title }}
+      <JSwitch v-model="item.enabled" :aria-label="item.title" />
+    </label>
+  </div>
+</template>
+
 ```
 
 ## Registry
@@ -53,13 +140,13 @@ export default function ReviewJob() {
 - [text-field](https://juice.tokenroll.ai/r/text-field.json)
 - [dialog](https://juice.tokenroll.ai/r/dialog.json)
 - [switch](https://juice.tokenroll.ai/r/switch.json)
+- [segmented-control](https://juice.tokenroll.ai/r/segmented-control.json)
 - [juice-button](https://juice.tokenroll.ai/r/juice-button.json)
 - [juice-motion](https://juice.tokenroll.ai/r/juice-motion.json)
 - [state-button](https://juice.tokenroll.ai/r/state-button.json)
 - [scrub-panel](https://juice.tokenroll.ai/r/scrub-panel.json)
 - [slide-confirm](https://juice.tokenroll.ai/r/slide-confirm.json)
 - [dynamic-island](https://juice.tokenroll.ai/r/dynamic-island.json)
-- [toast-stack](https://juice.tokenroll.ai/r/toast-stack.json)
 - [thinking-morph](https://juice.tokenroll.ai/r/thinking-morph.json)
 - [drawer-sheet](https://juice.tokenroll.ai/r/drawer-sheet.json)
 - [tabs-morph](https://juice.tokenroll.ai/r/tabs-morph.json)
@@ -72,9 +159,23 @@ export default function ReviewJob() {
 - [comment-thread](https://juice.tokenroll.ai/r/comment-thread.json)
 - [activity-timeline](https://juice.tokenroll.ai/r/activity-timeline.json)
 - [area-chart](https://juice.tokenroll.ai/r/area-chart.json)
-- [notification-center](https://juice.tokenroll.ai/r/notification-center.json)
 - [beam-card](https://juice.tokenroll.ai/r/beam-card.json)
 - [thinking-orb](https://juice.tokenroll.ai/r/thinking-orb.json)
 - [rating-card](https://juice.tokenroll.ai/r/rating-card.json)
 - [sortable-list](https://juice.tokenroll.ai/r/sortable-list.json)
 - [agent-trace](https://juice.tokenroll.ai/r/agent-trace.json)
+- [toast-stack](https://juice.tokenroll.ai/r/toast-stack.json)
+- [swipe-card](https://juice.tokenroll.ai/r/swipe-card.json)
+- [composer](https://juice.tokenroll.ai/r/composer.json)
+- [quick-actions](https://juice.tokenroll.ai/r/quick-actions.json)
+- [streaming-text](https://juice.tokenroll.ai/r/streaming-text.json)
+- [duration-picker](https://juice.tokenroll.ai/r/duration-picker.json)
+- [notification-center](https://juice.tokenroll.ai/r/notification-center.json)
+- [release-actions](https://juice.tokenroll.ai/r/release-actions.json)
+- [agent-run](https://juice.tokenroll.ai/r/agent-run.json)
+- [analytics](https://juice.tokenroll.ai/r/analytics.json)
+- [reading](https://juice.tokenroll.ai/r/reading.json)
+- [resource-table](https://juice.tokenroll.ai/r/resource-table.json)
+- [settings](https://juice.tokenroll.ai/r/settings.json)
+- [change-review](https://juice.tokenroll.ai/r/change-review.json)
+- [weekly-briefing](https://juice.tokenroll.ai/r/weekly-briefing.json)

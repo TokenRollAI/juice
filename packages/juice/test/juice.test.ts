@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createElement } from 'react';
@@ -85,10 +85,45 @@ describe('@tokenroll/juice Option A clean subpaths & provider-optional fallback'
 describe('@tokenroll/juice CLI (bin/juice.mjs)', () => {
   const cliPath = resolve(import.meta.dirname, '../bin/juice.mjs');
 
-  it('lists all 17 source modules as JSON including workbench, ai-kit, web-blocks, web-content, ambient-ai, and app-patterns', () => {
+  it('resolves tasks and exact component IDs offline without touching the project', () => {
+    const cwd = mkdtempSync(join(tmpdir(),'juice-lookup-'));
+    const run=(...args:string[])=>JSON.parse(execFileSync(process.execPath,[cliPath,...args,'--json'],{cwd,encoding:'utf8'}));
+    try {
+      expect(run('find','form validation')[0]).toMatchObject({kind:'pattern',id:'settings'});
+      expect(run('find','批量')[0].id).toBe('library');
+      expect(run('find','JChangeReview')[0].id).toBe('review');
+      expect(run('find','not-a-real-component')).toEqual([]);
+      expect(run('show','Switch').id).toBe('settings-rows');
+      const reading=run('show','reading');
+      expect(reading.preview.id).toBe('pattern-reading');
+      expect(!!reading.preview.actions[0].matches).toBe(true);
+      expect(reading.vue).toContain('JPageOutline');
+      expect(reading.react).toContain('PageOutline');
+      expect(reading.source.shadcn).toContain('./components/juice/reading');
+      const missing=spawnSync(process.execPath,[cliPath,'show','unknown-id','--json'],{cwd,encoding:'utf8'});
+      expect(missing.status).toBe(1);
+      expect(missing.stdout).toBe('');
+      expect(readdirSync(cwd)).toEqual([]);
+    } finally {
+      rmSync(cwd,{recursive:true,force:true});
+    }
+  });
+
+  it('lists each independently installable module and its public entry points', () => {
     const out = execFileSync(process.execPath, [cliPath, 'list', '--json'], { encoding: 'utf8' });
     const parsed = JSON.parse(out) as { modules: Array<{ id: string; exports: string[] }> };
-    expect(parsed.modules.length).toBe(17);
+    expect(parsed.modules.length).toBe(31);
+    expect(new Set(parsed.modules.map(({ id }) => id)).size).toBe(parsed.modules.length);
+    for (const [id, symbol] of [
+      ['reading', 'PageOutline'], ['library', 'ResourceTable'], ['settings', 'SaveBar'], ['review', 'ChangeReview'],
+      ['toasts', 'ToastStack'], ['composer', 'Composer'], ['swipe', 'SwipeRow'],
+      ['actions', 'QuickActions'],
+      ['stream', 'StreamingText'],
+      ['wheel', 'WheelPicker'],
+      ['inbox', 'NotificationBell'], ['delight', 'HoldToConfirm'], ['analytics', 'TrendChart'], ['agent-run', 'AgentRun'],
+    ]) {
+      expect(parsed.modules.find(module => module.id === id)?.exports).toContain(symbol);
+    }
     expect(parsed.modules.some((m) => m.id === 'ai-agents')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'portal-floating')).toBe(true);
     expect(parsed.modules.some((m) => m.id === 'composable')).toBe(true);
@@ -107,6 +142,7 @@ describe('@tokenroll/juice CLI (bin/juice.mjs)', () => {
       expect(existsSync(join(workDir, 'src/ui/juice/juice.css'))).toBe(true);
       expect(existsSync(join(workDir, 'src/ui/juice/sound.ts'))).toBe(true);
       expect(existsSync(join(workDir, 'src/ui/juice/bridge.ts'))).toBe(true);
+      expect(existsSync(join(workDir, 'src/ui/juice/react-compat.ts'))).toBe(true);
       expect(existsSync(join(workDir, 'src/ui/juice/behaviors.tsx'))).toBe(true);
 
       execFileSync(

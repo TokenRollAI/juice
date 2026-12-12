@@ -1,4 +1,41 @@
-import { BLOCK_CATALOG, type BlockSpec } from './catalog.tsx';
+import AgentRunVueSource from './studio/agent-run.vue?raw';
+import ButtonKitVueSource from './studio/button-kit.vue?raw';
+import CheckboxGroupKitVueSource from './studio/checkbox-group-kit.vue?raw';
+import ComposerVueSource from './studio/composer.vue?raw';
+import ContextBudgetMeterVueSource from './studio/context-budget-meter.vue?raw';
+import DurationPickerVueSource from './studio/duration-picker.vue?raw';
+import DynamicIslandVueSource from './studio/dynamic-island.vue?raw';
+import GroundedAnswerVueSource from './studio/grounded-answer.vue?raw';
+import HoldToConfirmVueSource from './studio/hold-to-confirm.vue?raw';
+import InputFieldsVueSource from './studio/input-fields.vue?raw';
+import MetricCardVueSource from './studio/metric-card.vue?raw';
+import MorphCardVueSource from './studio/morph-card.vue?raw';
+import NotificationBadgeVueSource from './studio/notification-badge.vue?raw';
+import NotificationBellVueSource from './studio/notification-bell.vue?raw';
+import NotificationCenterVueSource from './studio/notification-center.vue?raw';
+import ProgressButtonVueSource from './studio/progress-button.vue?raw';
+import QuickActionsVueSource from './studio/quick-actions.vue?raw';
+import ReactionBarVueSource from './studio/reaction-bar.vue?raw';
+import ReactionButtonVueSource from './studio/reaction-button.vue?raw';
+import RollingNumberVueSource from './studio/rolling-number.vue?raw';
+import RunCheckpointVueSource from './studio/run-checkpoint.vue?raw';
+import RunTimelineVueSource from './studio/run-timeline.vue?raw';
+import ScrubPanelVueSource from './studio/scrub-panel.vue?raw';
+import SegmentedControlVueSource from './studio/segmented-control.vue?raw';
+import SettingsRowsVueSource from './studio/settings-rows.vue?raw';
+import SlideConfirmVueSource from './studio/slide-confirm.vue?raw';
+import StateButtonVueSource from './studio/state-button.vue?raw';
+import StreamingTextVueSource from './studio/streaming-text.vue?raw';
+import SubagentSwarmBoardVueSource from './studio/subagent-swarm-board.vue?raw';
+import SwipeCardVueSource from './studio/swipe-card.vue?raw';
+import ThinkingMorphVueSource from './studio/thinking-morph.vue?raw';
+import ToastStackVueSource from './studio/toast-stack.vue?raw';
+import ToolApprovalGateVueSource from './studio/tool-approval-gate.vue?raw';
+import TrendChartVueSource from './studio/trend-chart.vue?raw';
+import WheelPickerVueSource from './studio/wheel-picker.vue?raw';
+import { NPM_PACKAGE, NPM_CSS, findPackageImports, rewriteForLocalSource, commandFor, type InstallMode } from './example-source.ts';
+export { REGISTRY_BASE_URL, type InstallMode } from './example-source.ts';
+import { BLOCK_CATALOG, type BlockSpec } from './catalog.ts';
 
 // ───────────────────────────────────────────────────────────────────────────
 // Task-oriented taxonomy
@@ -15,8 +52,6 @@ export type ComponentPillarId =
   | 'workspace';
 
 export type ComponentViewTarget = 'overview' | string;
-
-export type InstallMode = 'npm' | 'shadcn' | 'cli';
 
 export const DEFAULT_COMPONENT_ID = 'overview';
 
@@ -45,37 +80,60 @@ type RawMetaEntry = {
   keywords?: readonly string[];
   /** shadcn registry item name (apps/bench/public/r/<item>.json). */
   shadcn?: string;
+  /** Registry items for example imports that live outside the primary item. */
+  shadcnImports?: Readonly<Record<string, string>>;
 };
 
 const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
-  // Inputs & Forms (24)
+  'quick-actions': { title: 'Quick Actions', pillar: 'overlays', order: 0.4, aliases: ['quick-menu', 'action-dock', '快捷操作'], keywords: ['toolbar', 'pin', 'share', 'expand', 'bloom'], shadcn: 'quick-actions' },
+  'streaming-text': { title: 'Streaming Text', pillar: 'ai', order: 0.4, aliases: ['streaming-response', 'stream-text', '流式文本'], keywords: ['stream', 'response', 'stop', 'retry', 'continuation', 'cursor'], shadcn: 'streaming-text' },
+  'wheel-picker': { title: 'Wheel Picker', pillar: 'inputs', order: 5.3, aliases: ['wheel', 'number-wheel', '滚轮选择'], keywords: ['number', 'spinbutton', 'vertical', 'scroll'], shadcn: 'duration-picker' },
+  'duration-picker': { title: 'Duration Picker', pillar: 'inputs', order: 5.4, aliases: ['duration', 'duration-input', '时长选择'], keywords: ['minutes', 'hours', 'wheel', 'time'], shadcn: 'duration-picker' },
+  'notification-bell': { title: 'Notification Bell', pillar: 'feedback', order: 0.1, aliases: ['bell', 'unread-count', '通知铃铛'], shadcn: 'notification-center' },
+  'notification-badge': { title: 'Notification Badge', pillar: 'feedback', order: 0.2, aliases: ['counter-badge', '消息角标'], shadcn: 'notification-center' },
+  'reaction-button': { title: 'Reaction Button', pillar: 'feedback', order: 0.3, aliases: ['like', 'heart', '点赞'], shadcn: 'release-actions' },
+  'reaction-bar': { title: 'Reaction Bar', pillar: 'feedback', order: 0.4, aliases: ['reactions', 'emoji-picker', '表情回应'], shadcn: 'release-actions' },
+  'progress-button': { title: 'Progress Button', pillar: 'inputs', order: 1.1, aliases: ['async-button', 'download-button', '进度按钮'], shadcn: 'release-actions' },
+  'hold-to-confirm': { title: 'Hold to Confirm', pillar: 'inputs', order: 1.2, aliases: ['hold-button', 'press-and-hold', '长按确认'], shadcn: 'release-actions' },
+  'metric-card': { title: 'Metric Card', pillar: 'data', order: 0.5, aliases: ['kpi', 'sparkline', '指标卡'], shadcn: 'analytics' },
+  'trend-chart': { title: 'Trend Chart', pillar: 'data', order: 0.6, aliases: ['interactive-chart', 'brush', '趋势图'], shadcn: 'analytics' },
+  'agent-run': { title: 'Agent Run', pillar: 'ai', order: 0.1, aliases: ['run-overview', '任务运行'], shadcn: 'agent-run' },
+  'run-timeline': { title: 'Run Timeline', pillar: 'ai', order: 0.2, aliases: ['activity-log', 'execution-timeline', '执行记录'], shadcn: 'agent-run' },
+  'run-checkpoint': { title: 'Run Checkpoint', pillar: 'ai', order: 0.3, aliases: ['checkpoint', 'agent-question', '决策点'], shadcn: 'agent-run' },
+  // Inputs & Forms
   'button-kit': { title: 'Button', pillar: 'inputs', order: 1, aliases: ['button'], shadcn: 'button' },
   'input-fields': { title: 'Text Field', pillar: 'inputs', order: 2, aliases: ['text-field', 'input', 'textfield'], shadcn: 'text-field' },
-  'select-combobox': { title: 'Select', pillar: 'inputs', order: 3, aliases: ['select', 'combobox'] },
+  'select-combobox': { title: 'Searchable Select', pillar: 'inputs', order: 3, aliases: ['select', 'combobox'], keywords: ['typeahead', 'dropdown'] },
   'settings-rows': { title: 'Switch', pillar: 'inputs', order: 4, aliases: ['switch', 'settings'], keywords: ['toggle'], shadcn: 'switch' },
-  'choice-cards': { title: 'Radio Cards', pillar: 'inputs', order: 5, aliases: ['radio', 'radio-card', 'radio-group'] },
-  'checkbox-group-kit': { title: 'Checkbox Group', pillar: 'inputs', order: 6, aliases: ['checkbox', 'checkbox-group'] },
-  'range-number-kit': { title: 'Slider & Number Field', pillar: 'inputs', order: 7, aliases: ['slider', 'number-field', 'stepper-input'] },
-  'collapsible-range-kit': { title: 'Range Slider', pillar: 'inputs', order: 8, aliases: ['range-slider', 'dual-range', 'collapsible'] },
-  'number-scrub-field-kit': { title: 'Scrub Number Field', pillar: 'inputs', order: 9, aliases: ['scrub-field'] },
-  'calendar-range-picker': { title: 'Calendar & Date Range', pillar: 'inputs', order: 10, aliases: ['calendar', 'date-range-picker', 'date-picker'], keywords: ['date', 'schedule'], shadcn: 'calendar-range-picker' },
-  'tag-calendar-kit': { title: 'Tag Input', pillar: 'inputs', order: 11, aliases: ['tags', 'tag-input'], keywords: ['date', 'calendar', 'chips'] },
-  'time-slot-picker': { title: 'Time Slot Picker', pillar: 'inputs', order: 12, aliases: ['time-picker', 'booking'], keywords: ['date', 'calendar', 'schedule', 'appointment'] },
-  'multi-select': { title: 'Multi-Select', pillar: 'inputs', order: 13, aliases: ['multiselect'] },
-  'autocomplete-kit': { title: 'Autocomplete', pillar: 'inputs', order: 14, aliases: ['autocomplete'] },
-  'otp-field': { title: 'One-Time Code', pillar: 'inputs', order: 15, aliases: ['otp', 'input-otp'], keywords: ['verification', '2fa'] },
-  'pass-strength': { title: 'Password Strength', pillar: 'inputs', order: 16, aliases: ['password'] },
-  'masked-secret-manager': { title: 'API Key Field', pillar: 'inputs', order: 17, aliases: ['secret-input', 'api-key'], keywords: ['token', 'secret'] },
-  'input-button-group': { title: 'Input & Button Groups', pillar: 'inputs', order: 18, aliases: ['input-group', 'button-group'] },
-  'rating-card': { title: 'Rating', pillar: 'inputs', order: 19, aliases: ['rating', 'stars'], shadcn: 'rating-card' },
-  'fieldset-form-kit': { title: 'Form & Field', pillar: 'inputs', order: 20, aliases: ['form', 'field', 'fieldset'], keywords: ['validation'] },
-  'step-wizard': { title: 'Step Wizard', pillar: 'inputs', order: 21, aliases: ['stepper', 'wizard'], keywords: ['onboarding'] },
-  questionnaire: { title: 'Questionnaire', pillar: 'inputs', order: 22, aliases: ['survey'] },
-  'file-dropzone': { title: 'File Upload', pillar: 'inputs', order: 23, aliases: ['dropzone', 'file-upload'] },
-  'swatch-preview-matrix': { title: 'Theme Swatches', pillar: 'inputs', order: 24, aliases: ['swatch-picker', 'color-picker'] },
+  'segmented-control': {
+    title: 'Segmented Control', pillar:'inputs', order:5,
+    aliases:['segmented','segmented-buttons','j-segmented-control'],
+    keywords:['day','week','month','range','period','分段','时间范围'],
+    shadcn:'segmented-control',
+  },
+  'choice-cards': { title: 'Radio Cards', pillar: 'inputs', order: 6, aliases: ['radio', 'radio-card', 'radio-group'] },
+  'checkbox-group-kit': { title: 'Checkbox Group', pillar: 'inputs', order: 7, aliases: ['checkbox', 'checkbox-group'] },
+  'range-number-kit': { title: 'Slider & Number Field', pillar: 'inputs', order: 8, aliases: ['slider', 'number-field', 'stepper-input'] },
+  'collapsible-range-kit': { title: 'Range Slider', pillar: 'inputs', order: 9, aliases: ['range-slider', 'dual-range', 'collapsible'] },
+  'number-scrub-field-kit': { title: 'Scrub Number Field', pillar: 'inputs', order: 10, aliases: ['scrub-field'] },
+  'calendar-range-picker': { title: 'Calendar & Date Range', pillar: 'inputs', order: 11, aliases: ['calendar', 'date-range-picker', 'date-picker'], keywords: ['date', 'schedule'], shadcn: 'calendar-range-picker' },
+  'tag-calendar-kit': { title: 'Tag Input', pillar: 'inputs', order: 12, aliases: ['tags', 'tag-input'], keywords: ['date', 'calendar', 'chips'] },
+  'time-slot-picker': { title: 'Time Slot Picker', pillar: 'inputs', order: 13, aliases: ['time-picker', 'booking'], keywords: ['date', 'calendar', 'schedule', 'appointment'] },
+  'multi-select': { title: 'Multi-Select', pillar: 'inputs', order: 14, aliases: ['multiselect'] },
+  'autocomplete-kit': { title: 'Autocomplete', pillar: 'inputs', order: 15, aliases: ['autocomplete'] },
+  'otp-field': { title: 'One-Time Code', pillar: 'inputs', order: 16, aliases: ['otp', 'input-otp'], keywords: ['verification', '2fa'] },
+  'pass-strength': { title: 'Password Strength', pillar: 'inputs', order: 17, aliases: ['password'] },
+  'masked-secret-manager': { title: 'API Key Field', pillar: 'inputs', order: 18, aliases: ['secret-input', 'api-key'], keywords: ['token', 'secret'] },
+  'input-button-group': { title: 'Input & Button Groups', pillar: 'inputs', order: 19, aliases: ['input-group', 'button-group'] },
+  'rating-card': { title: 'Rating', pillar: 'inputs', order: 20, aliases: ['rating', 'stars'], shadcn: 'rating-card' },
+  'fieldset-form-kit': { title: 'Form & Field', pillar: 'inputs', order: 21, aliases: ['form', 'field', 'fieldset'], keywords: ['validation'] },
+  'step-wizard': { title: 'Step Wizard', pillar: 'inputs', order: 22, aliases: ['stepper', 'wizard'], keywords: ['onboarding'] },
+  questionnaire: { title: 'Questionnaire', pillar: 'inputs', order: 23, aliases: ['survey'] },
+  'file-dropzone': { title: 'File Upload', pillar: 'inputs', order: 24, aliases: ['dropzone', 'file-upload'] },
+  'swatch-preview-matrix': { title: 'Theme Swatches', pillar: 'inputs', order: 25, aliases: ['swatch-picker', 'color-picker'] },
 
   // Overlays & Menus (13)
-  'dialog-modal': { title: 'Dialog', pillar: 'overlays', order: 1, aliases: ['dialog', 'modal'], shadcn: 'dialog' },
+  'dialog-modal': { title: 'Dialog', pillar: 'overlays', order: 1, aliases: ['dialog', 'modal'], shadcn: 'dialog', shadcnImports: { Button: 'button' } },
   'alert-dialog-kit': { title: 'Alert Dialog', pillar: 'overlays', order: 2, aliases: ['alert-dialog', 'confirm-dialog'] },
   'drawer-sheet': { title: 'Drawer', pillar: 'overlays', order: 3, aliases: ['drawer', 'sheet', 'bottom-sheet'], shadcn: 'drawer-sheet' },
   'dropdown-menu-kit': { title: 'Dropdown Menu', pillar: 'overlays', order: 4, aliases: ['dropdown-menu', 'dropdown', 'menu'] },
@@ -127,8 +185,8 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
   'scrub-panel': { title: 'Scrub Panel', pillar: 'feedback', order: 3, shadcn: 'scrub-panel' },
   'dynamic-island': { title: 'Dynamic Island', pillar: 'feedback', order: 4, aliases: ['status-pill'], shadcn: 'dynamic-island' },
   'morph-card': { title: 'Morph Card', pillar: 'feedback', order: 5 },
-  'toast-stack': { title: 'Toast', pillar: 'feedback', order: 6, aliases: ['toast', 'toaster', 'sonner'], shadcn: 'toast-stack' },
-  'swipe-card': { title: 'Swipe Actions', pillar: 'feedback', order: 7, aliases: ['swipe-actions'] },
+  'toast-stack': { title: 'Toast Stack', pillar: 'feedback', order: 6, aliases: ['toast', 'toaster', 'sonner'], shadcn: 'toast-stack' },
+  'swipe-card': { title: 'Swipe Actions', pillar: 'feedback', order: 7, aliases: ['swipe-actions','SwipeRow','侧滑'], shadcn: 'swipe-card' },
   'radial-dial': { title: 'Radial Dial', pillar: 'feedback', order: 8, aliases: ['dial', 'knob'] },
   'alert-progress': { title: 'Alert & Progress', pillar: 'feedback', order: 9, aliases: ['alert', 'progress'] },
   'meter-progress-kit': { title: 'Meter', pillar: 'feedback', order: 10, aliases: ['meter'] },
@@ -138,7 +196,7 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
 
   // AI & Agents (19)
   'thinking-morph': { title: 'Reasoning Trace', pillar: 'ai', order: 1, aliases: ['reasoning'], keywords: ['thinking'], shadcn: 'thinking-morph' },
-  composer: { title: 'Prompt Composer', pillar: 'ai', order: 2, aliases: ['prompt-composer', 'prompt-input', 'chat-input'] },
+  composer: { title: 'Prompt Composer', pillar: 'ai', order: 2, aliases: ['prompt-composer', 'prompt-input', 'chat-input','对话输入','提示词'], shadcn: 'composer' },
   'slash-mention-composer': { title: 'Slash & Mention Input', pillar: 'ai', order: 3, aliases: ['mentions', 'slash-commands'] },
   'model-effort-picker': { title: 'Model & Effort Picker', pillar: 'ai', order: 4, aliases: ['model-picker'] },
   'context-budget-meter': { title: 'Context Budget', pillar: 'ai', order: 5, aliases: ['token-budget'] },
@@ -173,52 +231,9 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
   'background-task-menu': { title: 'Background Jobs', pillar: 'workspace', order: 5, aliases: ['progress-ring', 'task-progress'] },
 };
 
-/** Source module (without the `components-` prefix) of every symbol used in Code examples; used for CLI imports. */
-const SYMBOL_MODULE: Record<string, string> = {
-  Accordion: 'composable', ActivityTimeline: 'web-content', AdaptiveToolbar: 'portal-floating', AgentMemoryStore: 'ai-agents',
-  AgentPlanChecklist: 'ai-agents', AgentTrace: 'app-patterns', Alert: 'foundation-nav', AlertDialog: 'radix-primitives',
-  AppSidebar: 'app-patterns', AreaChart: 'web-content', ArtifactCanvas: 'ai-agents', AspectRatio: 'radix-primitives',
-  AudioWaveTrim: 'extended', Autocomplete: 'base-ui', Avatar: 'composable', Badge: 'components', Beam: 'ambient-ai',
-  BeamCard: 'ambient-ai', BreadcrumbSelect: 'portal-floating', Breadcrumbs: 'foundation-nav', Button: 'foundation-forms',
-  ButtonGroup: 'app-patterns', CalendarRangePicker: 'web-blocks', Carousel: 'web-blocks', CarouselSlide: 'web-blocks',
-  ChartPeriod: 'web-content', Checkbox: 'components', CheckboxGroup: 'base-ui', CodeDiffReveal: 'extended',
-  Collapsible: 'radix-primitives', CommandPalette: 'components', CommentThread: 'web-content', Composer: 'components',
-  ContextBudgetMeter: 'ai-chat', ContextMenu: 'radix-primitives', CopySnippet: 'media-workbench', CornerSnapOrb: 'media-workbench',
-  DataGrid: 'extended', DateRange: 'web-blocks', Dialog: 'composable', DialogModal: 'foundation-nav', DrawerSheet: 'extended',
-  DropdownMenu: 'composable', DualRangeSlider: 'radix-primitives', DynamicIsland: 'components', EmptyState: 'foundation-nav',
-  Field: 'base-ui', Fieldset: 'base-ui', FileDropzone: 'foundation-forms', FilterBar: 'extended', FloatingPopover: 'portal-floating',
-  Form: 'base-ui', GroundedAnswer: 'ai-chat', HoverPreviewList: 'portal-floating', IdleAutoHideBar: 'media-workbench',
-  InboxNotification: 'web-content', InputButtonGroupKit: 'app-patterns', InputGroup: 'app-patterns', InputGroupAddon: 'app-patterns',
-  InputGroupInput: 'app-patterns', InspectorSheet: 'portal-floating', MaskedSecretInput: 'media-workbench', McpServerRoster: 'ai-agents',
-  MediaTransport: 'media-workbench', Menubar: 'radix-primitives', MessageBranchThread: 'ai-chat', Meter: 'base-ui',
-  MetricRibbon: 'components', ModelArenaCompare: 'ai-chat', ModelEffortPicker: 'ai-chat', MorphCard: 'components',
-  MultiSelect: 'web-blocks', NavigationMenu: 'radix-primitives', NotificationCenter: 'web-content', NumberField: 'foundation-forms',
-  OtpField: 'extended', Pagination: 'foundation-nav', PassStrength: 'extended', Popover: 'composable', PreviewCard: 'base-ui',
-  PriorityTask: 'app-patterns', Progress: 'base-ui', ProgressRing: 'media-workbench', Questionnaire: 'app-patterns',
-  QuestionnaireState: 'app-patterns', RadialDial: 'extended', RadioCard: 'foundation-forms', RateLimitBanner: 'ai-agents',
-  Rating: 'app-patterns', RatingCard: 'app-patterns', ResizableSplit: 'extended', RichTextEditor: 'web-content',
-  RollingNumber: 'components', ScrollArea: 'radix-primitives', ScrubNumberField: 'base-ui', ScrubPanel: 'components',
-  Select: 'foundation-forms', SelectionToolbar: 'extended', SiteFooter: 'web-blocks', SiteHeader: 'web-blocks',
-  SkeletonMorph: 'extended', SlashMentionComposer: 'ai-chat', SlideConfirm: 'components', Slider: 'foundation-forms',
-  SortableList: 'app-patterns', SplitCompare: 'components', StateButton: 'components', StepWizard: 'web-blocks',
-  StepWizardData: 'web-blocks', SubagentSwarmBoard: 'ai-agents', SwatchGridPicker: 'portal-floating', SwipeCard: 'extended',
-  Switch: 'components', TabsMorph: 'extended', Tag: 'components', TaskProgressCard: 'media-workbench', TerminalStreamCard: 'ai-agents',
-  TextField: 'foundation-forms', ThinkingMorph: 'components', ThinkingOrb: 'ambient-ai', ThinkingOrbShowcase: 'ambient-ai',
-  ThinkingOrbState: 'ambient-ai', ThreadComment: 'web-content', TimeSlotPicker: 'extended', TimelineEvent: 'web-content',
-  ToastStack: 'components', Toggle: 'radix-primitives', ToggleGroup: 'radix-primitives', ToggleGroupItem: 'radix-primitives',
-  ToolApprovalGate: 'ai-agents', Toolbar: 'radix-primitives', Tooltip: 'portal-floating', TransferList: 'extended',
-  TreeExplorer: 'extended', VisionRegionAsk: 'ai-chat', VoiceGlow: 'ambient-ai', VoiceGlowCard: 'ambient-ai',
-  VoiceOrbSession: 'ai-chat', VoiceWords: 'ambient-ai', VoiceWordsCaption: 'ambient-ai', WorkingArc: 'ambient-ai',
-  WorkingArcShowcase: 'ambient-ai',
-};
-
 // ───────────────────────────────────────────────────────────────────────────
 // Code examples
 // ───────────────────────────────────────────────────────────────────────────
-
-const NPM_PACKAGE = '@tokenroll/juice';
-const NPM_CSS = "import '@tokenroll/juice/tailwind.css';";
-const CLI_DIR = '@/components/juice';
 
 function isFullModule(code: string): boolean {
   return /^(['"]use client['"]|import |export )/.test(code);
@@ -227,7 +242,6 @@ function isFullModule(code: string): boolean {
 function wrapFragment(block: BlockSpec): string {
   const body = block.reactCode.trim();
   const tags = Array.from(new Set(Array.from(body.matchAll(/<([A-Z][A-Za-z0-9]*)/g), (m) => m[1]!)));
-  const needsClient = /\bon[A-Z]\w*=\{/.test(body) || /\buse[A-Z]\w*\(/.test(body);
   const topLevel = body.split('\n').filter((line) => /^<[A-Z]/.test(line)).length;
   const fragment = topLevel > 1;
   const indented = body
@@ -235,7 +249,7 @@ function wrapFragment(block: BlockSpec): string {
     .map((line) => (fragment ? '      ' : '    ') + line)
     .join('\n');
   const returned = fragment ? `    <>\n${indented}\n    </>` : indented;
-  return `${needsClient ? "'use client';\n\n" : ''}${NPM_CSS}
+  return `${NPM_CSS}
 import { ${tags.join(', ')} } from '${NPM_PACKAGE}';
 
 export default function Example() {
@@ -245,80 +259,22 @@ ${returned}
 }`;
 }
 
-type ParsedImport = { specifiers: string[]; start: number; end: number };
-
-function findPackageImports(code: string): ParsedImport[] {
-  const out: ParsedImport[] = [];
-  const re = /import \{([^}]*)\} from '@tokenroll\/juice';\n?/g;
-  for (const m of code.matchAll(re)) {
-    out.push({
-      specifiers: m[1]!.split(',').map((s) => s.trim()).filter(Boolean),
-      start: m.index!,
-      end: m.index! + m[0].length,
-    });
-  }
-  return out;
+function sourceModule(entry:EnrichedComponentEntry){
+  return { module: entry.block.source.module, shadcnItem:entry.shadcnItem,
+    shadcnImports:COMPONENT_META_MAP[entry.block.id]?.shadcnImports };
 }
 
-function formatImport(specifiers: readonly string[], from: string): string {
-  const one = `import { ${specifiers.join(', ')} } from '${from}';`;
-  if (one.length <= 100) return one;
-  return `import {\n${specifiers.map((s) => `  ${s},`).join('\n')}\n} from '${from}';`;
-}
-
-const SHADCN_SHARED_SYMBOL_ITEM: Record<string, string> = {
-  Button: 'button',
-  IconButton: 'button',
-  TextField: 'text-field',
-  Switch: 'switch',
-  Dialog: 'dialog',
-  Badge: 'primitives',
-  Kbd: 'primitives',
-  Tag: 'primitives',
-  Chip: 'primitives',
-  SegmentedControl: 'primitives',
-  Checkbox: 'primitives',
-  RollingNumber: 'primitives',
-};
-
-function rewriteForLocalSource(code: string, entry: EnrichedComponentEntry, mode: 'shadcn' | 'cli'): string {
-  const imports = findPackageImports(code);
-  if (imports.length === 0) return code;
-  const specifiers = imports.flatMap((i) => i.specifiers);
-  let replacement: string;
-  if (mode === 'shadcn' && entry.shadcnItem) {
-    const byItem = new Map<string, string[]>();
-    for (const spec of specifiers) {
-      const symbol = spec.replace(/^type\s+/, '');
-      const item = SHADCN_SHARED_SYMBOL_ITEM[symbol] ?? entry.shadcnItem;
-      byItem.set(item, [...(byItem.get(item) ?? []), spec]);
-    }
-    replacement = Array.from(byItem, ([item, specs]) => formatImport(specs, `${CLI_DIR}/${item}`)).join('\n') + '\n';
-  } else {
-    const byModule = new Map<string, string[]>();
-    for (const spec of specifiers) {
-      const symbol = spec.replace(/^type\s+/, '');
-      const mod = SYMBOL_MODULE[symbol] ?? entry.block.source.module.replace(/^components-/, '');
-      const file = mod === 'components' ? 'components' : `components-${mod}`;
-      byModule.set(file, [...(byModule.get(file) ?? []), spec]);
-    }
-    replacement = Array.from(byModule, ([file, specs]) => formatImport(specs, `${CLI_DIR}/${file}`)).join('\n') + '\n';
-  }
-  let result = code;
-  for (const imp of [...imports].reverse()) {
-    const isFirst = imp === imports[0];
-    result = result.slice(0, imp.start) + (isFirst ? replacement : '') + result.slice(imp.end);
-  }
-  const css = mode === 'cli' ? `import '${CLI_DIR}/juice.css';` : '';
-  result = result.replace(`${NPM_CSS}\n`, css ? `${css}\n` : '');
-  return result;
+export function buildInstallCommand(entry:EnrichedComponentEntry,mode:InstallMode) {
+  return commandFor(sourceModule(entry),buildReactExampleCode(entry, 'npm'), mode);
 }
 
 export function buildReactExampleCode(entry: EnrichedComponentEntry, installMode: InstallMode = 'npm'): string {
   const raw = entry.block.reactCode.trim();
-  const npm = isFullModule(raw) ? raw : wrapFragment(entry.block);
+  const module = isFullModule(raw) ? raw : wrapFragment(entry.block);
+  const npm = /^['"]use client['"]/.test(module) ? module : `'use client';\n\n${module}`;
   if (installMode === 'npm') return npm;
-  return rewriteForLocalSource(npm, entry, installMode);
+  const mode = installMode === 'shadcn' && !entry.shadcnItem ? 'cli' : installMode;
+  return rewriteForLocalSource(npm, sourceModule(entry), mode);
 }
 
 function deriveImportLine(code: string): string {
@@ -332,89 +288,55 @@ function deriveImportLine(code: string): string {
 // Vue 3 examples (only components that ship in @tokenroll/juice-vue)
 // ───────────────────────────────────────────────────────────────────────────
 
-const VUE_EXAMPLES: Record<string, { imports: string[]; setup?: string; template: string }> = {
-  // `setup` lines run inside <script setup>; `ref` is auto-imported from 'vue' when used.
-  'settings-rows': {
-    imports: ['JSwitch'],
-    setup: "const previews = ref(true);",
-    template: '<JSwitch v-model="previews" />',
-  },
-  'state-button': {
-    imports: ['JStateButton'],
-    template: '<JStateButton title="Wire transfer" recipient="billing@acme.dev" :amount="1280" />',
-  },
-  'scrub-panel': { imports: ['JScrubPanel'], template: '<JScrubPanel :tension="72" :radius="14" swatch="cobalt" />' },
-  'slide-confirm': {
-    imports: ['JSlideConfirm'],
-    template: '<JSlideConfirm label="Slide to deploy production" confirmed-label="Production deployed · v2.4.0" />',
-  },
-  'dynamic-island': {
-    imports: ['JDynamicIsland'],
-    setup: "const mode = ref<'compact' | 'active' | 'expanded'>('active');",
-    template: '<JDynamicIsland v-model:mode="mode" />',
-  },
-  'morph-card': { imports: ['JMorphCard'], template: '<JMorphCard :opened="false" />' },
-  'toast-stack': { imports: ['JToastStack'], template: '<JToastStack />' },
-  composer: {
-    imports: ['JComposer'],
-    setup: "const prompt = ref('');\nconst send = (text: string) => console.log(text);",
-    template: '<JComposer v-model="prompt" @send="send" />',
-  },
-  'thinking-morph': {
-    imports: ['JThinkingMorph'],
-    setup: "const step = ref(2);",
-    template: '<JThinkingMorph v-model:step="step" />',
-  },
-  'tool-approval-gate': {
-    imports: ['JToolApprovalGate'],
-    template: '<JToolApprovalGate tool="db.migrate" command="ALTER TABLE users DROP COLUMN legacy_token;" />',
-  },
-  'grounded-answer': {
-    imports: ['JGroundedAnswer'],
-    setup: "const citation = ref(1);",
-    template: '<JGroundedAnswer v-model:active-citation="citation" />',
-  },
-  'context-budget-meter': {
-    imports: ['JContextBudgetMeter'],
-    setup: "const compacted = ref(false);",
-    template: '<JContextBudgetMeter v-model:compacted="compacted" />',
-  },
-  'subagent-swarm-board': { imports: ['JSubagentSwarmBoard'], template: '<JSubagentSwarmBoard />' },
-  'rolling-number': {
-    imports: ['JRollingNumber'],
-    setup: "const revenue = ref(148920);",
-    template: '<JRollingNumber :value="revenue" prefix="$" />',
-  },
+const studioVue: Record<string, string> = {
+  'agent-run': AgentRunVueSource,
+  'button-kit': ButtonKitVueSource,
+  'checkbox-group-kit': CheckboxGroupKitVueSource,
+  'composer': ComposerVueSource,
+  'context-budget-meter': ContextBudgetMeterVueSource,
+  'duration-picker': DurationPickerVueSource,
+  'dynamic-island': DynamicIslandVueSource,
+  'grounded-answer': GroundedAnswerVueSource,
+  'hold-to-confirm': HoldToConfirmVueSource,
+  'input-fields': InputFieldsVueSource,
+  'metric-card': MetricCardVueSource,
+  'morph-card': MorphCardVueSource,
+  'notification-badge': NotificationBadgeVueSource,
+  'notification-bell': NotificationBellVueSource,
+  'notification-center': NotificationCenterVueSource,
+  'progress-button': ProgressButtonVueSource,
+  'quick-actions': QuickActionsVueSource,
+  'reaction-bar': ReactionBarVueSource,
+  'reaction-button': ReactionButtonVueSource,
+  'rolling-number': RollingNumberVueSource,
+  'run-checkpoint': RunCheckpointVueSource,
+  'run-timeline': RunTimelineVueSource,
+  'scrub-panel': ScrubPanelVueSource,
+  'segmented-control': SegmentedControlVueSource,
+  'settings-rows': SettingsRowsVueSource,
+  'slide-confirm': SlideConfirmVueSource,
+  'state-button': StateButtonVueSource,
+  'streaming-text': StreamingTextVueSource,
+  'subagent-swarm-board': SubagentSwarmBoardVueSource,
+  'swipe-card': SwipeCardVueSource,
+  'thinking-morph': ThinkingMorphVueSource,
+  'toast-stack': ToastStackVueSource,
+  'tool-approval-gate': ToolApprovalGateVueSource,
+  'trend-chart': TrendChartVueSource,
+  'wheel-picker': WheelPickerVueSource,
 };
 
-export function buildVueExampleCode(entry: EnrichedComponentEntry): { code: string; supported: boolean } {
-  const vue = VUE_EXAMPLES[entry.block.id];
-  if (!vue) {
-    return {
-      supported: false,
-      code: `<!--
-  ${entry.title} is React-only for now.
-  @tokenroll/juice-vue ships: JSwitch, JStateButton, JScrubPanel, JSlideConfirm,
-  JDynamicIsland, JMorphCard, JToastStack, JComposer, JThinkingMorph,
-  JToolApprovalGate, JGroundedAnswer, JContextBudgetMeter, JSubagentSwarmBoard
-  and JRollingNumber. Switch to the React tab for ${entry.title} usage.
--->`,
-    };
-  }
-  const usesRef = /\bref[<(]/.test(vue.setup ?? '');
-  return {
-    supported: true,
-    code: `<script setup lang="ts">
-${usesRef ? "import { ref } from 'vue';\n" : ''}import { JProvider, ${vue.imports.join(', ')} } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
-${vue.setup ? `\n${vue.setup}\n` : ''}</script>
+function vueImports(id: string) {
+  const source = studioVue[id];
+  if (!source) return undefined;
+  return Array.from(new Set(Array.from(source.matchAll(/<(J[A-Z]\w*)\b/g), match => match[1]!)));
+}
 
-<template>
-  <JProvider :default-sound="false">
-    ${vue.template}
-  </JProvider>
-</template>`,
-  };
+export function buildVueExampleCode(entry: EnrichedComponentEntry): { code: string; supported: boolean } {
+  const code = studioVue[entry.block.id];
+  return code
+    ? { supported: true, code }
+    : { supported: false, code: `<!-- ${entry.title} is currently available in React. Select React for the example. -->` };
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -478,11 +400,13 @@ export const PILLAR_GROUPS: readonly PillarGroup[] = PILLAR_DEFINITIONS.map((pil
 export const ORDERED_COMPONENTS: readonly EnrichedComponentEntry[] = PILLAR_GROUPS.flatMap((group) => group.entries);
 
 export const COMPONENT_COUNT: number = ORDERED_COMPONENTS.length;
+export const VUE_COUNT = ORDERED_COMPONENTS.filter(entry => studioVue[entry.block.id]).length;
 
 const BY_KEY = new Map<string, EnrichedComponentEntry>();
 for (const entry of ORDERED_COMPONENTS) {
   const keys = [entry.block.id, entry.block.demoId, ...entry.aliases].filter((k): k is string => Boolean(k));
-  for (const key of keys) {
+  for (const name of keys) {
+    const key = name.trim().toLowerCase();
     const existing = BY_KEY.get(key);
     if (existing && existing !== entry) {
       throw new Error(`[component-meta] Slug "${key}" maps to both "${existing.block.id}" and "${entry.block.id}"`);
@@ -507,51 +431,76 @@ export function resolveComponentView(raw: string | null | undefined): ComponentV
   return match ? match.block.id : raw;
 }
 
+function normalizeSearchText(value: string): string {
+  return value
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+export function exampleComponents(entry: EnrichedComponentEntry) {
+  return {components: entry.primitives, vueComponents: vueImports(entry.block.id)};
+}
+
+const COMPONENT_SEARCH = ORDERED_COMPONENTS.map((entry) => {
+  const primary = [entry.title, entry.block.id, entry.block.demoId ?? '', ...entry.aliases]
+    .filter(Boolean)
+    .map(normalizeSearchText);
+  const symbols = [
+    entry.block.source.symbol,
+    ...entry.primitives,
+    ...(vueImports(entry.block.id) ?? []),
+  ].map(normalizeSearchText);
+  return {
+    entry,
+    primary,
+    symbols,
+    compact: [...primary, ...symbols].map((name) => name.replaceAll(' ', '')),
+    names: primary.join(' ').split(' '),
+    publicWords: [...symbols, ...entry.keywords.map(normalizeSearchText)].join(' ').split(' '),
+    details: normalizeSearchText(
+      [entry.block.caption, entry.block.summary, entry.pillarLabel, entry.block.gestureLabel].join(' '),
+    ).split(' '),
+  };
+});
+
 export function searchComponents(query: string): EnrichedComponentEntry[] {
-  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return [...ORDERED_COMPONENTS];
-  const scored: Array<{ entry: EnrichedComponentEntry; score: number; index: number }> = [];
-  ORDERED_COMPONENTS.forEach((entry, index) => {
-    const title = entry.title.toLowerCase();
-    const slugs = [entry.block.id, ...entry.aliases];
-    const symbols = [entry.block.source.symbol, ...entry.primitives].map((s) => s.toLowerCase());
-    const keywords = entry.keywords.map((k) => k.toLowerCase());
-    const summary = entry.block.summary.toLowerCase();
-    const extra = `${entry.pillarLabel} ${entry.block.gestureLabel}`.toLowerCase();
-    let total = 0;
-    for (const token of tokens) {
-      let best = 0;
-      if (title === token || slugs.includes(token)) best = 100;
-      else if (title.startsWith(token)) best = 70;
-      else if (title.split(/[\s&/]+/).some((w) => w.startsWith(token))) best = 60;
-      else if (slugs.some((s) => s.includes(token))) best = 45;
-      else if (symbols.some((s) => s.includes(token))) best = 40;
-      else if (keywords.some((k) => k.includes(token))) best = 35;
-      else if (title.includes(token)) best = 30;
-      else if (summary.includes(token)) best = 15;
-      else if (extra.includes(token)) best = 8;
-      if (best === 0) return;
-      total += best;
+  const text = normalizeSearchText(query);
+  if (!text) return [...ORDERED_COMPONENTS];
+  const tokens = [...new Set(text.split(' '))];
+  const scored: Array<{ entry: EnrichedComponentEntry; exact: number; score: number }> = [];
+
+  for (const { entry, primary, symbols, compact, names, publicWords, details } of COMPONENT_SEARCH) {
+    const exact = primary.includes(text) ? 2 : Number(symbols.includes(text) || compact.includes(text));
+    if (exact) {
+      scored.push({ entry, exact, score: 0 });
+      continue;
     }
-    scored.push({ entry, score: total, index });
-  });
-  return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((s) => s.entry);
+
+    let score = 0;
+    for (const token of tokens) {
+      if (names.includes(token)) score += 8;
+      else if (names.some((word) => word.startsWith(token))) score += 5;
+      else if (publicWords.some((word) => word.startsWith(token))) score += 4;
+      else if (details.some((word) => word === token || (token.length >= 3 && word.startsWith(token)))) score++;
+      else {
+        score = 0;
+        break;
+      }
+    }
+    if (score) scored.push({ entry, exact, score });
+  }
+
+  return scored.sort((a, b) => b.exact - a.exact || b.score - a.score).map(({ entry }) => entry);
 }
 
 // ───────────────────────────────────────────────────────────────────────────
 // Install commands
 // ───────────────────────────────────────────────────────────────────────────
-
-export const REGISTRY_BASE_URL = 'https://juice.tokenroll.ai/r';
-
-export function buildInstallCommand(entry: EnrichedComponentEntry, mode: InstallMode): string {
-  if (mode === 'shadcn') {
-    const item = entry.shadcnItem ?? entry.block.id;
-    return `npx shadcn@latest add ${REGISTRY_BASE_URL}/${item}.json`;
-  }
-  if (mode === 'cli') return `npx @tokenroll/juice add ${entry.block.id}`;
-  return 'pnpm add @tokenroll/juice motion';
-}
 
 /** @deprecated Use `entry.importLine`. */
 export function buildNpmImportCode(entry: EnrichedComponentEntry): string {

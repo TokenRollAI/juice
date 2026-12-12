@@ -1,0 +1,17 @@
+.j-seg.s-tabs {
+  --j-seg-pad: 4px;
+  --j-seg-radius: 12px;
+  gap: 0;
+  background: var(--juice-w12);
+}
+.s-tabs .j-seg-btn {
+  min-width: 0;
+  width: 76px;
+  justify-content: center;
+  height: 40px;
+  font-size: 14px;
+  color: var(--juice-soft);
+}
+.s-tabs .j-seg-btn[aria-pressed='true'] {
+  color: var(--fill-on);
+}

@@ -1,0 +1,402 @@
+/* Keep the target still. The shared Button owns contact and keyboard focus. */
+:where(.j-delight-vote, .j-delight-bar, .j-delight-hold, .j-delight-progress, .j-delight-picker) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--fill-on);
+  vertical-align: middle;
+}
+:where(.j-delight-bar, .j-delight-hold, .j-delight-progress, .j-delight-picker, .j-delight-vote) * {
+  box-sizing: border-box;
+}
+.j-delight-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.j-btn.j-delight-vote {
+  --j-btn-pad: 11px;
+  --j-contact-scale: .92;
+  min-block-size: max(38px, var(--juice-target-min));
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  gap: 7px;
+}
+.j-btn.j-delight-vote[aria-pressed="true"] {
+  --j-contact-bg: color-mix(in oklab, var(--juice-signal) 24%, var(--juice-signal-tint));
+}
+.j-delight-glyph,
+.j-delight-glyph > span:first-child {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.j-delight-mark { display: block; flex: none; overflow: visible; }
+.j-delight-spring { transition: transform var(--juice-rebound); }
+.j-delight-vote[aria-pressed="true"] .j-delight-spring { transform: scale(1.1) rotate(-7deg); }
+.j-delight-cut { stroke: var(--juice-signal-tint); }
+.j-delight-count {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: center;
+  overflow: hidden;
+  letter-spacing: -.025em;
+}
+.j-delight-vote[data-change="up"] .j-delight-count > span { animation: j-delight-rise var(--juice-travel); }
+.j-delight-vote[data-change="down"] .j-delight-count > span { animation: j-delight-fall var(--juice-swap); }
+@keyframes j-delight-rise { from { translate: 0 70%; opacity: .36; } }
+@keyframes j-delight-fall { from { translate: 0 -55%; opacity: .45; } }
+.j-delight-rays,
+.j-delight-rays > i {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.j-delight-rays > i {
+  --angle: -67deg;
+  inline-size: 2px;
+  block-size: 5px;
+  margin: auto;
+  border-radius: 2px;
+  background: var(--juice-signal);
+  opacity: 0;
+}
+.j-delight-vote:is([data-change="up"], .j-delight-arrival) .j-delight-rays > i {
+  animation-name: j-delight-ray;
+  animation-duration: 380ms;
+  animation-timing-function: var(--juice-out);
+}
+.j-delight-arrival .j-delight-glyph { animation: j-delight-arrive var(--juice-rebound); }
+@keyframes j-delight-arrive { from { scale: .68; translate: 0 -4px; rotate: 12deg; } }
+.j-delight-rays > i:nth-child(2) { --angle: -24deg; animation-delay: 28ms; }
+.j-delight-rays > i:nth-child(3) { --angle: 27deg; animation-delay: 9ms; }
+.j-delight-rays > i:nth-child(4) { --angle: 65deg; animation-delay: 45ms; }
+@keyframes j-delight-ray {
+  0% { transform: rotate(var(--angle)) translateY(-9px) scaleY(.3); opacity: 0; }
+  28% { opacity: 1; }
+  100% { transform: rotate(var(--angle)) translateY(-20px) scaleY(.45); opacity: 0; }
+}
+.j-btn.j-icon-btn.j-delight-more {
+  --j-icon-size: max(38px, var(--juice-target-min));
+  color: var(--juice-soft);
+}
+.j-delight-more svg { transition: rotate var(--juice-rebound); }
+.j-delight-more[aria-expanded="true"] svg { rotate: 45deg; }
+.j-delight-picker {
+  position: fixed;
+  inset: auto;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: calc(var(--juice-r-control) + 5px);
+  max-inline-size: calc(100vw - 16px);
+  inline-size: max-content;
+  color: var(--fill-on);
+  background: var(--juice-raised);
+  box-shadow: var(--juice-shadow-slab), 0 12px 30px -12px color-mix(in oklab, var(--fill-on) 28%, transparent);
+  animation: j-delight-open var(--juice-swap);
+}
+@keyframes j-delight-open { from { opacity: .3; scale: .93; } }
+.j-delight-picker .j-btn.j-icon-btn {
+  --j-icon-size: max(38px, var(--juice-target-min));
+  color: var(--fill-on);
+}
+.j-delight-picker .j-btn.j-icon-btn[aria-pressed="true"] { color: var(--juice-signal-ink); }
+.j-delight-picker .j-delight-mark { transition: translate var(--juice-rebound), rotate var(--juice-rebound); }
+@media (hover: hover) {
+  .j-delight-picker .j-btn:enabled:hover .j-delight-mark { translate: 0 -2px; rotate: -8deg; }
+}
+
+.j-delight-hold,
+.j-delight-progress {
+  --j-cancel-size: max(40px, var(--juice-target-min));
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 12.25rem;
+  align-items: stretch;
+}
+.j-delight-hold > .j-btn,
+.j-delight-progress > .j-btn:first-child {
+  grid-area: 1 / 1;
+  --j-press-scale: .968;
+  padding: 0;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+}
+.j-delight-measure {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr);
+  visibility: hidden;
+  pointer-events: none;
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--juice-tracking-label);
+  overflow-wrap: anywhere;
+}
+/* Overlay the captions in one grid cell. Keep the same icon and action
+ * gutters as the visible button without duplicating its accessible text. */
+.j-delight-measure > span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  gap: 8px;
+  padding: 9px 12px;
+  padding-inline-start: 39px;
+}
+.j-delight-measure > span::before { content: attr(data-copy); min-inline-size: 0; }
+.j-delight-measure [data-undo]::after {
+  content: attr(data-undo);
+  padding-inline-start: 26px;
+  font-size: .8125rem;
+}
+.j-delight-measure [data-retry]::after { content: attr(data-retry); }
+.j-delight-measure [data-room="percent"] { padding-inline: 12px calc(20px + 4.3ch); }
+.j-delight-measure [data-room="cancel"] { padding-inline: 12px calc(var(--j-cancel-size) + 10px + 4.3ch); }
+.j-delight-hold .j-btn-content,
+.j-delight-progress > .j-btn:first-child .j-btn-content {
+  position: relative;
+  inline-size: 100%;
+  align-self: stretch;
+  min-block-size: 44px;
+  padding: 9px 12px;
+  justify-content: center;
+}
+.j-delight-hold > .j-btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.j-delight-hold > .j-btn[data-variant="primary"] {
+  --j-contact-bg: color-mix(in oklab, var(--fill-on) 92%, var(--fill-slab));
+}
+.j-delight-hold > .j-btn[data-variant="primary"],
+.j-delight-progress {
+  --j-delight-fill: color-mix(in oklab, var(--juice-signal) 74%, var(--fill-slab));
+}
+/* In dark mode the primary surface reverses to a light keycap. */
+:where(.dark, [data-theme="dark"], [data-fill="dark"]) .j-delight-hold > .j-btn[data-variant="primary"],
+:where(.dark, [data-theme="dark"], [data-fill="dark"]) .j-delight-progress {
+  --j-delight-fill: color-mix(in oklab, var(--juice-signal) 61%, var(--fill-slab));
+}
+.j-delight-hold > .j-btn[data-variant="primary"][data-phase="ready"] .j-delight-hold-icon,
+.j-delight-hold > .j-btn[data-variant="primary"][data-phase="armed"] .j-delight-hold-icon {
+  color: var(--j-delight-fill);
+}
+.j-delight-hold > .j-btn[data-variant="primary"][data-phase="confirmed"] .j-delight-hold-icon {
+  color: color-mix(in oklab, var(--juice-ok) 55%, var(--fill-slab));
+}
+.j-delight-hold > .j-btn[data-variant="secondary"] {
+  --j-contact-bg: var(--juice-signal-tint);
+  --j-delight-fill: var(--juice-signal-ink);
+  --j-contact-edge: inset 0 0 0 1px color-mix(in oklab, var(--juice-signal) 34%, transparent);
+}
+.j-delight-hold .j-btn[data-variant="secondary"]:is([data-phase="armed"], [data-phase="ready"], [data-phase="holding"]) {
+  color: var(--juice-signal-ink);
+  background: var(--juice-signal-tint);
+}
+.j-delight-hold .j-btn[data-phase="confirmed"]:not(:disabled) { opacity: 1; }
+.j-delight-hold .j-btn[data-variant="secondary"][data-phase="confirmed"]:not(:disabled) {
+  background-color: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
+}
+.j-delight-hold-icon,
+.j-delight-undo {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+/* The lid lifts above the SVG viewport while staying inside the button. */
+.j-delight-hold-icon > svg { overflow: visible; }
+.j-delight-hold-icon rect {
+  transform-origin: 90% 35%;
+  transition: translate var(--juice-rebound), rotate var(--juice-rebound);
+}
+.j-delight-hold [data-phase="holding"] .j-delight-hold-icon rect { translate: 0 -2px; rotate: 7deg; }
+.j-delight-undo {
+  gap: 3px;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid color-mix(in oklab, currentColor 24%, transparent);
+  font-size: .8125rem;
+}
+.j-delight-caption { min-inline-size: 0; }
+.j-delight-hold :not([data-phase="idle"]) > .j-btn-content .j-delight-caption,
+.j-delight-progress:not([data-status="idle"]) .j-delight-caption { animation: j-delight-label var(--juice-swap); }
+@keyframes j-delight-label { from { opacity: .5; translate: 0 var(--juice-lift); } }
+.j-delight-track {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: 4px;
+  block-size: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in oklab, currentColor 14%, transparent);
+  pointer-events: none;
+}
+.j-delight-track > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform: scaleX(clamp(0, var(--j-delight-charge, 0), 1));
+  transform-origin: left;
+  border-radius: inherit;
+  background: var(--j-delight-fill, var(--juice-signal));
+}
+.j-delight-track:dir(rtl) > span { transform-origin: right; }
+.j-delight-hold .j-delight-track { opacity: 0; transition: opacity var(--juice-press); }
+.j-delight-hold :is([data-phase="holding"], [data-phase="ready"]) .j-delight-track { opacity: 1; }
+.j-delight-hold [data-phase="early"] .j-delight-track {
+  transition: opacity 150ms var(--juice-out) 55ms;
+}
+.j-delight-hold [data-phase="early"] .j-delight-track > span { transition: transform 145ms var(--juice-out); }
+.j-delight-progress > .j-btn:first-child[aria-disabled="true"]:not(:disabled) { opacity: 1; }
+.j-delight-progress[data-cancel] > .j-btn:first-child .j-btn-content {
+  padding-inline: 12px calc(var(--j-cancel-size) + 5px);
+  gap: 5px;
+}
+.j-delight-progress[data-cancel] .j-delight-track { inset-inline-end: calc(var(--j-cancel-size) + 7px); }
+.j-delight-progress .j-delight-track > span { transition: transform 155ms var(--juice-out); }
+.j-delight-progress .j-delight-track[data-unknown] > span {
+  transition: none;
+  animation: j-delight-wait 980ms var(--juice-in-out) infinite alternate;
+  transform-origin: left;
+}
+@keyframes j-delight-wait { to { translate: 65% 0; } }
+.j-delight-number {
+  min-inline-size: 4.3ch;
+  text-align: end;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.j-delight-progress .j-btn.j-icon-btn.j-delight-cancel {
+  --j-icon-size: var(--j-cancel-size);
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block-start: calc((100% - var(--j-cancel-size)) / 2);
+  color: var(--fill-slab);
+  background: color-mix(in oklab, var(--fill-slab) 10%, transparent);
+  border-radius: calc(var(--juice-r-control) - 2px);
+}
+.j-delight-progress .j-btn.j-delight-cancel:is(:hover, :focus-visible, [data-juice-press]) {
+  background: color-mix(in oklab, var(--fill-slab) 22%, transparent);
+  color: var(--fill-slab);
+}
+.j-delight-progress .j-delight-cancel:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.j-delight-progress[data-status="error"] > .j-btn:first-child {
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
+  box-shadow: none;
+}
+.j-delight-retry { text-decoration: underline; text-underline-offset: .19em; }
+.j-delight-release {
+  container-name: juice-delight;
+  letter-spacing: var(--juice-tracking-body);
+}
+.j-delight-release > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px 14px;
+}
+.j-delight-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  color: var(--juice-mute);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.j-delight-meta [role="status"] { color: var(--juice-soft); font-weight: 500; }
+.j-delight-release h3 {
+  margin: clamp(18px, 3cqi, 26px) 0 8px;
+  font: var(--juice-type-heading);
+  font-size: clamp(1.125rem, 1rem + .55cqi, 1.3125rem);
+  letter-spacing: var(--juice-tracking-heading);
+  text-wrap: balance;
+}
+.j-delight-release p {
+  color: var(--juice-soft);
+  max-inline-size: 64ch;
+  font: var(--juice-type-body);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 18px;
+  text-wrap: pretty;
+}
+.j-delight-release .j-delight-bar { display: flex; }
+.j-delight-release .j-delight-vote:disabled { opacity: 1; }
+.j-delight-release .j-delight-vote:disabled:not([aria-pressed="true"]) { color: var(--juice-mute); }
+.j-delight-release .j-delight-more:disabled { visibility: hidden; }
+.j-delight-tools {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  margin-block-start: 22px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--juice-w12);
+}
+.j-delight-file {
+  font: var(--juice-type-code);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--juice-tracking-code);
+  color: var(--juice-mute);
+  text-align: end;
+}
+.j-delight-file > span { white-space: nowrap; }
+@container juice-delight (max-width: 40rem) {
+  .j-delight-tools { grid-template-columns: 1fr auto; }
+  .j-delight-file { grid-row: 1; grid-column: 1 / -1; }
+}
+@container juice-delight (max-width: 26rem) {
+  .j-delight-release > header { flex-direction: column; }
+  .j-delight-tools { grid-template-columns: minmax(0, 1fr); margin-block-start: 18px; padding-block-start: 14px; }
+  .j-delight-tools > :is(.j-delight-hold, .j-delight-progress) { inline-size: 100%; }
+  .j-delight-file { grid-row: 2; text-align: center; margin-block-start: 6px; }
+}
+@container juice-delight (max-width: 16rem) {
+  .j-delight-file { font-size: .75rem; }
+  .j-delight-release .j-btn.j-delight-vote { --j-btn-pad: 8px; gap: 5px; }
+}
+.j-delight-progress[data-status="success"] .j-btn > .j-btn-content > svg {
+  animation: j-delight-label var(--juice-swap);
+}
+@media (forced-colors: active) {
+  .j-delight-track > span { background: Highlight; forced-color-adjust: none; }
+  .j-delight-picker { border: 1px solid ButtonText; }
+  .j-delight-cut { stroke: Canvas; }
+  .j-delight-vote[aria-pressed="true"] { border: 2px solid Highlight; }
+}
+:where([data-animate="off"], [data-animate="false"]) :is(.j-delight-picker, .j-delight-mark, .j-delight-caption, .j-delight-spring,
+  .j-delight-rays > i, .j-delight-count > span, .j-delight-hold-icon rect, .j-delight-track, .j-delight-track > span,
+  .j-delight-glyph, .j-delight-more svg, .j-delight-progress svg) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.j-delight-picker, .j-delight-mark, .j-delight-caption, .j-delight-spring, .j-delight-rays > i, .j-delight-count > span,
+    .j-delight-hold-icon rect, .j-delight-track, .j-delight-track > span, .j-delight-glyph, .j-delight-more svg,
+    .j-delight-progress svg) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

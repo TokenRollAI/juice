@@ -1,0 +1,35 @@
+{
+  "title": "Review changes",
+  "summary": "Compare article edits, check who can read the draft and undo changes without publishing.",
+  "components": ["ChangeReview", "Checkbox", "Button"],
+  "actions": [
+    {
+      "label": "Select title only",
+      "action": "choose",
+      "payload": ["title"],
+      "expect": "The suggested title and the current summary and audience are highlighted.",
+      "matches": {
+        "selected": ["title"]
+      }
+    },
+    {
+      "label": "Apply title edit",
+      "action": "apply",
+      "expect": "The draft title changes to “What changed in March”. Nothing is published.",
+      "matches": {
+        "applied": ["title"],
+        "remaining": 2
+      }
+    },
+    {
+      "label": "Undo changes",
+      "action": "undo",
+      "expect": "“March update” is restored. Only the title suggestion is still selected.",
+      "matches": {
+        "applied": [],
+        "remaining": 3,
+        "selected": ["title"]
+      }
+    }
+  ]
+}

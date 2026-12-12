@@ -1,7 +1,7 @@
 "use client";
 import {
   createContext, createElement, forwardRef, useCallback, useContext,
-  version as reactVersion, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+  useEffect, useId, useRef, useState, useSyncExternalStore,
   type ButtonHTMLAttributes, type ComponentPropsWithoutRef, type Context, type CSSProperties,
   type ComponentType, type RefAttributes, type HTMLAttributes, type KeyboardEvent, type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent, type ReactElement, type ReactNode, type Ref,
@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { Check, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import {
   assignRef,
   chainEvent,
@@ -21,6 +21,9 @@ import {
   useJuiceMotion,
   type SlottableProps,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { pressEvents } from './press.ts';
 import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 
 type DivProps = HTMLAttributes<HTMLDivElement>;
@@ -140,7 +143,8 @@ export function JuicePortal({
   const marker = useRef<HTMLSpanElement>(null);
   const scope = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<Element | null>(null);
-  const { theme, fill, animate } = useJuice();
+  const { theme, fill } = useJuice();
+  const jm = useJuiceMotion();
 
   useIsomorphicLayoutEffect(() => {
     const doc = marker.current?.ownerDocument;
@@ -154,14 +158,34 @@ export function JuicePortal({
   useIsomorphicLayoutEffect(() => {
     const source = marker.current;
     const wrapper = scope.current;
-    const computed = source && source.ownerDocument.defaultView?.getComputedStyle(source);
-    if (!computed || !wrapper) return;
-    for (const name of computed) {
-      if (name.startsWith('--juice-') || name.startsWith('--fill-')) {
-        wrapper.style.setProperty(name, computed.getPropertyValue(name));
+    const win = source?.ownerDocument.defaultView;
+    if (!source || !win || !wrapper) return;
+    const sync = () => {
+      const computed = win.getComputedStyle(source);
+      // Snapshot before writing. A live declaration can omit previously
+      // copied properties when the host goes back to the document defaults.
+      const names = new Set([...computed, ...wrapper.style]);
+      for (const name of names) {
+        if (name.startsWith('--juice-') || name.startsWith('--fill-')) {
+          wrapper.style.setProperty(name, computed.getPropertyValue(name));
+        }
       }
+      wrapper.style.direction = computed.direction;
+      const device = source.closest('[data-juice-device]')?.getAttribute('data-juice-device');
+      if (device) wrapper.dataset.juiceDevice = device;
+      else delete wrapper.dataset.juiceDevice;
+    };
+    sync();
+    // A host can switch between mobile and desktop while a menu is open.
+    const observer = new win.MutationObserver(sync);
+    for (let el = source.parentElement; el; el = el.parentElement) {
+      observer.observe(el, { attributes: true, attributeFilter: ['data-juice-device'] });
     }
-    wrapper.style.direction = computed.direction;
+    win.addEventListener('resize', sync);
+    return () => {
+      observer.disconnect();
+      win.removeEventListener('resize', sync);
+    };
   }, [host, open, theme, fill]);
 
   return (
@@ -175,7 +199,7 @@ export function JuicePortal({
           data-theme={theme}
           data-tone={fill}
           data-fill={fill === 'solid' ? 'dark' : theme}
-          data-animate={animate ? 'on' : 'off'}
+          data-animate={jm.active ? 'on' : 'off'}
         >
           {children}
         </div>,
@@ -262,9 +286,6 @@ function presentSurface<P extends object>(Surface: ComponentType<P & RefAttribut
     return <LayerPresence><Surface {...props as P} ref={ref} /></LayerPresence>;
   });
 }
-
-// React 18 forwards inert as a custom attribute. React 19 treats it as boolean.
-const inertValue = Number.parseInt(reactVersion, 10) >= 19 ? true : '';
 
 function LayerPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   return <LayerPresence><JuicePortal container={container}>{children}</JuicePortal></LayerPresence>;
@@ -476,7 +497,7 @@ function LayerOverlay({ className, style, ...props }: DivProps) {
       initial={jm.active ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: jm.active ? 0.22 : 0, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] }}
       style={{ zIndex: 1000 + layer.depth * 2, ...style, animation: 'none', pointerEvents: layer.open ? style?.pointerEvents : 'none' }}
     />
   );
@@ -507,8 +528,8 @@ const ModalContent = presentSurface<ModalContentProps>(forwardRef<HTMLDivElement
       <jm.adapter.div
         initial={jm.active ? enter : false}
         animate={rest}
-        exit={{ ...leave, transition: { duration: jm.active ? (edge ? 0.24 : 0.18) : 0, ease: edge ? [0.32, 0.72, 0, 1] : [0.22, 1, 0.36, 1] } }}
-        transition={jm.spring('sheet')}
+        exit={{ ...leave, transition: { duration: jm.active ? (edge ? juiceTiming.collapse : juiceTiming.paint).duration / 1000 : 0, ease: edge ? [0.32, 0, 0.28, 1] : [0.22, 0.72, 0.24, 1] } }}
+        transition={jm.spring('sheet', { bounded: true })}
         tabIndex={-1}
         aria-labelledby={props['aria-label'] ? undefined : title}
         aria-describedby={description}
@@ -716,8 +737,8 @@ const PopoverContent = presentSurface<PopoverContentProps>(forwardRef<HTMLDivEle
         aria-hidden={!open || undefined}
         initial={jm.active ? floatingEntrance : false}
         animate={floatingRest}
-        exit={{ ...floatingEntrance, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
-        transition={jm.spring('sheet')}
+        exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
+        transition={jm.spring('sheet', { bounded: true })}
         style={{ ...dynamicStyle, animation: 'none' }}
       />
     </LabelContext.Provider>
@@ -789,8 +810,8 @@ const MenuContent = presentSurface<MenuContentProps>(forwardRef<HTMLDivElement, 
       aria-hidden={!open || undefined}
       initial={jm.active ? floatingEntrance : false}
       animate={floatingRest}
-      exit={{ ...floatingEntrance, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }}
-      transition={jm.spring('sheet')}
+      exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
+      transition={jm.spring('sheet', { bounded: true })}
       style={{ ...dynamicStyle, animation: 'none' }}
       onKeyDown={chainEvent(onKeyDown, (event: KeyboardEvent<HTMLDivElement>) => {
         if ((event.target as HTMLElement).closest('[role="menu"]') !== event.currentTarget) return;
@@ -1334,7 +1355,7 @@ const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTr
             aria-hidden="true"
             initial={false}
             layoutId={jm.active ? `j-tabs-${tabs.id}` : undefined}
-            transition={jm.spring('tactile')}
+            transition={jm.spring('tactile', { bounded: true })}
             className="j-morph-pill"
           />
         )}
@@ -1463,7 +1484,7 @@ export function ToastViewport({ placement = 'bottom-right', closeLabel = 'Dismis
             layout={jm.active ? 'position' : false}
             initial={jm.active ? { opacity: 0, y: offset } : false}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: offset, transition: { duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] } }}
+            exit={{ opacity: 0, y: offset, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
             transition={jm.spring('fluid')}
             data-toast-id={id} data-tone={tone} className="j-toast-item j-toast-card">
             <div className="j-toast-body">
@@ -1751,6 +1772,7 @@ const AccordionItemContext = createContext<{
   id: string; value: string; expanded: boolean; disabled: boolean;
 } | null>(null);
 function AccordionRoot(options: AccordionProps) {
+  const { active } = useJuiceMotion();
   const { type = 'single', value, defaultValue, onValueChange, collapsible = false, disabled = false,
     onKeyDown, style, ...props } = options;
   const [current, change] = useControllableState<string | string[]>({
@@ -1771,9 +1793,11 @@ function AccordionRoot(options: AccordionProps) {
   return (
     <AccordionContext.Provider value={{ expanded, toggle, locked, disabled }}>
       <div
+        {...pressEvents}
+        data-animate={active ? undefined : 'off'}
         {...props}
         data-accordion-root=""
-        style={{ display: 'grid', gap: 4, ...style }}
+        style={{ display: 'grid', gap: 'var(--juice-space-4)', ...style }}
         onKeyDown={chainEvent(onKeyDown, event => {
           const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-accordion-trigger]:not(:disabled)'))
             .filter(node => node.closest('[data-accordion-root]') === event.currentTarget);
@@ -1796,7 +1820,7 @@ function AccordionItem({ value, disabled = false, className, ...props }: DivProp
 function AccordionHeader({ style, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return <h3 {...props} style={{ margin: 0, ...style }} />;
 }
-function AccordionTrigger({ onClick, className, disabled, ...props }: ButtonProps) {
+function AccordionTrigger({ onClick, className, disabled, children, ...props }: ButtonProps) {
   const root = useSlot(AccordionContext, 'Accordion.Trigger');
   const item = useSlot(AccordionItemContext, 'Accordion.Trigger');
   return (
@@ -1811,27 +1835,38 @@ function AccordionTrigger({ onClick, className, disabled, ...props }: ButtonProp
       aria-disabled={disabled || item.disabled || (item.expanded && root.locked) || undefined}
       className={clsx('j-acc-trigger', className)}
       onClick={chainEvent(onClick, () => root.toggle(item.value))}
-    />
+    >
+      {children}
+      {(typeof children === 'string' || typeof children === 'number') && (
+        <span className="j-acc-caret" aria-hidden="true"><ChevronDown className="j-reveal-arrow" size={18} /></span>
+      )}
+    </button>
   );
 }
 function AccordionPanel({ className, children, style, ...props }: DivProps) {
   const item = useSlot(AccordionItemContext, 'Accordion.Panel');
-  const jm = useJuiceMotion();
+  const panel = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    const node = panel.current;
+    if (!item.expanded && node?.contains(node.ownerDocument.activeElement)) {
+      node.ownerDocument.getElementById(item.id + '-trigger')?.focus({ preventScroll: true });
+    }
+  }, [item.expanded, item.id]);
   return (
-    <jm.adapter.div
+    <div
       {...props}
+      ref={panel}
       id={item.id + '-panel'}
       role="region"
       aria-labelledby={item.id + '-trigger'}
       aria-hidden={!item.expanded}
       inert={item.expanded ? undefined : inertValue}
-      initial={false}
-      animate={{ height: item.expanded ? 'auto' : 0, opacity: item.expanded ? 1 : 0 }}
-      transition={jm.spring('fluid')}
-      style={{ overflow: 'hidden', ...style }}
+      className="j-reveal"
+      data-open={item.expanded}
+      style={style}
     >
-      <div className={clsx('j-acc-body', className)}>{children}</div>
-    </jm.adapter.div>
+      <div><div className={clsx('j-acc-body', className)}>{children}</div></div>
+    </div>
   );
 }
 export const Accordion = { Root: AccordionRoot, Item: AccordionItem, Header: AccordionHeader, Trigger: AccordionTrigger, Panel: AccordionPanel };

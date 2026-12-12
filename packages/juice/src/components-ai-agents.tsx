@@ -18,7 +18,8 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
-import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion, useIsomorphicLayoutEffect } from './behaviors.tsx';
+import { pressEvents } from './press.ts';
 import { clsx } from 'clsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
 
@@ -63,13 +64,15 @@ export type ToolApprovalGateProps = {
   defaultMode?: ApprovalMode;
   onModeChange?: (mode: ApprovalMode) => void;
   onDecision?: (payload: ToolApprovalDecision) => void;
+  /** Only enable for a local simulation. Authorize real operations on the server. */
+  allowAgentDecision?: boolean;
 };
 
 export function ToolApprovalGate({
-  id, className, tool = 'db.migrate', command = 'ALTER TABLE users DROP COLUMN legacy_token;',
-  risk = 'High Risk', title = 'Tool Approval',
+  id, className, tool = 'reports.export', command = 'Export the weekly usage report as a CSV file.',
+  risk = 'Workspace data', title = 'Tool Approval',
   status: controlledStatus, defaultStatus = 'pending', onStatusChange,
-  mode: controlledMode, defaultMode = 'dry-run', onModeChange, onDecision,
+  mode: controlledMode, defaultMode = 'dry-run', onModeChange, onDecision, allowAgentDecision = false,
 }: ToolApprovalGateProps = {}) {
   const instanceId = useId();
   const gateId = id ?? `tool-approval-gate-${instanceId}`;
@@ -83,8 +86,18 @@ export function ToolApprovalGate({
     value: controlledMode, defaultValue: defaultMode, onChange: onModeChange,
   });
 
+  const approveButton = useRef<HTMLButtonElement>(null);
+  const resetButton = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (moveFocus.current) {
+      (status === 'pending' ? approveButton : resetButton).current?.focus({ preventScroll: true });
+      moveFocus.current = false;
+    }
+  }, [status]);
+
   const decide = (next: 'approved' | 'denied') => {
-    if (status !== 'pending') return;
+    if (status !== 'pending') return false;
     playSound(next === 'approved' ? 'paid' : 'deny');
     setStatus(next);
     onDecision?.({ decision: next, mode });
@@ -100,12 +113,12 @@ export function ToolApprovalGate({
   useJuiceAgentNode(
     gateId,
     'ToolApprovalGate',
-    { status, mode, tool, command, risk, title },
-    { approve, deny, reset },
+    { status, mode, tool },
+    allowAgentDecision ? { approve, deny, reset } : {},
   );
 
   return (
-    <div id={gateId} className={clsx('j-slab j-ai-card', className)}>
+    <div id={gateId} {...pressEvents} data-animate={motion.active ? undefined : 'off'} className={clsx('j-slab j-ai-card', className)}>
       <div className="j-ai-header">
         <span className="j-ai-title"><ShieldAlert size={14} aria-hidden="true" /> {title}</span>
         <Badge tone="warn">{risk}</Badge>
@@ -117,12 +130,12 @@ export function ToolApprovalGate({
       <div style={{ minHeight: 74, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
         {status === 'pending' ? (
           <>
-            <SegmentedControl options={APPROVAL_MODES} value={mode} onChange={setMode} />
+            <SegmentedControl role="group" aria-label="Execution mode" options={APPROVAL_MODES} value={mode} onChange={setMode} />
             <div style={actions}>
-              <button type="button" className="j-ai-pill-btn" data-primary="true" onClick={approve}>
+              <button type="button" className="j-ai-pill-btn" data-primary="true" ref={approveButton} onClick={() => { moveFocus.current = true; approve(); }}>
                 <Check size={13} aria-hidden="true" /> Approve
               </button>
-              <button type="button" className="j-ai-pill-btn" onClick={deny}>
+              <button type="button" className="j-ai-pill-btn" onClick={() => { moveFocus.current = true; deny(); }}>
                 <X size={13} aria-hidden="true" /> Deny
               </button>
             </div>
@@ -135,7 +148,7 @@ export function ToolApprovalGate({
                 {status === 'approved' ? `Approved · ${mode === 'dry-run' ? 'Dry run' : 'Full execute'}` : 'Denied'}
               </Badge>
             </Feedback>
-            <button type="button" className="j-ai-pill-btn" onClick={reset}>
+            <button type="button" className="j-ai-pill-btn" ref={resetButton} onClick={() => { moveFocus.current = true; reset(); }}>
               <Undo2 size={13} aria-hidden="true" /> Reset
             </button>
           </div>
@@ -200,7 +213,7 @@ export function SubagentSwarmBoard({ id = 'subagent-swarm-board' }: { id?: strin
   });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Cpu size={14} aria-hidden="true" /> Subagent Swarm</span>
         <span className="j-ai-sub" style={inline}>
@@ -223,7 +236,7 @@ export function SubagentSwarmBoard({ id = 'subagent-swarm-board' }: { id?: strin
             aria-pressed={selected}
             onClick={() => selectWorker(worker.id)}
             style={{
-              border: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit', fontFamily: 'inherit',
+              border: 0, cursor: 'pointer', color: 'inherit', fontFamily: 'inherit',
               backgroundColor: selected ? 'var(--juice-w12)' : undefined,
             }}
           >
@@ -231,9 +244,9 @@ export function SubagentSwarmBoard({ id = 'subagent-swarm-board' }: { id?: strin
               <strong>{worker.name}</strong>
               <span className="j-ai-sub" style={{ display: 'block' }}>{worker.role}</span>
             </span>
-            <span className="j-ai-sub" style={{ textAlign: 'right', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-              {worker.progress}% · {worker.tokens.toLocaleString('en-US')} tokens
-              <span style={{ display: 'block' }}>{worker.status === 'done' ? 'Done' : 'Working'}</span>
+            <span className="j-ai-sub j-ai-worker-data">
+              {worker.progress}% <span>{worker.tokens.toLocaleString('en-US')} tokens</span>
+              <span>{worker.status === 'done' ? 'Done' : 'Working'}</span>
             </span>
             <ChevronRight size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
           </button>
@@ -264,6 +277,14 @@ const PLAN_STEPS = [
 export function AgentPlanChecklist({ id = 'agent-plan-checklist' }: { id?: string } = {}) {
   const { playSound } = useJuice();
   const [checked, setChecked] = useState(() => PLAN_STEPS.map(() => false));
+  const advance = useRef<HTMLButtonElement>(null);
+  const reset = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    (advance.current ?? reset.current)?.focus({ preventScroll: true });
+  }, [checked]);
   const firstIncomplete = checked.indexOf(false);
   const activeStep = firstIncomplete === -1 ? PLAN_STEPS.length : firstIncomplete;
   const progress = checked.filter(Boolean).length * 100 / PLAN_STEPS.length;
@@ -294,7 +315,7 @@ export function AgentPlanChecklist({ id = 'agent-plan-checklist' }: { id?: strin
   });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Layers size={14} aria-hidden="true" /> Agent Plan</span>
         <Badge aria-hidden="true"><RollingNumber value={progress} suffix="%" /></Badge>
@@ -325,12 +346,14 @@ export function AgentPlanChecklist({ id = 'agent-plan-checklist' }: { id?: strin
       ))}
       <div style={actions}>
         {activeStep < PLAN_STEPS.length && (
-          <button type="button" className="j-ai-pill-btn" data-primary="true" onClick={advanceStep}>
+          <button type="button" ref={advance} className="j-ai-pill-btn" data-primary="true"
+            onClick={() => { focusNext.current = true; advanceStep(); }}>
             <ChevronRight size={13} aria-hidden="true" /> Advance Next Step
           </button>
         )}
         {progress > 0 && (
-          <button type="button" className="j-ai-pill-btn" onClick={resetPlan}>Reset</button>
+          <button type="button" ref={reset} className="j-ai-pill-btn"
+            onClick={() => { focusNext.current = true; resetPlan(); }}>Reset</button>
         )}
       </div>
     </div>
@@ -390,10 +413,10 @@ export function ArtifactCanvas({ id = 'artifact-canvas' }: { id?: string } = {})
   useJuiceAgentNode(id, 'ArtifactCanvas', { view, version, runs }, { setView, setVersion });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><FileCode2 size={14} aria-hidden="true" /> AgentWorkflow.tsx</span>
-        <div role="group" aria-label="Artifact version" style={actions}>
+        <div role="group" aria-label="Artifact version" className="j-ai-revisions">
           {ARTIFACT_VERSIONS.map((entry) => (
             <button
               key={entry}
@@ -403,7 +426,7 @@ export function ArtifactCanvas({ id = 'artifact-canvas' }: { id?: string } = {})
               data-active={version === entry}
               onClick={() => setVersion(entry)}
             >
-              {entry}
+              <span>{entry}</span>
             </button>
           ))}
         </div>
@@ -413,8 +436,8 @@ export function ArtifactCanvas({ id = 'artifact-canvas' }: { id?: string } = {})
         <div className="j-ai-surface">
           <span className="j-ai-sub">{metric.label}</span>
           <div style={{ ...inline, justifyContent: 'space-between' }}>
-            <strong aria-label={String(runs)} style={{ fontSize: 24 }}>
-              <span aria-hidden="true"><RollingNumber value={runs} /></span>
+            <strong style={{ fontSize: 24 }} aria-live="polite" aria-atomic="true">
+              <RollingNumber value={runs} />
             </strong>
             <button
               type="button"
@@ -436,14 +459,14 @@ export function ArtifactCanvas({ id = 'artifact-canvas' }: { id?: string } = {})
         <div className="j-ai-grid-2" aria-label="Changes from v1 to v2">
           <div className="j-ai-col">
             <span className="j-ai-sub">v1 · Removed</span>
-            <div className="j-ai-mono-box" style={{ padding: 0, color: 'var(--juice-danger)' }}>
+            <div className="j-ai-mono-box" style={{ padding: 0, color: 'var(--juice-danger-ink)' }}>
               <code>- useState({ARTIFACT_METRICS.v1.value})</code>
               <code>- {ARTIFACT_METRICS.v1.label}</code>
             </div>
           </div>
           <div className="j-ai-col">
             <span className="j-ai-sub">v2 · Added</span>
-            <div className="j-ai-mono-box" style={{ padding: 0, color: 'var(--juice-ok)' }}>
+            <div className="j-ai-mono-box" style={{ padding: 0, color: 'var(--juice-ok-ink)' }}>
               <code>+ useState({ARTIFACT_METRICS.v2.value})</code>
               <code>+ {ARTIFACT_METRICS.v2.label}</code>
             </div>
@@ -471,6 +494,8 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
   const { playSound } = useJuice();
   const [memories, setMemories] = useState(INITIAL_MEMORIES);
   const [draft, setDraft] = useState('');
+  const motion = useJuiceMotion();
+  const input = useRef<HTMLInputElement>(null);
   const nextMemoryId = useRef(INITIAL_MEMORIES.length + 1);
   const orderedMemories = [...memories].sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
@@ -492,6 +517,13 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
     )));
   };
   const removeMemory = (memoryId: string) => {
+    const field = input.current;
+    const focused = field?.ownerDocument.activeElement;
+    const row = focused?.closest<HTMLElement>('[data-memory]');
+    if (field && row?.dataset.memory === memoryId && row.parentElement === field.form?.parentElement) {
+      const neighbor = row.nextElementSibling?.matches('[data-memory]') ? row.nextElementSibling : row.previousElementSibling;
+      (neighbor?.querySelector<HTMLButtonElement>('button[aria-pressed]') ?? field).focus({ preventScroll: true });
+    }
     playSound('drop');
     setMemories((previous) => previous.filter((memory) => memory.id !== memoryId));
   };
@@ -507,13 +539,14 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
   });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Bookmark size={14} aria-hidden="true" /> Agent Memory</span>
         <Badge>{memories.filter((memory) => memory.pinned).length} pinned</Badge>
       </div>
       {orderedMemories.map((memory) => (
-        <div key={memory.id} className="j-ai-row">
+        <motion.adapter.div key={memory.id} data-memory={memory.id} className="j-ai-row j-ai-memory"
+          layout={motion.active ? 'position' : false} transition={motion.spring('fluid', { bounded: true })}>
           <span style={{ overflowWrap: 'anywhere' }}>{memory.text}</span>
           <div style={inline}>
             <button
@@ -537,7 +570,7 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
               <Trash2 size={12} aria-hidden="true" />
             </button>
           </div>
-        </div>
+        </motion.adapter.div>
       ))}
       {memories.length === 0 && <div className="j-ai-surface j-ai-sub">No saved rules.</div>}
       <form
@@ -546,11 +579,13 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
           event.preventDefault();
           addMemory(draft);
           setDraft('');
+          input.current?.focus();
         }}
       >
         <input
           type="text"
           className="j-ai-row"
+          ref={input}
           aria-label="New memory rule"
           placeholder="Write a rule"
           value={draft}
@@ -574,7 +609,8 @@ const TEST_COMMAND = 'pnpm --filter @juice-ui/vue test';
 const TEST_DURATION_MS = 118;
 
 export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: string } = {}) {
-  const { animate, playSound } = useJuice();
+  const { playSound } = useJuice();
+  const { active: animate } = useJuiceMotion();
   const [run, setRun] = useState<{ status: TerminalStatus; attempt: number }>({ status: 'running', attempt: 0 });
   const { status, attempt } = run;
   const exitCode = status === 'running' ? null : status === 'passed' ? 0 : 1;
@@ -612,7 +648,7 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
   });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Terminal size={14} aria-hidden="true" /> Terminal Stream</span>
         {exitCode === null ? (
@@ -627,9 +663,9 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
           </span>
         )}
       </div>
-      <div className="j-ai-mono-box" role="log">
+      <div className="j-ai-mono-box" role="log" data-result={status}>
         <strong>$ {TEST_COMMAND}</strong>
-        {lines.map((line) => <span key={line}>{line}</span>)}
+        {lines.map((line) => <span key={line} className="j-ai-swap">{line}</span>)}
       </div>
       <div style={actions}>
         <button type="button" className="j-ai-pill-btn" onClick={runPass}>Pass</button>
@@ -685,7 +721,7 @@ export function RateLimitBanner({ id = 'rate-limit-banner' }: { id?: string } = 
   });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Clock size={14} aria-hidden="true" /> Model Fallback</span>
         <Badge tone={status === 'limited' ? 'warn' : 'neutral'}>
@@ -752,12 +788,10 @@ export function McpServerRoster({ id = 'mcp-server-roster' }: { id?: string } = 
   useJuiceAgentNode(id, 'McpServerRoster', { servers, activeTools }, { toggleServer, enableAll });
 
   return (
-    <div id={id} className="j-slab j-ai-card">
+    <div id={id} {...pressEvents} className="j-slab j-ai-card">
       <div className="j-ai-header">
         <span className="j-ai-title"><Server size={14} aria-hidden="true" /> MCP Servers</span>
-        <Badge aria-label={`${activeTools} active tools`}>
-          <span aria-hidden="true"><RollingNumber value={activeTools} /> active tools</span>
-        </Badge>
+        <Badge role="status"><RollingNumber value={activeTools} /> active tools</Badge>
       </div>
       {servers.map((server) => (
         <div key={server.name} className="j-ai-row">

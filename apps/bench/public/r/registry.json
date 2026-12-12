@@ -53,6 +53,11 @@
           "type": "registry:lib"
         },
         {
+          "path": "components/juice/internal/motion-tokens.ts",
+          "target": "components/juice/internal/motion-tokens.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "components/juice/internal/sound.ts",
           "target": "components/juice/internal/sound.ts",
           "type": "registry:lib"
@@ -60,6 +65,21 @@
         {
           "path": "components/juice/internal/bridge.ts",
           "target": "components/juice/internal/bridge.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/track.ts",
+          "target": "components/juice/internal/track.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/press.ts",
+          "target": "components/juice/internal/press.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/react-compat.ts",
+          "target": "components/juice/internal/react-compat.ts",
           "type": "registry:lib"
         }
       ]
@@ -171,6 +191,22 @@
         {
           "path": "components/juice/switch.tsx",
           "target": "components/juice/switch.tsx",
+          "type": "registry:component"
+        }
+      ]
+    },
+    {
+      "name": "segmented-control",
+      "type": "registry:component",
+      "title": "Segmented Control",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
+      ],
+      "dependencies": [],
+      "files": [
+        {
+          "path": "components/juice/segmented-control.tsx",
+          "target": "components/juice/segmented-control.tsx",
           "type": "registry:component"
         }
       ]
@@ -310,37 +346,12 @@
       ]
     },
     {
-      "name": "toast-stack",
-      "type": "registry:component",
-      "title": "ToastStack",
-      "registryDependencies": [
-        "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json"
-      ],
-      "dependencies": [
-        "lucide-react"
-      ],
-      "files": [
-        {
-          "path": "components/juice/toast-stack.tsx",
-          "target": "components/juice/toast-stack.tsx",
-          "type": "registry:component"
-        },
-        {
-          "path": "components/juice/styles/toast-stack.css",
-          "target": "components/juice/styles/toast-stack.css",
-          "type": "registry:style"
-        }
-      ]
-    },
-    {
       "name": "thinking-morph",
       "type": "registry:component",
       "title": "ThinkingMorph",
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-core.json"
       ],
       "dependencies": [
         "lucide-react"
@@ -456,7 +467,8 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
         "clsx",
@@ -481,7 +493,8 @@
       "title": "SiteFooter",
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json"
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
         "clsx",
@@ -630,32 +643,6 @@
       ]
     },
     {
-      "name": "notification-center",
-      "type": "registry:component",
-      "title": "NotificationCenter",
-      "registryDependencies": [
-        "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json",
-        "https://juice.tokenroll.ai/r/button.json"
-      ],
-      "dependencies": [
-        "lucide-react"
-      ],
-      "files": [
-        {
-          "path": "components/juice/notification-center.tsx",
-          "target": "components/juice/notification-center.tsx",
-          "type": "registry:component"
-        },
-        {
-          "path": "components/juice/styles/notification-center.css",
-          "target": "components/juice/styles/notification-center.css",
-          "type": "registry:style"
-        }
-      ]
-    },
-    {
       "name": "beam-card",
       "type": "registry:component",
       "title": "BeamCard",
@@ -776,6 +763,432 @@
         {
           "path": "components/juice/styles/app-patterns.css",
           "target": "components/juice/styles/app-patterns.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "toast-stack",
+      "type": "registry:component",
+      "title": "ToastStack",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/toast-stack.tsx",
+          "target": "components/juice/toast-stack.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/toast-queue.ts",
+          "target": "components/juice/internal/toast-queue.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/toast-stack.css",
+          "target": "components/juice/styles/toast-stack.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "swipe-card",
+      "type": "registry:component",
+      "title": "SwipeCard",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/swipe-card.tsx",
+          "target": "components/juice/swipe-card.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/swipe.ts",
+          "target": "components/juice/internal/swipe.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/swipe-card.css",
+          "target": "components/juice/styles/swipe-card.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "composer",
+      "type": "registry:component",
+      "title": "Composer",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/composer.tsx",
+          "target": "components/juice/composer.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/composer.css",
+          "target": "components/juice/styles/composer.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "quick-actions",
+      "type": "registry:component",
+      "title": "QuickActions",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/quick-actions.tsx",
+          "target": "components/juice/quick-actions.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/quick-actions.ts",
+          "target": "components/juice/internal/quick-actions.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/quick-actions.css",
+          "target": "components/juice/styles/quick-actions.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "streaming-text",
+      "type": "registry:component",
+      "title": "StreamingText",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json"
+      ],
+      "dependencies": [
+        "clsx"
+      ],
+      "files": [
+        {
+          "path": "components/juice/streaming-text.tsx",
+          "target": "components/juice/streaming-text.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/streaming.ts",
+          "target": "components/juice/internal/streaming.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/streaming-text.css",
+          "target": "components/juice/styles/streaming-text.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "duration-picker",
+      "type": "registry:component",
+      "title": "WheelPicker",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json"
+      ],
+      "dependencies": [
+        "clsx"
+      ],
+      "files": [
+        {
+          "path": "components/juice/duration-picker.tsx",
+          "target": "components/juice/duration-picker.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/wheel.ts",
+          "target": "components/juice/internal/wheel.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/duration-picker.css",
+          "target": "components/juice/styles/duration-picker.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "notification-center",
+      "type": "registry:component",
+      "title": "NotificationCenter",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react",
+        "motion"
+      ],
+      "files": [
+        {
+          "path": "components/juice/notification-center.tsx",
+          "target": "components/juice/notification-center.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/inbox.ts",
+          "target": "components/juice/internal/inbox.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/notification-center.css",
+          "target": "components/juice/styles/notification-center.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "release-actions",
+      "type": "registry:component",
+      "title": "ReactionButton",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/release-actions.tsx",
+          "target": "components/juice/release-actions.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/feedback.ts",
+          "target": "components/juice/internal/feedback.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/release-actions.css",
+          "target": "components/juice/styles/release-actions.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "agent-run",
+      "type": "registry:component",
+      "title": "AgentRun",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/agent-run.tsx",
+          "target": "components/juice/agent-run.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/auto-height.ts",
+          "target": "components/juice/internal/auto-height.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/agent-run.css",
+          "target": "components/juice/styles/agent-run.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "analytics",
+      "type": "registry:component",
+      "title": "MetricCard",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/analytics.tsx",
+          "target": "components/juice/analytics.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/trends.ts",
+          "target": "components/juice/internal/trends.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/analytics.css",
+          "target": "components/juice/styles/analytics.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "reading",
+      "type": "registry:component",
+      "title": "Prose",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/reading.tsx",
+          "target": "components/juice/reading.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/reading.css",
+          "target": "components/juice/styles/reading.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "resource-table",
+      "type": "registry:component",
+      "title": "ResourceTable",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/resource-table.tsx",
+          "target": "components/juice/resource-table.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/resource-table.css",
+          "target": "components/juice/styles/resource-table.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "settings",
+      "type": "registry:component",
+      "title": "ErrorSummary",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/settings.tsx",
+          "target": "components/juice/settings.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/settings.css",
+          "target": "components/juice/styles/settings.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "change-review",
+      "type": "registry:component",
+      "title": "ChangeReview",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/change-review.tsx",
+          "target": "components/juice/change-review.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/change-review.css",
+          "target": "components/juice/styles/change-review.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "weekly-briefing",
+      "type": "registry:style",
+      "title": "Weekly briefing",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json"
+      ],
+      "dependencies": [],
+      "files": [
+        {
+          "path": "components/juice/styles/weekly-briefing.css",
+          "target": "components/juice/styles/weekly-briefing.css",
           "type": "registry:style"
         }
       ]

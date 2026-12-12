@@ -1,11 +1,9 @@
 "use client";
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Archive,
   Bold,
   Calendar,
   Check,
-  ChevronDown,
   ChevronRight,
   Code,
   Database,
@@ -14,13 +12,14 @@ import {
   FileCode2,
   Folder,
   FolderOpen,
-  GitBranch,
   Link2,
   Play,
   Plus,
   RefreshCw,
   Scissors,
-  Trash2,
+  Square,
+  Volume2,
+  VolumeX,
   Undo2,
   X,
 } from 'lucide-react';
@@ -32,6 +31,10 @@ import {
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
+import { Button, IconButton } from './button.tsx';
+import { pressEvents } from './press.ts';
+import { inertValue } from './react-compat.ts';
+import { DualRangeSlider } from './components-radix-primitives.tsx';
 import { Sheet } from './components-composable.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
 
@@ -85,9 +88,9 @@ export function OtpField({
   useJuiceAgentNode(
     id,
     'OtpField',
-    { code, isComplete },
+    { length: code.length, isComplete },
     {
-      fill: (v?: string) => fillDemoCode(v ?? '428910'),
+      fill: (v?: unknown) => v === undefined || typeof v === 'string' ? fillDemoCode(v) : false,
       clear: () => {
         playSound('tap');
         setCode('');
@@ -99,8 +102,8 @@ export function OtpField({
     <div id={id} className="j-slab j-otp-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.01em' }}>2FA Security Code</div>
-          <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>Sent to device · Auto-verifies on 6th digit</div>
+          <div style={{ font: 'var(--juice-type-item)', letterSpacing: '-0.016em' }}>2FA Security Code</div>
+          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>Enter all six digits to verify.</div>
         </div>
         <Badge tone={isComplete ? 'ok' : 'neutral'}>{isComplete ? 'Verified' : `${code.length}/6`}</Badge>
       </div>
@@ -162,41 +165,43 @@ export function OtpField({
 }
 
 // ---------------------------------------------------------------------------
-// 14. PassStrength (PassReveal — Optical Blur Mask & Live Entropy Meter)
+// 14. PassStrength (Native Password Reveal & Live Rule Checklist)
 // ---------------------------------------------------------------------------
 
 export function PassStrength({
   id = 'pass-strength',
-  value: controlledValue,
+  value,
   defaultValue = 'Juice#Craft2026!',
+  onChange,
   revealed: controlledRevealed,
   defaultRevealed = false,
+  onRevealedChange,
 }: {
   id?: string;
   value?: string;
   defaultValue?: string;
+  onChange?: (value: string) => void;
   revealed?: boolean;
   defaultRevealed?: boolean;
+  onRevealedChange?: (revealed: boolean) => void;
 }) {
   const { playSound } = useJuice();
-  const [val, setVal] = useControllableState({
-    value: controlledValue,
-    defaultValue,
-  });
+  const [val, setVal] = useControllableState({ value, defaultValue, onChange });
   const [revealed, setRevealed] = useControllableState({
     value: controlledRevealed,
     defaultValue: defaultRevealed,
+    onChange: onRevealedChange,
   });
 
-  const checks = useMemo(() => {
-    const len = val.length >= 10;
-    const upper = /[A-Z]/.test(val) && /[a-z]/.test(val);
-    const num = /\d/.test(val);
-    const sym = /[^A-Za-z0-9]/.test(val);
-    const score = [len, upper, num, sym].filter(Boolean).length;
-    return { len, upper, num, sym, score };
-  }, [val]);
-
+  const length = Array.from(val).length;
+  const rules = [
+    { label: '10+ characters', met: length >= 10 },
+    { label: 'Mixed case', met: /[A-Z]/.test(val) && /[a-z]/.test(val) },
+    { label: 'Number', met: /\d/.test(val) },
+    { label: 'Symbol', met: /[^\p{L}\p{N}\s]/u.test(val) },
+  ];
+  const score = rules.filter((rule) => rule.met).length;
+  const tone = score === rules.length ? 'ok' : score >= 2 ? 'warn' : 'neutral';
   const toggleReveal = () => {
     playSound('pop');
     setRevealed((r) => !r);
@@ -205,72 +210,64 @@ export function PassStrength({
   useJuiceAgentNode(
     id,
     'PassStrength',
-    { length: val.length, score: checks.score, revealed },
+    { length, score, revealed },
     {
       toggleReveal,
-      setPassword: (next: string) => setVal(String(next)),
+      setPassword: (next: unknown) => typeof next === 'string' && setVal(next),
     },
   );
 
-  const barColor =
-    checks.score >= 4
-      ? 'var(--juice-ok)'
-      : checks.score >= 2
-        ? 'var(--juice-warn)'
-        : 'var(--juice-danger)';
-
   return (
     <div id={id} className="j-slab j-pass-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Vault Signing Key</span>
-        <Badge tone={checks.score === 4 ? 'ok' : checks.score >= 2 ? 'warn' : 'danger'}>
-          {checks.score === 4 ? 'Vault Grade' : checks.score >= 2 ? 'Moderate' : 'Weak'}
-        </Badge>
+      <div className="j-pass-heading">
+        <label htmlFor={`${id}-input`}>Signing key password</label>
+        <span role="status" dir="ltr">
+          <Badge tone={tone}>{score}/{rules.length} rules</Badge>
+        </span>
       </div>
-
       <div className="j-pass-input-wrap">
         <input
-          type="text"
-          aria-label="Signing key password"
+          id={`${id}-input`}
           className="j-pass-input"
-          data-masked={revealed ? 'false' : 'true'}
+          type={revealed ? 'text' : 'password'}
+          autoComplete="new-password"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-describedby={`${id}-rules`}
           value={val}
           onChange={(e) => setVal(e.target.value)}
         />
-        <button
-          type="button"
-          className="j-chip"
-          aria-label={revealed ? 'Blur password' : 'Unblur password'}
+        <Button
+          variant="ghost"
+          className="j-pass-toggle"
+          aria-controls={`${id}-input`}
+          aria-label={revealed ? 'Hide password' : 'Show password'}
           onClick={toggleReveal}
         >
-          {revealed ? <EyeOff size={13} /> : <Eye size={13} />}
-          <span>{revealed ? 'Blur' : 'Peek'}</span>
-        </button>
+          {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+          {revealed ? 'Hide' : 'Show'}
+        </Button>
       </div>
-
-      <div className="j-pass-bars" aria-hidden="true">
-        {[1, 2, 3, 4].map((level) => (
-          <div
-            key={level}
-            className="j-pass-bar"
-            style={{ background: checks.score >= level ? barColor : undefined }}
-          />
+      <div
+        className="j-pass-bars"
+        role="meter"
+        aria-label="Password rules met"
+        aria-valuemin={0}
+        aria-valuemax={rules.length}
+        aria-valuenow={score}
+        data-tone={tone}
+      >
+        {rules.map(({ label }, i) => <span key={label} data-filled={i < score} />)}
+      </div>
+      <ul className="j-pass-rules" id={`${id}-rules`}>
+        {rules.map(({ label, met }) => (
+          <li key={label} data-met={met}>
+            <span aria-hidden="true">{met && <Check size={12} strokeWidth={3} />}</span>
+            <bdi dir="ltr">{label}</bdi>
+            <span className="j-sr-only">{met ? ' met.' : ' required.'}</span>
+          </li>
         ))}
-      </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {[
-          { label: '10+ chars', ok: checks.len },
-          { label: 'Mixed case', ok: checks.upper },
-          { label: 'Number', ok: checks.num },
-          { label: 'Symbol', ok: checks.sym },
-        ].map((rule) => (
-          <Badge key={rule.label} tone={rule.ok ? 'ok' : 'neutral'}>
-            {rule.ok && <Check size={10} />}
-            <span>{rule.label}</span>
-          </Badge>
-        ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -327,10 +324,10 @@ export function TimeSlotPicker({
 
   return (
     <div id={id} className="j-slab j-slot-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 4px' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <div className="j-slab-heading">
+        <span>
           <Calendar size={14} />
-          <span>Design Review · Nov</span>
+          <span>Review · Nov</span>
         </span>
         <Badge tone={booked ? 'ok' : 'signal'}>{booked ? 'Booked' : `${day.toUpperCase()} ${slot}`}</Badge>
       </div>
@@ -350,8 +347,8 @@ export function TimeSlotPicker({
               setBooked(false);
             }}
           >
-            <span style={{ fontSize: 10.5, opacity: 0.7 }}>{d.day}</span>
-            <span style={{ fontSize: 13.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{d.date}</span>
+            <span>{d.day}</span>
+            <span>{d.date}</span>
           </button>
         ))}
       </div>
@@ -370,7 +367,7 @@ export function TimeSlotPicker({
             }}
           >
             <span>{s}</span>
-            <span style={{ fontSize: 10.5, opacity: 0.7 }}>PST</span>
+            <span>PST</span>
           </button>
         ))}
       </div>
@@ -378,7 +375,6 @@ export function TimeSlotPicker({
       <button
         type="button"
         className="j-state-btn"
-        style={{ height: 36, fontSize: 12.5 }}
         data-state={booked ? 'success' : 'idle'}
         onClick={() => {
           playSound(booked ? 'tap' : 'paid');
@@ -402,302 +398,196 @@ export function TimeSlotPicker({
 // 16. RadialDial (Rotary Arc Gauge & Hardware Detent Scrub Dial)
 // ---------------------------------------------------------------------------
 
+function clampDial(value: number) {
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : 0;
+}
+
 export function RadialDial({
   id = 'radial-dial',
-  value: controlledValue,
+  value,
   defaultValue = 68,
+  onChange,
 }: {
   id?: string;
   value?: number;
   defaultValue?: number;
+  onChange?: (value: number) => void;
 }) {
   const { playSound } = useJuice();
   const [val, setVal] = useControllableState({
-    value: controlledValue,
-    defaultValue,
+    value: value === undefined ? undefined : clampDial(value),
+    defaultValue: clampDial(defaultValue),
+    onChange,
   });
+  const [held, setHeld] = useState(false);
+  const drag = useRef<{
+    element: HTMLDivElement;
+    pointer: number;
+    start: number;
+    x: number;
+    y: number;
+    angle: number | null;
+  } | null>(null);
 
-  const scrub = useScrubDrag({
-    value: val,
-    min: 0,
-    max: 100,
-    step: 4,
-    onChange: setVal,
-    onScrubSound: () => playSound('tick'),
-  });
-
-  useJuiceAgentNode(id, 'RadialDial', { value: val }, { setValue: (v: number) => setVal(Number(v)) });
-
-  const radius = 38;
-  const circumference = 2 * Math.PI * radius;
-  const arcLength = circumference * 0.75; // 270 deg sweep
-  const dashOffset = arcLength - (val / 100) * arcLength;
-  const tone = val > 85 ? 'danger' : val > 65 ? 'warn' : 'ok';
-
-  return (
-    <div id={id} className="j-slab j-dial-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Context Window Pressure</span>
-        <Badge tone={tone}>{val > 85 ? 'Critical' : val > 65 ? 'Elevated' : 'Optimal'}</Badge>
-      </div>
-
-      <div
-        ref={(el) => {
-          scrub.trackRef.current = el;
-        }}
-        className="j-dial-stage"
-        aria-label="Context Window Pressure Dial"
-        {...scrub.scrubProps}
-      >
-        <svg width="96" height="96" viewBox="0 0 96 96" style={{ overflow: 'visible' }}>
-          <circle
-            cx="48"
-            cy="48"
-            r={radius}
-            fill="none"
-            stroke="var(--juice-w12)"
-            strokeWidth="8"
-            strokeDasharray={`${arcLength} ${circumference}`}
-            strokeLinecap="round"
-            transform="rotate(135 48 48)"
-          />
-          <circle
-            cx="48"
-            cy="48"
-            r={radius}
-            fill="none"
-            stroke={val > 85 ? 'var(--juice-danger)' : val > 65 ? 'var(--juice-warn)' : 'var(--fill-on)'}
-            strokeWidth="8"
-            strokeDasharray={`${arcLength} ${circumference}`}
-            strokeDashoffset={dashOffset}
-            strokeLinecap="round"
-            transform="rotate(135 48 48)"
-            style={{ transition: 'stroke-dashoffset 140ms var(--juice-out), stroke 180ms var(--juice-out)' }}
-          />
-          <text
-            x="48"
-            y="53"
-            textAnchor="middle"
-            fill="var(--fill-on)"
-            style={{ fontSize: 18, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}
-          >
-            {val}%
-          </text>
-        </svg>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 5, alignItems: 'flex-end', textAlign: 'right' }}>
-          <div style={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>
-            <RollingNumber value={Math.round(val * 1.28)} suffix="k" />
-          </div>
-          <div style={{ fontSize: 11.5, color: 'var(--juice-mute)', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-            of 128k · Drag dial
-          </div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {[32, 68, 92].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="j-chip"
-                style={{ height: 22, padding: '0 7px', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => {
-                  playSound('tick');
-                  setVal(preset);
-                }}
-              >
-                {preset}%
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 17. SwipeCard (UI SDK SwipeActions — Action Reveal & Optimistic Undo)
-// ---------------------------------------------------------------------------
-
-type SwipeItem = {
-  id: string;
-  title: string;
-  meta: string;
-  offset: number; // -72 = archive revealed, 0 = rest, +72 = approve revealed
-  status: 'pending' | 'approved' | 'archived';
-};
-
-export function SwipeCard({ id = 'swipe-card' }: { id?: string }) {
-  const { playSound } = useJuice();
-  const jm = useJuiceMotion();
-  const MotionDiv = jm.adapter?.div;
-  const [items, setItems] = useState<SwipeItem[]>([
-    { id: 'pr-1', title: 'feat(tokens): concentric 14px row ramp', meta: 'PR #412 · +84 -12', offset: 0, status: 'pending' },
-    { id: 'pr-2', title: 'fix(sound): Web Audio lowpass envelope', meta: 'PR #415 · +29 -4', offset: 0, status: 'pending' },
-  ]);
-
-  const setItemState = (itemId: string, patch: Partial<SwipeItem>) => {
-    setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it)));
+  const change = (raw: number) => {
+    const next = clampDial(raw);
+    if (next === val) return;
+    if (!drag.current || Math.floor(val / 5) !== Math.floor(next / 5)) playSound('tick');
+    setVal(next);
   };
 
-  useJuiceAgentNode(
-    id,
-    'SwipeCard',
-    { items: items.map((i) => ({ id: i.id, status: i.status, offset: i.offset })) },
-    {
-      peekApprove: () => {
-        playSound('swipe');
-        setItemState('pr-1', { offset: 78, status: 'pending' });
-      },
-      approveFirst: () => {
-        playSound('paid');
-        setItemState('pr-1', { offset: 0, status: 'approved' });
-      },
-      reset: () => {
-        playSound('tap');
-        setItems((prev) => prev.map((i) => ({ ...i, offset: 0, status: 'pending' })));
-      },
-    },
-  );
+  useJuiceAgentNode(id, 'RadialDial', { value: val }, {
+    setValue: (v: unknown) => typeof v === 'number' && Number.isFinite(v) && change(v),
+  });
 
+  // Start the sweep at the lower left. A grab in the centre uses relative
+  // movement, so pressing the number never sends the dial to a random angle.
+  const track = (e: React.PointerEvent<HTMLDivElement>, start = false) => {
+    const el = e.currentTarget;
+    if (start) {
+      if (drag.current || !e.isPrimary || e.button !== 0) return;
+      el.focus({ preventScroll: true });
+      el.setPointerCapture(e.pointerId);
+      setHeld(true);
+      drag.current = { element: el, pointer: e.pointerId, start: val, x: e.clientX, y: e.clientY, angle: null };
+    }
+    const d = drag.current;
+    if (d?.pointer !== e.pointerId) return;
+    // A browser can lose the release when a captured mouse leaves its window.
+    if (e.pointerType === 'mouse' && (!(e.buttons & 1) || e.clientX < 0 || e.clientY < 0 ||
+        e.clientX > window.innerWidth || e.clientY > window.innerHeight)) {
+      endDrag(el);
+      return;
+    }
+    const box = el.getBoundingClientRect();
+    const x = e.clientX - box.left - box.width / 2;
+    const y = e.clientY - box.top - box.height / 2;
+    if (!start && d.angle === null) {
+      change(d.start + ((e.clientX - d.x) - (e.clientY - d.y)) * 100 / box.width);
+      return;
+    }
+    if (Math.hypot(x, y) < box.width * 0.22) return;
+    const angle = (Math.atan2(y, x) * 180 / Math.PI - 135 + 360) % 360;
+    // Unwrap across the bottom gap. Dragging past either stop must not
+    // wrap to the other end, but reversing back into the arc works at once.
+    const previous = d.angle ?? 135;
+    d.angle = angle + 360 * Math.round((previous - angle) / 360);
+    // A rounded screen coordinate at an end tick can be nearly 2° off.
+    const degrees = start && d.angle < 2 ? 0 : start && d.angle > 268 ? 270 : d.angle;
+    change(degrees / 2.7);
+  };
+  const endDrag = (el: HTMLDivElement, pointer = drag.current?.pointer) => {
+    if (pointer === undefined || pointer !== drag.current?.pointer) return;
+    drag.current = null;
+    setHeld(false);
+    if (el.hasPointerCapture(pointer)) el.releasePointerCapture(pointer);
+  };
+  useEffect(() => {
+    if (!held) return;
+    const cancel = () => {
+      if (drag.current) endDrag(drag.current.element);
+    };
+    window.addEventListener('blur', cancel);
+    return () => window.removeEventListener('blur', cancel);
+  }, [held]);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const step = e.shiftKey ? 1 : 4;
+    let next: number;
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowUp': next = val + step; break;
+      case 'ArrowLeft': case 'ArrowDown': next = val - step; break;
+      case 'PageUp': next = val + 10; break;
+      case 'PageDown': next = val - 10; break;
+      case 'Home': next = 0; break;
+      case 'End': next = 100; break;
+      case 'Escape':
+        if (!drag.current) return;
+        next = drag.current.start;
+        e.stopPropagation();
+        break;
+      default: return;
+    }
+    e.preventDefault();
+    endDrag(e.currentTarget);
+    change(next);
+  };
+
+  const tone = val > 85 ? 'danger' : val > 65 ? 'warn' : 'ok';
+  const level = val > 85 ? 'Critical' : val > 65 ? 'Elevated' : 'Optimal';
+  const tokens = Math.round(val * 1.28);
   return (
-    <div id={id} className="j-slab j-swipe-card">
-      {items.map((item) => (
-        <div key={item.id} className="j-swipe-row-wrap">
-          <div className="j-swipe-under">
-            <button
-              type="button"
-              onClick={() => {
-                playSound('paid');
-                setItemState(item.id, { offset: 0, status: 'approved' });
-              }}
-              style={{
-                border: 0,
-                background: 'color-mix(in srgb, var(--juice-ok) 18%, var(--fill-slab))',
-                color: 'var(--juice-ok)',
-                borderRadius: 8,
-                padding: '4px 9px',
-                fontSize: 11.5,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playSound('drop');
-                setItemState(item.id, { offset: 0, status: 'archived' });
-              }}
-              style={{
-                border: 0,
-                background: 'color-mix(in srgb, var(--juice-danger) 18%, var(--fill-slab))',
-                color: 'var(--juice-danger)',
-                borderRadius: 8,
-                padding: '4px 9px',
-                fontSize: 11.5,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Archive
-            </button>
-          </div>
-
-          {(() => {
-            const surfaceBody = (
-              <>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {item.title}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--juice-mute)' }}>{item.meta}</div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                  {item.status === 'pending' ? (
-                    <>
-                      <button
-                        type="button"
-                        className="j-chip"
-                        style={{ height: 24, padding: '0 7px' }}
-                        aria-label="Reveal approve action"
-                        onClick={() => {
-                          playSound('swipe');
-                          setItemState(item.id, { offset: item.offset === 76 ? 0 : 76 });
-                        }}
-                      >
-                        <Check size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        className="j-chip"
-                        style={{ height: 24, padding: '0 7px' }}
-                        aria-label="Reveal archive action"
-                        onClick={() => {
-                          playSound('swipe');
-                          setItemState(item.id, { offset: item.offset === -76 ? 0 : -76 });
-                        }}
-                      >
-                        <Archive size={12} />
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="j-chip"
-                      style={{ height: 24, padding: '0 8px' }}
-                      onClick={() => {
-                        playSound('tap');
-                        setItemState(item.id, { status: 'pending', offset: 0 });
-                      }}
-                    >
-                      <Undo2 size={11} />
-                      <span>{item.status === 'approved' ? 'Merged · Undo' : 'Archived · Undo'}</span>
-                    </button>
-                  )}
-                </div>
-              </>
-            );
-            if (MotionDiv) {
-              return (
-                <MotionDiv
-                  className="j-swipe-surface"
-                  drag={item.status === 'pending' && jm.active ? 'x' : false}
-                  dragConstraints={{ left: -84, right: 84 }}
-                  dragElastic={0.25}
-                  animate={{ x: item.offset }}
-                  transition={jm.spring('tactile')}
-                  onDragEnd={(_: unknown, info: { offset: { x: number }; velocity: { x: number } }) => {
-                    const projected = info.offset.x + info.velocity.x * 0.12;
-                    if (projected > 40) {
-                      playSound('swipe');
-                      setItemState(item.id, { offset: 76 });
-                    } else if (projected < -40) {
-                      playSound('swipe');
-                      setItemState(item.id, { offset: -76 });
-                    } else {
-                      setItemState(item.id, { offset: 0 });
-                    }
-                  }}
-                  style={{ cursor: item.status === 'pending' ? 'grab' : 'default', transition: 'background-color 140ms var(--juice-out)' }}
-                >
-                  {surfaceBody}
-                </MotionDiv>
-              );
-            }
-            return (
-              <div className="j-swipe-surface" style={{ transform: `translateX(${item.offset}px)` }}>
-                {surfaceBody}
-              </div>
-            );
-          })()}
+    <div id={id} className="j-slab j-dial-card" data-tone={tone}>
+      <div className="j-dial-heading">
+        <span>Context window</span>
+        <Badge tone={tone}>{level}</Badge>
+      </div>
+      <div className="j-dial-well">
+        <div
+          className="j-dial-stage"
+          role="slider"
+          tabIndex={0}
+          dir="ltr"
+          aria-label="Context Window Pressure Dial"
+          aria-describedby={`${id}-hint`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={val}
+          aria-valuetext={`${val}%, ${tokens}k of 128k tokens, ${level}`}
+          data-held={held || undefined}
+          onPointerDown={(e) => track(e, true)}
+          onPointerMove={(e) => track(e)}
+          onPointerUp={(e) => endDrag(e.currentTarget, e.pointerId)}
+          onPointerCancel={(e) => endDrag(e.currentTarget, e.pointerId)}
+          onLostPointerCapture={(e) => endDrag(e.currentTarget, e.pointerId)}
+          onBlur={(e) => endDrag(e.currentTarget)}
+          onKeyDown={onKeyDown}
+        >
+          <svg
+            viewBox="0 0 112 112"
+            aria-hidden="true"
+            fill="none"
+            style={{ '--j-dial-value': val } as React.CSSProperties}
+          >
+            <g strokeWidth="8" strokeLinecap="round" transform="rotate(135 56 56)">
+              <circle cx="56" cy="56" r="42" pathLength="100" stroke="var(--juice-w12)" strokeDasharray="75 100" />
+              <circle cx="56" cy="56" r="42" pathLength="100" className="j-dial-fill" />
+            </g>
+            {Array.from({ length: 11 }, (_, i) => (
+              <path key={i} d="M105 56h3" stroke="var(--juice-mute)" transform={`rotate(${135 + i * 27} 56 56)`} />
+            ))}
+            <g className="j-dial-thumb">
+              <circle cx="98" cy="56" r="6" fill="var(--fill-slab)" stroke="var(--fill-on)" strokeWidth="2.5" />
+            </g>
+          </svg>
+          <span aria-hidden="true">{val}%</span>
         </div>
-      ))}
+        <div className="j-dial-readout">
+          <strong dir="ltr"><RollingNumber value={tokens} suffix="k" /></strong>
+          <span dir="ltr">of 128k tokens</span>
+          <span id={`${id}-hint`}>
+            Drag the dial<span className="j-sr-only"> or use the arrow keys. Hold Shift for steps of 1%.</span>
+          </span>
+        </div>
+      </div>
+      <div className="j-dial-presets" role="group" aria-label="Pressure presets">
+        {[32, 68, 92].map((preset) => (
+          <Button
+            key={preset}
+            variant="secondary"
+            pressed={preset === val}
+            onClick={() => change(preset)}
+          >
+            <bdi dir="ltr">{preset}%</bdi>
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }
+
+export { SwipeCard } from './components-swipe.tsx';
 
 // ---------------------------------------------------------------------------
 // 18. SelectionToolbar (FormatBar — Floating Contextual Toolbar Morph)
@@ -708,125 +598,123 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
   const [formats, setFormats] = useState<string[]>(['bold']);
   const [aiMode, setAiMode] = useState(false);
   const [text, setText] = useState('Concentric tokens replace 1px borders with color-mix ramps.');
+  const [previous, setPrevious] = useState<{ text: string; formats: string[] } | null>(null);
+  const [active, setActive] = useState('bold');
+  const bar = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
+  const concise = 'Use color-mix instead of borders.';
+  const css = 'background: color-mix(in oklab, var(--fill-on) 6%, var(--fill-slab));';
 
+  const focus = (tool: string) => {
+    bar.current?.querySelector<HTMLButtonElement>(`[data-tool="${tool}"]`)?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    focus(active);
+  }, [active, aiMode]);
+
+  const switchMode = (open: boolean) => {
+    restoreFocus.current = !!bar.current?.contains(document.activeElement);
+    setAiMode(open);
+    setActive(open ? (text === concise ? 'css' : 'tighten') : 'rewrite');
+  };
   const toggleFormat = (fmt: string) => {
+    if (!['bold', 'code', 'link'].includes(fmt)) return false;
     playSound('tap');
     setFormats((prev) => (prev.includes(fmt) ? prev.filter((f) => f !== fmt) : [...prev, fmt]));
   };
-
-  const applyAiPolish = () => {
-    playSound('paid');
-    setText('Zero-border surfaces derive 6 tonal steps directly from --fill-on and --fill-slab.');
-    setAiMode(false);
+  const openAi = () => {
+    playSound('pop');
+    switchMode(true);
   };
+  const rewrite = (next: string) => {
+    if (text !== next) {
+      setPrevious({ text, formats });
+      setText(next);
+      if (next === css) setFormats(['code']);
+      playSound('paid');
+    }
+    switchMode(false);
+  };
+  const undo = () => {
+    if (!previous) return false;
+    playSound('tap');
+    setText(previous.text);
+    setFormats(previous.formats);
+    setPrevious(null);
+    switchMode(false);
+  };
+  const applyAiPolish = () => rewrite(concise);
+  useJuiceAgentNode(id, 'SelectionToolbar', { formats, aiMode, text }, {
+    toggleFormat, openAi, applyAiPolish, undoRewrite: undo,
+  });
 
-  useJuiceAgentNode(
-    id,
-    'SelectionToolbar',
-    { formats, aiMode, text },
-    {
-      toggleFormat: (f: string) => toggleFormat(String(f)),
-      openAi: () => {
-        playSound('pop');
-        setAiMode(true);
-      },
-      applyAiPolish,
-    },
-  );
+  const tools = aiMode ? [
+    { key: 'tighten', label: 'Tighten copy', Icon: Scissors, run: applyAiPolish, hidden: text === concise },
+    { key: 'css', label: 'To CSS', Icon: Code, run: () => rewrite(css), hidden: text === css },
+    { key: 'close', label: 'Close rewrite', Icon: X, run: () => switchMode(false) },
+  ] : [
+    { key: 'bold', label: 'Bold', Icon: Bold, run: () => toggleFormat('bold') },
+    { key: 'code', label: 'Code', Icon: Code, run: () => toggleFormat('code') },
+    { key: 'link', label: 'Link', Icon: Link2, run: () => toggleFormat('link') },
+    { key: 'undo', label: 'Undo rewrite', Icon: Undo2, run: undo, hidden: !previous },
+    { key: 'rewrite', label: 'Rewrite', Icon: Scissors, run: openAi },
+  ];
+  const visible = tools.filter((tool) => !tool.hidden);
+  const roving = useRovingFocus({
+    items: visible.map((tool) => tool.key),
+    active,
+    orientation: 'horizontal',
+    onSelect: focus,
+  });
+
+  let content: React.ReactNode = formats.includes('code') ? <code>{text}</code> : text;
+  if (formats.includes('bold')) content = <strong>{content}</strong>;
+  if (formats.includes('link')) {
+    content = (
+      <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/color-mix" target="_blank" rel="noreferrer">
+        {content}<span className="j-sr-only"> (MDN, opens in a new tab)</span>
+      </a>
+    );
+  }
 
   return (
     <div id={id} className="j-slab j-sel-card">
-      <div className="j-sel-bar" role="toolbar" aria-label="Text formatting toolbar">
-        {!aiMode ? (
-          <>
-            <button
-              type="button"
-              className="j-sel-tool"
-              data-active={formats.includes('bold') ? 'true' : undefined}
-              onClick={() => toggleFormat('bold')}
-            >
-              <Bold size={13} />
-              <span>Bold</span>
-            </button>
-            <button
-              type="button"
-              className="j-sel-tool"
-              data-active={formats.includes('code') ? 'true' : undefined}
-              onClick={() => toggleFormat('code')}
-            >
-              <Code size={13} />
-              <span>Code</span>
-            </button>
-            <button
-              type="button"
-              className="j-sel-tool"
-              data-active={formats.includes('link') ? 'true' : undefined}
-              onClick={() => toggleFormat('link')}
-            >
-              <Link2 size={13} />
-            </button>
-            <button
-              type="button"
-              className="j-sel-tool"
-              style={{ marginLeft: 'auto', opacity: 1 }}
-              onClick={() => {
-                playSound('pop');
-                setAiMode(true);
-              }}
-            >
-              <span className="j-status-dot" data-tone="signal" />
-              <span>Rewrite</span>
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="j-sel-tool" data-active="true" onClick={applyAiPolish}>
-              <span className="j-status-dot" data-tone="ok" />
-              <span>Tighten copy</span>
-            </button>
-            <button
-              type="button"
-              className="j-sel-tool"
-              onClick={() => {
-                playSound('paid');
-                setText('--juice-w6: color-mix(in srgb, var(--fill-on) 6.5%, var(--fill-slab));');
-                setFormats(['code']);
-                setAiMode(false);
-              }}
-            >
-              <Code size={12} />
-              <span>To CSS</span>
-            </button>
-            <button
-              type="button"
-              className="j-sel-tool"
-              style={{ marginLeft: 'auto' }}
-              aria-label="Close AI rewrite"
-              onClick={() => {
-                playSound('tap');
-                setAiMode(false);
-              }}
-            >
-              <X size={13} />
-            </button>
-          </>
-        )}
-      </div>
-
       <div
-        style={{
-          padding: '10px 12px',
-          borderRadius: 'var(--juice-r-inner-card)',
-          background: 'var(--juice-w6)',
-          boxShadow: 'var(--juice-well-inset)',
-          fontSize: 13,
-          lineHeight: 1.5,
-          fontWeight: formats.includes('bold') ? 600 : 400,
-          fontFamily: formats.includes('code') ? 'var(--juice-font-mono)' : 'inherit',
-          textDecoration: formats.includes('link') ? 'underline' : 'none',
+        ref={bar}
+        className="j-sel-bar"
+        role="toolbar"
+        aria-label={aiMode ? 'Rewrite options' : 'Text formatting toolbar'}
+        aria-orientation="horizontal"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && aiMode) {
+            e.preventDefault();
+            e.stopPropagation();
+            switchMode(false);
+          } else roving.onKeyDown(e);
         }}
       >
-        {text}
+        {visible.map(({ key, label, Icon, run }) => (
+          <Button
+            key={key}
+            variant="ghost"
+            className="j-sel-tool"
+            data-tool={key}
+            aria-label={label}
+            title={label}
+            pressed={['bold', 'code', 'link'].includes(key) ? formats.includes(key) : undefined}
+            tabIndex={active === key ? 0 : -1}
+            onFocus={() => setActive(key)}
+            onClick={run}
+          >
+            <Icon size={16} />
+            {!['link', 'undo', 'close'].includes(key) && <span>{label}</span>}
+          </Button>
+        ))}
+      </div>
+      <div className="j-sel-preview" dir="auto" aria-live="polite" aria-atomic="true">
+        {content}
       </div>
     </div>
   );
@@ -876,13 +764,12 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
 
   return (
     <div id={id} className="j-slab j-grid-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 6px' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.015em' }}>Worker Quotas</span>
+      <div className="j-slab-heading">
+        <span>Worker quotas</span>
         {selectedCount > 0 ? (
           <button
             type="button"
             className="j-chip"
-            style={{ height: 22, padding: '0 8px', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
             onClick={() => {
               playSound('paid');
               setRows((prev) => prev.map((r) => (r.selected ? { ...r, quota: r.quota + 200 } : r)));
@@ -916,7 +803,7 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
                   }}
                 />
               </td>
-              <td style={{ fontWeight: 500 }}>{row.service}</td>
+              <td>{row.service}</td>
               <td>
                 <Kbd>{row.region}</Kbd>
               </td>
@@ -940,11 +827,8 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
                     type="button"
                     className="j-chip"
                     style={{
-                      height: 23,
                       padding: '0 7px',
                       marginLeft: 'auto',
-                      background: row.selected ? 'var(--fill-slab)' : undefined,
-                      boxShadow: row.selected ? '0 0 0 1px var(--juice-edge)' : undefined,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                     onClick={() => {
@@ -971,85 +855,132 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
 
 export function TreeExplorer({ id = 'tree-explorer' }: { id?: string }) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
-  const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({ src: true, tokens: true });
-  const [activeFile, setActiveFile] = useState<string>('styles.css');
+  const [openFolders, setOpenFolders] = useState({ src: true });
+  const [activeFile, setActiveFile] = useState('styles.css');
+  const [cursor, setCursor] = useState(activeFile);
+  const tree = useRef<HTMLDivElement>(null);
+  const search = useRef({ prefix: '', time: 0 });
+  const files = [
+    { name: 'styles.css', diff: '+96', tone: 'ok' as const },
+    { name: 'behaviors.tsx', diff: 'M', tone: 'signal' as const },
+    { name: 'sound.ts', diff: '3KB', tone: 'neutral' as const },
+    { name: 'components.tsx', diff: '+46', tone: 'ok' as const },
+  ];
+  const open = openFolders.src;
+  const nodes = open ? ['src', ...files.map((file) => file.name)] : ['src'];
 
+  // Navigation moves focus independently of selection. The tree contributes
+  // exactly one Tab stop, including while the folder is collapsing.
+  const focusNode = (name: string) => {
+    setCursor(name);
+    tree.current?.querySelector<HTMLElement>(`[data-node="${name}"]`)?.focus();
+  };
   const toggleFolder = (folder: string) => {
+    if (folder !== 'src') return false;
+    if (tree.current?.contains(document.activeElement) && cursor !== 'src') focusNode('src');
+    else setCursor('src');
     playSound('tap');
-    setOpenFolders((prev) => ({ ...prev, [folder]: !prev[folder] }));
+    setOpenFolders((prev) => ({ src: !prev.src }));
   };
-
-  const selectFile = (file: string) => {
-    playSound('tick');
-    setActiveFile(file);
+  const selectFile = (name: string) => {
+    if (!files.some((file) => file.name === name)) return false;
+    if (!open) setOpenFolders({ src: true });
+    if (!tree.current?.contains(document.activeElement)) setCursor(name);
+    if (activeFile !== name) playSound('tick');
+    setActiveFile(name);
   };
+  useJuiceAgentNode(id, 'TreeExplorer', { activeFile, openFolders }, { selectFile, toggleFolder });
 
-  useJuiceAgentNode(
-    id,
-    'TreeExplorer',
-    { activeFile, openFolders },
-    {
-      selectFile: (f: string) => selectFile(String(f)),
-      toggleFolder: (f: string) => toggleFolder(String(f)),
-    },
-  );
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    const index = nodes.indexOf(cursor);
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
+    const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
+    if (e.key === 'ArrowDown') focusNode(nodes[index + 1] ?? cursor);
+    else if (e.key === 'ArrowUp') focusNode(nodes[index - 1] ?? cursor);
+    else if (e.key === 'Home') focusNode('src');
+    else if (e.key === 'End') focusNode(nodes[nodes.length - 1]!);
+    else if (e.key === forward) {
+      if (!open) toggleFolder('src');
+      else if (cursor === 'src') focusNode(nodes[1]!);
+    } else if (e.key === backward) {
+      if (cursor !== 'src') focusNode('src');
+      else if (open) toggleFolder('src');
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      if (!e.repeat) {
+        if (cursor === 'src') toggleFolder('src');
+        else selectFile(cursor);
+      }
+    } else if (e.key.length === 1) {
+      const key = e.key.toLowerCase();
+      const { prefix, time } = search.current;
+      const query = e.timeStamp - time < 600 && prefix !== key ? prefix + key : key;
+      const ordered = [...nodes.slice(index + 1), ...nodes.slice(0, index + 1)];
+      const match = ordered.find((name) => name.startsWith(query));
+      search.current = { prefix: match ? query : '', time: e.timeStamp };
+      if (match) focusNode(match);
+    } else return;
+    e.preventDefault();
+  };
 
   return (
-    <div id={id} className="j-slab j-tree-card" role="tree" aria-label="Package source tree">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px' }}>
-        <span style={{ fontSize: 12, color: 'var(--juice-mute)', fontFamily: 'var(--juice-font-mono)' }}>
-          packages/juice/{activeFile}
-        </span>
-        <Badge tone="ok">+142</Badge>
+    <div id={id} className="j-slab j-tree-card">
+      <div className="j-tree-heading">
+        <span role="status" dir="ltr"><span>packages/juice/</span>src/{activeFile}</span>
+        <Badge tone="ok"><bdi dir="ltr">+142</bdi></Badge>
       </div>
-
-      <button type="button" className="j-tree-row" onClick={() => toggleFolder('src')}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          {openFolders.src ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          {openFolders.src ? <FolderOpen size={14} /> : <Folder size={14} />}
+      <div
+        ref={tree}
+        role="tree"
+        {...pressEvents}
+        aria-label="Package source tree"
+        onKeyDown={onKeyDown}
+        onFocus={(e) => setCursor(e.target.dataset.node!)}
+      >
+        <div
+          className="j-tree-row"
+          role="treeitem"
+          data-node="src"
+          data-juice-pressable=""
+          aria-expanded={open}
+          aria-owns={`${id}-files`}
+          tabIndex={cursor === 'src' ? 0 : -1}
+          onClick={(e) => {
+            e.currentTarget.focus({ preventScroll: true });
+            toggleFolder('src');
+          }}
+        >
+          <ChevronRight size={14} aria-hidden="true" className="j-tree-arrow j-reveal-arrow" />
+          <span className="j-tree-folder" aria-hidden="true"><Folder size={16} /><FolderOpen size={16} /></span>
           <span>src</span>
-        </span>
-        <span style={{ fontSize: 11, color: 'var(--juice-mute)' }}>4 files</span>
-      </button>
-
-      <jm.adapter.AnimatePresence initial={false}>
-        {openFolders.src && (
-          <jm.adapter.div
-            key="tree-src-files"
-            initial={jm.active ? { height: 0, opacity: 0 } : false}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={jm.active ? { height: 0, opacity: 0 } : undefined}
-            transition={jm.spring('fluid')}
-            style={{ overflow: 'hidden' }}
-          >
-            <div style={{ paddingLeft: 14, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {[
-                { name: 'styles.css', diff: '+96', tone: 'ok' as const },
-                { name: 'behaviors.tsx', diff: 'M', tone: 'signal' as const },
-                { name: 'sound.ts', diff: '3KB', tone: 'neutral' as const },
-                { name: 'components.tsx', diff: '+46', tone: 'ok' as const },
-              ].map((file) => (
-                <button
-                  key={file.name}
-                  type="button"
-                  role="treeitem"
-                  aria-selected={activeFile === file.name}
-                  data-active={activeFile === file.name ? 'true' : undefined}
-                  className="j-tree-row"
-                  onClick={() => selectFile(file.name)}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <FileCode2 size={13} />
-                    <span>{file.name}</span>
-                  </span>
-                  <Badge tone={file.tone}>{file.diff}</Badge>
-                </button>
-              ))}
-            </div>
-          </jm.adapter.div>
-        )}
-      </jm.adapter.AnimatePresence>
+          <span dir="ltr">{files.length} files</span>
+        </div>
+        <div id={`${id}-files`} role="group" className="j-tree-branch j-reveal"
+          data-open={open} aria-hidden={!open} inert={open ? undefined : inertValue}>
+          <div>
+            {files.map((file) => (
+              <div
+                key={file.name}
+                role="treeitem"
+                data-juice-pressable=""
+                data-node={file.name}
+                aria-selected={activeFile === file.name}
+                tabIndex={open && cursor === file.name ? 0 : -1}
+                className="j-tree-row"
+                onClick={() => {
+                  focusNode(file.name);
+                  selectFile(file.name);
+                }}
+              >
+                <FileCode2 size={15} />
+                <span dir="ltr">{file.name}</span>
+                <Badge tone={file.tone}><bdi dir="ltr">{file.diff}</bdi></Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1068,15 +999,19 @@ export function ResizableSplit({
   defaultRatio?: number;
 }) {
   const { playSound } = useJuice();
-  const [ratio, setRatio] = useControllableState({
+  const [requestedRatio, setRatio] = useControllableState({
     value: controlledRatio,
     defaultValue: defaultRatio,
   });
+  const min = 24;
+  const max = 100 - min;
+  const ratio = Number.isFinite(requestedRatio) ? Math.max(min, Math.min(max, requestedRatio)) : 42;
 
   const scrub = useScrubDrag({
     value: ratio,
-    min: 24,
-    max: 76,
+    panY: true,
+    min,
+    max,
     step: 2,
     onChange: setRatio,
     onScrubSound: () => playSound('tick'),
@@ -1088,8 +1023,9 @@ export function ResizableSplit({
     { leftPct: ratio, rightPct: 100 - ratio },
     {
       setRatio: (v: number) => {
+        if (!Number.isFinite(v) || v < min || v > max) return false;
         playSound('tap');
-        setRatio(Number(v));
+        setRatio(v);
       },
       reset50: () => {
         playSound('pop');
@@ -1101,53 +1037,38 @@ export function ResizableSplit({
   return (
     <div id={id} className="j-slab j-resize-card">
       <div
-        ref={(el) => {
-          scrub.trackRef.current = el;
-        }}
         className="j-resize-box"
         aria-label="Resizable workspace panels"
+        aria-valuetext={`Navigation ${ratio}%, main ${100 - ratio}%`}
+        aria-description="Drag the divider or use the arrow keys. Double-click to split evenly."
         {...scrub.scrubProps}
+        onDoubleClick={() => {
+          playSound('pop');
+          setRatio(50);
+        }}
       >
-        <div
-          style={{
-            width: `${scrub.percent}%`,
-            padding: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            background: 'var(--juice-w6)',
-          }}
-        >
-          <span style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>Nav Pane</span>
-          <div style={{ fontSize: 18, fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>{ratio}%</div>
+        {/* Map the physical pointer to the same interval as the visible split.
+            The divider spans only the available 24–76% of the two panes. */}
+        <span
+          aria-hidden="true"
+          className="j-resize-range"
+          ref={(node) => { scrub.trackRef.current = node; }}
+          style={{ width: `calc((100% - var(--j-divider)) * ${(max - min) / 100})` }}
+        />
+        <div className="j-resize-pane" style={{ width: `calc((100% - var(--j-divider)) * ${ratio / 100})` }}>
+          <span>Nav</span>
+          <strong>{ratio}%</strong>
         </div>
-
         <div
+          title="Double-click to split evenly"
           className="j-resize-handle"
           data-held={scrub.held ? 'true' : undefined}
-          onDoubleClick={() => {
-            playSound('pop');
-            setRatio(50);
-          }}
         >
           <span className="j-resize-pill" />
         </div>
-
-        <div
-          style={{
-            flex: 1,
-            padding: 12,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            background: 'var(--fill-slab)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>Main Stage</span>
-            <Kbd>2×Click = 50%</Kbd>
-          </div>
-          <div style={{ fontSize: 18, fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>{100 - ratio}%</div>
+        <div className="j-resize-pane">
+          <span>Main</span>
+          <strong>{100 - ratio}%</strong>
         </div>
       </div>
     </div>
@@ -1194,8 +1115,8 @@ export function FilterBar({ id = 'filter-bar' }: { id?: string }) {
 
   return (
     <div id={id} className="j-slab j-filter-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Faceted Query Tokens</span>
+      <div className="j-slab-heading">
+        <span>Filters</span>
         <Badge tone="signal">
           <RollingNumber value={matchCount} suffix=" matches" />
         </Badge>
@@ -1320,29 +1241,29 @@ export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
     <>
       {tab === 'overview' && (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Global Edge Requests</span>
+          <div className="j-tabs-summary">
+            <span>Requests</span>
             <Badge tone="ok">99.98% SLA</Badge>
           </div>
-          <div style={{ fontSize: 22, fontWeight: 650 }}>
-            <RollingNumber value={48290} suffix=" req/s" />
+          <div className="j-tabs-value">
+            <RollingNumber value={48290} /> <span>req/s</span>
           </div>
         </>
       )}
       {tab === 'bindings' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, font: 'var(--juice-type-compact)' }}>
+          <div className="j-tabs-summary">
             <span>D1 · MAIN_DB</span>
             <Kbd>Connected</Kbd>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <div className="j-tabs-summary">
             <span>KV · SESSION_STORE</span>
             <Kbd>Connected</Kbd>
           </div>
         </div>
       )}
       {tab === 'logs' && (
-        <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: 11.5, color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: '0.8125rem', color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div>20:18:02 GET /api/bench 200 4ms</div>
           <div>20:18:04 POST /api/act 200 7ms</div>
         </div>
@@ -1355,8 +1276,8 @@ export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
       <SegmentedControl
         options={[
           { value: 'overview', label: 'Overview' },
-          { value: 'bindings', label: 'Bindings (3)' },
-          { value: 'logs', label: 'Live Tail' },
+          { value: 'bindings', label: 'Bindings' },
+          { value: 'logs', label: 'Logs' },
         ]}
         value={tab}
         onChange={setTab}
@@ -1385,86 +1306,145 @@ export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
 // 25. AudioWaveTrim (Bencho WaveTrim — Static-Safe Waveform & Range Trimmer)
 // ---------------------------------------------------------------------------
 
-const WAVE_AMPLITUDES = [28, 42, 65, 50, 82, 95, 74, 60, 88, 70, 52, 90, 98, 76, 62, 84, 68, 45, 72, 86, 58, 40, 32, 24];
+// A local 20-second loop. The same levels drive the drawing and the notes.
+// No media downloads, microphone access or sound until the listener opts in.
+const WAVE_AMPLITUDES = [
+  28, 42, 65, 50, 82, 95, 74, 60, 88, 70, 52, 90, 98, 76, 62, 84, 68, 45, 72, 86,
+  58, 40, 32, 24, 42, 73, 48, 69, 84, 72, 50, 80, 45, 88, 96, 60, 36, 28, 32, 16,
+];
+const notes = [261.63, 329.63, 392, 493.88, 440, 392, 293.66, 329.63];
+const seconds = (percent: number) => (percent / 5).toFixed(1);
+
+function playSlice(from: number, to: number) {
+  const audio = new AudioContext();
+  const voice = audio.createOscillator();
+  const volume = audio.createGain();
+  voice.connect(volume).connect(audio.destination);
+  const start = audio.currentTime;
+  volume.gain.setValueAtTime(0, start);
+  for (let i = Math.floor(from * 2); i < to * 2; i++) {
+    const time = start + Math.max(0, i / 2 - from);
+    const end = start + Math.min(to, (i + 1) / 2) - from;
+    voice.frequency.setValueAtTime(notes[i % notes.length]!, time);
+    volume.gain.linearRampToValueAtTime(WAVE_AMPLITUDES[i]! * 0.0006, Math.min(time + 0.012, end));
+    volume.gain.exponentialRampToValueAtTime(0.0001, end);
+  }
+  voice.start(start);
+  voice.stop(start + to - from);
+  return () => { void audio.close(); };
+}
 
 export function AudioWaveTrim({ id = 'audio-wave-trim' }: { id?: string }) {
-  const { playSound } = useJuice();
-  const [startPct, setStartPct] = useState(16);
-  const [endPct, setEndPct] = useState(78);
+  const { active } = useJuiceMotion();
+  const [[startPct, endPct], setRange] = useState<[number, number]>([16, 78]);
+  const [muted, setMuted] = useState(true);
+  const [phase, setPhase] = useState<'ready' | 'playing' | 'ended'>('ready');
+  const [unavailable, setUnavailable] = useState(false);
+  const playhead = useRef<HTMLSpanElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
+  const session = useRef<{ started: number; timer: number; silence?: () => void } | null>(null);
+  const playing = phase === 'playing';
+  const duration = (endPct - startPct) / 5;
 
-  const cycleTrim = () => {
-    playSound('scrub');
-    if (startPct === 16 && endPct === 78) {
-      setStartPct(28);
-      setEndPct(64);
-    } else {
-      setStartPct(16);
-      setEndPct(78);
+  function stop() {
+    if (!session.current) return;
+    window.clearInterval(session.current.timer);
+    session.current.silence?.();
+    session.current = null;
+  }
+  useEffect(() => stop, []);
+
+  function changeRange(range: [number, number]) {
+    stop();
+    setPhase('ready');
+    setRange(range);
+  }
+
+  function toggleSound(nextMuted: boolean) {
+    const current = session.current;
+    if (current) {
+      current.silence?.();
+      current.silence = undefined;
+      if (!nextMuted) {
+        try {
+          const elapsed = (performance.now() - current.started) / 1000;
+          if (elapsed < duration) current.silence = playSlice(startPct / 5 + elapsed, endPct / 5);
+        } catch {
+          setUnavailable(true);
+          setMuted(true);
+          return;
+        }
+      }
     }
-  };
+    setMuted(nextMuted);
+  }
 
-  useJuiceAgentNode(
-    id,
-    'AudioWaveTrim',
-    { startPct, endPct },
-    {
-      tightenTrim: () => {
-        playSound('scrub');
-        setStartPct(28);
-        setEndPct(64);
-      },
-      resetTrim: () => {
-        playSound('tap');
-        setStartPct(16);
-        setEndPct(78);
-      },
-    },
-  );
+  function togglePreview() {
+    if (session.current) {
+      stop();
+      setPhase('ready');
+      return;
+    }
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const elapsed = Math.min(duration, (performance.now() - started) / 1000);
+      if (clock.current) clock.current.textContent = elapsed.toFixed(1);
+      if (playhead.current) playhead.current.style.left = `${startPct + elapsed * 5}%`;
+      if (elapsed === duration) {
+        stop();
+        setPhase('ended');
+      }
+    }, 100);
+    session.current = { started, timer };
+    setPhase('playing');
+    if (!muted) toggleSound(false);
+  }
+
+  const tight = startPct === 28 && endPct === 64;
+  const tightenTrim = () => changeRange([28, 64]);
+  const resetTrim = () => changeRange([16, 78]);
+  useJuiceAgentNode(id, 'AudioWaveTrim', { startPct, endPct, phase, muted }, {
+    tightenTrim, resetTrim, togglePreview,
+  });
 
   return (
-    <div id={id} className="j-slab j-trim-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 13, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <Scissors size={13} />
-          <span>Voiceover Take #3</span>
-        </span>
-        <Badge tone="signal">
-          {(startPct * 0.2).toFixed(1)}s → {(endPct * 0.2).toFixed(1)}s
-        </Badge>
+    <div id={id} className="j-slab j-trim-card" data-animate={active ? undefined : 'off'}>
+      <div className="j-ai-header">
+        <span className="j-ai-title"><Scissors size={14} aria-hidden="true" /> Sample loop</span>
+        <span className="j-ai-sub">{seconds(startPct)}s – {seconds(endPct)}s</span>
       </div>
-
-      <div className="j-trim-track" onClick={cycleTrim} style={{ cursor: 'pointer' }}>
-        <div
-          className="j-trim-window"
-          style={{ left: `${startPct}%`, width: `${endPct - startPct}%` }}
+      <div className="j-trim-track" dir="ltr">
+        <div className="j-trim-bars" aria-hidden="true">
+          {WAVE_AMPLITUDES.map((amp, i) => {
+            const pct = (i + 0.5) * 100 / WAVE_AMPLITUDES.length;
+            return <i key={i} data-inside={pct >= startPct && pct <= endPct} style={{ height: amp + '%' }} />;
+          })}
+          {playing && active && <span ref={playhead} className="j-trim-head" style={{ left: startPct + '%' }} />}
+        </div>
+        <DualRangeSlider
+          value={[startPct, endPct]}
+          onValueChange={changeRange}
+          thumbLabels={['Trim start', 'Trim end']}
+          formatValue={(value) => seconds(value) + ' seconds'}
+          minStepsBetweenThumbs={5}
         />
-        {WAVE_AMPLITUDES.map((amp, idx) => {
-          const pct = (idx / (WAVE_AMPLITUDES.length - 1)) * 100;
-          const inside = pct >= startPct && pct <= endPct;
-          return (
-            <span
-              key={idx}
-              style={{
-                width: 3,
-                height: `${Math.round(amp * 0.44)}px`,
-                borderRadius: 99,
-                background: inside ? 'var(--fill-on)' : 'var(--juice-w20)',
-                transition: 'background-color 150ms var(--juice-out)',
-              }}
-            />
-          );
-        })}
       </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-        <button type="button" className="j-chip" onClick={() => playSound('chime')}>
-          <Play size={12} />
-          <span>Audition Slice</span>
-        </button>
-        <button type="button" className="j-chip" onClick={cycleTrim}>
-          <span>Toggle Trim Window</span>
-        </button>
+      <div className="j-trim-actions">
+        <Button size="sm" variant="primary" onClick={togglePreview} leftIcon={playing ? <Square size={11} fill="currentColor" /> : <Play size={13} />}>
+          {playing ? 'Stop' : phase === 'ended' ? 'Replay' : 'Play'}
+        </Button>
+        <IconButton size="sm" variant="ghost" label={muted ? 'Unmute preview' : 'Mute preview'}
+          disabled={unavailable} onClick={() => toggleSound(!muted)}>
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </IconButton>
+        <span className="j-trim-clock" role="timer" aria-label="Playback time">
+          <span key={phase} ref={clock}>{phase === 'ended' ? duration.toFixed(1) : '0.0'}</span> / {duration.toFixed(1)}s
+        </span>
+        <Button size="sm" variant="ghost" onClick={tight ? resetTrim : tightenTrim}>{tight ? 'Reset' : 'Tighten'}</Button>
       </div>
+      <span role="status" className={unavailable ? 'j-field-hint' : 'j-sr-only'}>
+        {unavailable ? 'Audio unavailable. Previewing silently.' : playing ? 'Playing selection' : phase === 'ended' ? 'Preview finished' : 'Ready to preview'}
+      </span>
     </div>
   );
 }
@@ -1498,10 +1478,8 @@ export function CodeDiffReveal({
 
   return (
     <div id={id} className="j-slab j-diff-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 4px' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, fontFamily: 'var(--juice-font-mono)' }}>
-          tokens.css · Patch #19
-        </span>
+      <div className="j-slab-heading">
+        <span>tokens.css · #19</span>
         <Badge tone={applied ? 'ok' : 'warn'}>{applied ? 'Applied' : '+2 -1 lines'}</Badge>
       </div>
 
@@ -1576,8 +1554,8 @@ export function SkeletonMorph({
 
   return (
     <div id={id} className="j-slab j-skel-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>Async Surface Morph</span>
+      <div className="j-slab-heading">
+        <span>Deployment</span>
         <button type="button" className="j-chip" style={{ height: 23 }} onClick={toggle}>
           <RefreshCw size={11} />
           <span>{loading ? 'Resolve Data' : 'Simulate Load'}</span>
@@ -1612,8 +1590,8 @@ export function SkeletonMorph({
               CF
             </div>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 600, letterSpacing: '-0.01em' }}>Workers Production Cluster</div>
-              <div style={{ fontSize: 11.5, color: 'var(--juice-mute)' }}>310 edge locations · 0 cold starts</div>
+              <div style={{ font: 'var(--juice-type-item)', letterSpacing: '-0.016em' }}>Workers Production Cluster</div>
+              <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>310 edge locations · 0 cold starts</div>
             </div>
           </div>
           <div
@@ -1625,7 +1603,7 @@ export function SkeletonMorph({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              fontSize: 12,
+              font: 'var(--juice-type-caption)',
             }}
           >
             <span style={{ color: 'var(--juice-mute)' }}>Last deploy</span>
@@ -1668,14 +1646,14 @@ export function TransferList({ id = 'transfer-list' }: { id?: string }) {
 
   return (
     <div id={id} className="j-slab j-transfer-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600 }}>MCP Source Bindings</span>
+      <div className="j-slab-heading">
+        <span>MCP sources</span>
         <Badge tone="ok">{connected.length} Connected</Badge>
       </div>
 
       <div className="j-transfer-cols">
         <div className="j-transfer-col">
-          <div style={{ fontSize: 11, color: 'var(--juice-mute)', fontWeight: 500 }}>Available ({available.length})</div>
+          <div>Available ({available.length})</div>
           {available.map((item) => (
             <button key={item} type="button" className="j-transfer-item" onClick={() => move(item)}>
               <span>{item}</span>
@@ -1685,7 +1663,7 @@ export function TransferList({ id = 'transfer-list' }: { id?: string }) {
         </div>
 
         <div className="j-transfer-col">
-          <div style={{ fontSize: 11, color: 'var(--juice-mute)', fontWeight: 500 }}>Active ({connected.length})</div>
+          <div>Active ({connected.length})</div>
           {connected.map((item) => (
             <button key={item} type="button" className="j-transfer-item" onClick={() => move(item)}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>

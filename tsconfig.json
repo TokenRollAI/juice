@@ -13,5 +13,6 @@
     "isolatedModules": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "include": ["packages/*/src/**/*", "apps/*/src/**/*"]
+  "vueCompilerOptions": { "strictTemplates": true, "target": 3.4 },
+  "include": ["packages/*/src/**/*", "apps/*/src/**/*", "apps/*/test/**/*.ts", "apps/*/vite.config.ts"]
 }

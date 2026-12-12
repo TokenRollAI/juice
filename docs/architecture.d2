@@ -1,50 +1,58 @@
-direction: right
+direction: down
 
-title: {
-  label: "Juice UI Architecture (v0.4 — 86 Blocks, Radix + Base UI + AI Agents + Portal Workbench, React & Vue 3)"
-  near: top-center
-  shape: text
-  style.font-size: 22
-  style.bold: true
+classes: {
+  node: {
+    style: {
+      fill: "#FCFCFA"
+      stroke: "#9D9D96"
+      stroke-width: 1
+      border-radius: 14
+      font-color: "#1A1A18"
+    }
+  }
+  surface: {
+    style: {
+      fill: "#F1F1EE"
+      stroke: "#D3D3CF"
+      font-color: "#1A1A18"
+      border-radius: 20
+      stroke-width: 1
+    }
+  }
+  link: {
+    style: {
+      stroke: "#706F69"
+      font-color: "#464641"
+      stroke-width: 2
+    }
+  }
 }
 
-foundation: "1. Foundation & Tokens (@juice-ui/react & @juice-ui/vue)" {
-  tokens: "Concentric CSS Tokens\n(--fill-on / --fill-slab + 6-step color-mix ramp\n320px Card · 20px Outer -> 14px Inner -> 10px Control)"
-  sound: "Procedural Web Audio Synth\n(12 zero-asset oscillator + filter sounds < 3KB)"
-  behaviors: "Headless Behaviors & Agent Bridge\n(ControllableState / RovingFocus / ScrubDrag / placeFloating / __juiceAgent)"
+pen: "Pen.dev · Juice.lib.pen" {class: node}
+tokens: "Design variables · tokens.json" {class: node}
+foundation: "Shared foundations" {
+  class: surface
+  core: "Gesture logic, layout and agent bridge" {class: node}
+  styles: "Typography, themes and motion" {class: node}
 }
-
-catalog: "2. 86-Block Five-Pillar Universal Catalog" {
-  everyday: "Foundation, Radix & Base UI Primitives (30)\nButton, Input, Select, Combobox, Autocomplete, CheckboxGroup (3-state),\nField/Fieldset/Form, NumberScrubField, DualRangeSlider, Collapsible,\nDialog, AlertDialog, ContextMenu, Menubar, NavigationMenu, ToggleToolbar,\nScrollArea, AspectRatio, Meter, Progress, PreviewCard, Avatar, Calendar"
-  ai_agents: "Deep AI Chat & Agentic Workflows (23)\nComposer, SlashMentionComposer, ThinkingMorph (.j-status-dot + shimmer),\nGroundedAnswer, MessageBranchThread, ToolApprovalGate (HITL), AgentPlanChecklist,\nSubagentSwarmBoard, McpServerRoster, ContextBudgetMeter, ArtifactCanvas,\nTerminalStreamCard, VisionRegionAsk, VoiceOrbSession, ModelArenaCompare"
-  tactile: "Tactile & Direct Manipulation (13)\nStateButton, ScrubPanel, SlideConfirm, DynamicIsland, MorphCard,\nSplitCompare, OtpField, PassStrength, TimeSlotPicker, RadialDial,\nSwipeCard, SelectionToolbar, CommandPalette"
-  portal_studio: "Portal, Floating & Studio Primitives (14)\nFloatingPopover (fullscreen-aware), HoverPreviewList, BreadcrumbDropdownBar,\nAdaptiveToolbar, SwatchPreviewMatrix, FloatingInspectorSheet, DataGrid,\nTreeExplorer, ResizableSplit, FilterBar, DrawerSheet, TabsMorph, TransferList"
-  media_workbench: "Media, Timeline & Workbench Primitives (6)\nMediaTransportDock (StepTimeline), IdleFullscreenPill, DraggableSnapOrb,\nBackgroundTaskMenu (ProgressRing), CopySnippetFlash, MaskedSecretManager"
+react: "React · @tokenroll/juice" {class: node}
+vue: "Vue 3 · @tokenroll/juice-vue" {class: node}
+catalog: "Component catalog and task examples" {
+  class: node
+  style: {fill: "#FFEBE1"; stroke: "#FF5817"}
 }
+website: "Playground, patterns and guides" {class: node}
+source: "Juice CLI and shadcn registry" {class: node}
+index: "llms.txt and JSON for components, patterns and tokens" {class: node}
 
-consumers: "3. Independent Consumers" {
-  bench: "Juice Bench (apps/bench)\n86 Live Blocks, Search, 12-Pad Synth & act() Inspector\nReact | Vue 3 | Joplo Code Tabs"
-  webapp: "Production Web Apps & Joplo Web Refactor\n100% Domain-Agnostic Primitives + Agent Skill (skills/juice)"
-  joplo: "Joplo Host Adapter (Ready Bridge)\nMaps data-jid, state.inputs & Deterministic Static Frame (animate=false)"
-}
-
-foundation.tokens -> catalog.everyday: "Derives light/dark & slab/solid ramps"
-foundation.tokens -> catalog.portal_studio: "Concentric radii (20px -> 14px -> 10px)"
-foundation.sound -> catalog.tactile: "Fires tap / latch / scrub / paid / landed cues"
-foundation.behaviors -> catalog.everyday: "WAI-ARIA keyboard roving, typeahead & form state"
-foundation.behaviors -> catalog.portal_studio: "Viewport collision flip & hover-preview rollback"
-foundation.behaviors -> catalog.ai_agents: "Deterministic streaming, HITL approval & swarm state"
-foundation.behaviors -> catalog.media_workbench: "Step timeline scrub, idle wake & corner snap"
-
-catalog.everyday -> consumers.bench: "30 Foundation / Radix / Base UI blocks"
-catalog.ai_agents -> consumers.bench: "23 Deep AI & Agent blocks"
-catalog.tactile -> consumers.bench: "13 Tactile micro-interaction blocks"
-catalog.portal_studio -> consumers.bench: "14 Portal & workspace blocks"
-catalog.media_workbench -> consumers.bench: "6 Media & workbench blocks"
-
-catalog.portal_studio -> consumers.webapp: "Universal studio & floating primitives"
-catalog.media_workbench -> consumers.webapp: "Transport, progress ring & secret vault"
-catalog.ai_agents -> consumers.webapp: "1:1 AI agent interfaces"
-
-foundation.behaviors -> consumers.joplo: "snapshot() / act() + controlled value props"
-foundation.tokens -> consumers.joplo: "Maps --jp-ink & --jp-surface to --fill-on & --fill-slab"
+pen -> tokens: "Read aliases and theme choices" {class: link}
+tokens -> foundation: "Validate all modes and generate CSS and timing" {class: link}
+tokens -> index: "Include the original variables" {class: link}
+foundation -> react: "Reuse behavior and styles" {class: link}
+foundation -> vue: "Reuse behavior and styles" {class: link}
+react -> catalog: "Render TSX and check imports" {class: link}
+vue -> catalog: "Mount and check native templates" {class: link}
+react -> source: "Extract editable modules" {class: link}
+catalog -> source: "Index install commands" {class: link}
+catalog -> website: "Render live previews" {class: link}
+catalog -> index: "Export code and actions" {class: link}

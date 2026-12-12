@@ -1,0 +1,23 @@
+{
+  "title": "Notifications",
+  "summary": "Receive an update, filter unread messages and undo bulk changes without losing new arrivals.",
+  "components": ["NotificationCenter", "NotificationBell", "NotificationBadge"],
+  "actions": [
+    { "label": "Receive update", "action": "receive", "expect": "A draft appears first and the bell shows three unread messages.",
+      "matches": { "visibleIds": ["draft-1", "export", "comment", "recap"], "unread": 3 } },
+    { "label": "Filter unread", "action": "setFilter", "payload": "unread", "expect": "Only the three unread messages remain.",
+      "matches": { "filter": "unread", "visibleIds": ["draft-1", "export", "comment"] } },
+    { "label": "Archive export", "action": "archive", "payload": "export", "expect": "The export leaves the list. You can undo the archive.",
+      "matches": { "visibleIds": ["draft-1", "comment"], "unread": 2, "canUndo": true } },
+    { "label": "Undo archive", "action": "undo", "expect": "The export returns to its original position.",
+      "matches": { "visibleIds": ["draft-1", "export", "comment"], "unread": 3, "canUndo": false } },
+    { "label": "Mark all read", "action": "markAllRead", "expect": "Three updates are marked as read. Show all four updates or undo the change.",
+      "matches": { "unread": 0, "visibleIds": [], "canUndo": true } },
+    { "label": "Mute alerts", "action": "setMuted", "payload": true, "expect": "The bell goes quiet. The unread counter is still active.",
+      "matches": { "muted": true, "unread": 0 } },
+    { "label": "Receive while muted", "action": "receive", "expect": "The new draft arrives without ringing.",
+      "matches": { "unread": 1, "visibleIds": ["draft-2"], "muted": true } },
+    { "label": "Undo bulk change", "action": "undo", "expect": "All four updates are unread. The latest arrival is still first.",
+      "matches": { "visibleIds": ["draft-2", "draft-1", "export", "comment"], "unread": 4, "canUndo": false } }
+  ]
+}

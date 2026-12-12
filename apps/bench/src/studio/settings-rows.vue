@@ -1,0 +1,33 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
+import '@tokenroll/juice-vue/styles.css';
+
+const settings = ref([
+  { id: 'preview-comments', title: 'Preview comments', enabled: true },
+  { id: 'release-notes', title: 'Release notes', enabled: false },
+  { id: 'weekly-digest', title: 'Weekly digest', enabled: true },
+]);
+useJuiceAgentNode('settings-rows', 'SettingsRows', () => ({
+  enabled: settings.value.filter(item => item.enabled).map(item => item.id),
+}), {
+  toggleSetting(id: string) {
+    const row = settings.value.find(item => item.id === id);
+    if (!row) return false;
+    row.enabled = !row.enabled;
+  },
+  enableAll() {
+    settings.value.forEach(item => { item.enabled = true; });
+  },
+});
+</script>
+
+<template>
+  <div class="j-slab j-fnd-card">
+    <div class="j-ai-header"><span class="j-ai-title">Notifications</span></div>
+    <label v-for="item in settings" :key="item.id" class="j-field-label-row" style="min-height: 40px; cursor: pointer">
+      {{ item.title }}
+      <JSwitch v-model="item.enabled" :aria-label="item.title" />
+    </label>
+  </div>
+</template>

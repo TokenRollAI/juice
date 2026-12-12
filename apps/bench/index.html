@@ -1,33 +1,40 @@
 <!doctype html>
-<html lang="en" style="background: #f6f6f4; color-scheme: light dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Juice UI — Lively tactile React &amp; Vue components with real spring physics</title>
+    <title>Juice UI — Tactile components for React and Vue</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="description"
-      content="108 tactile React & Vue components with real spring physics. Install from npm with one Tailwind v4 CSS line, or copy editable source through the shadcn CLI."
+      content="Try Juice UI components and workflows for notifications, analytics and AI review. Tune the motion, then copy a working React or Vue example."
     />
-    <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0c0c0b" media="(prefers-color-scheme: dark)" />
-    <meta
-      property="og:title"
-      content="Juice UI — Lively tactile React &amp; Vue components with real spring physics"
-    />
+    <meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content="Juice UI — Tactile components for React and Vue" />
     <meta
       property="og:description"
-      content="108 tactile React & Vue components with real spring physics — install via npm or copy straight into Tailwind & shadcn."
+      content="Explore interactive components and complete workflows in React and Vue. Copy the code and verify agent actions."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://juice.tokenroll.ai" />
     <meta property="og:image" content="https://juice.tokenroll.ai/og.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-    />
+
+    <script>
+      try {
+        const dark = localStorage.getItem('juice-site:theme') === 'dark';
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch {}
+    </script>
+    <style>
+      html {
+        background: #fcfcfa;
+      }
+      html[data-theme='dark'] {
+        background: #141413;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

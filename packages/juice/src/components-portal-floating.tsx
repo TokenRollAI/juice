@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   createContext,
   forwardRef,
   useCallback,
@@ -46,6 +47,10 @@ import {
   useRovingFocus,
   type SlottableProps,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { Button } from './button.tsx';
+import { pressEvents } from './press.ts';
 import { Badge, Kbd, SegmentedControl, Switch } from './components.tsx';
 
 export type FloatingPlacement =
@@ -125,8 +130,10 @@ export const floatingRest = { opacity: 1, scale: 1, x: '0px', y: '0px' };
 
 function setFloatingSide(surface: HTMLElement, side: keyof typeof opposite) {
   surface.dataset.side = side;
-  surface.style.setProperty('--j-enter-x', side === 'left' ? '4px' : side === 'right' ? '-4px' : '0px');
-  surface.style.setProperty('--j-enter-y', side === 'top' ? '4px' : side === 'bottom' ? '-4px' : '0px');
+  const lift = 'var(--juice-lift, 4px)';
+  const inset = 'calc(-1 * var(--juice-lift, 4px))';
+  surface.style.setProperty('--j-enter-x', side === 'left' ? lift : side === 'right' ? inset : '0px');
+  surface.style.setProperty('--j-enter-y', side === 'top' ? lift : side === 'bottom' ? inset : '0px');
 }
 
 export function useFloatingPosition(
@@ -174,11 +181,15 @@ const portalTokens = [
   '--juice-warn', '--juice-danger', '--juice-soft', '--juice-mute', '--juice-faint', '--juice-w4',
   '--juice-w6', '--juice-w12', '--juice-w20', '--juice-edge', '--juice-r-inner', '--juice-r-inner-card',
   '--juice-r-control', '--juice-r-sm', '--juice-out', '--juice-in-out', '--juice-pop',
-  '--juice-well-inset', '--juice-keycap-shadow',
+  '--juice-well-inset', '--juice-keycap-shadow', '--juice-target-min', '--juice-compact-height',
+  '--juice-control-height', '--juice-field-size', '--juice-row-height', '--juice-lift', '--juice-raised',
 ];
 
-const focusableSelector =
-  '[data-initial-focus="true"], [data-autofocus="true"], [autofocus], button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+function focusPopover(surface: HTMLElement) {
+  const initial = surface.querySelector<HTMLElement>(':is([data-initial-focus="true"], [data-autofocus="true"], [autofocus]):not(:disabled, [aria-disabled="true"])');
+  const fallback = surface.querySelector<HTMLElement>('button:not(:disabled), [href], input:not(:disabled, [type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])');
+  (initial ?? fallback ?? surface).focus({ preventScroll: true });
+}
 
 function eventHitsNode(event: globalThis.PointerEvent, path: EventTarget[], element: HTMLElement | null | undefined): boolean {
   if (!element) return false;
@@ -194,12 +205,43 @@ function isFocusVisible(element: HTMLElement): boolean {
   }
 }
 
-function copyPortalTokens(sourceEl: HTMLElement, targetEl: HTMLElement, win: Window) {
-  const computed = win.getComputedStyle(sourceEl);
-  for (const token of portalTokens) {
-    targetEl.style.setProperty(token, computed.getPropertyValue(token));
+function syncPortalTokens(sourceEl: HTMLElement, targetEl: HTMLElement, win: Window) {
+  const sync = () => {
+    const computed = win.getComputedStyle(sourceEl);
+    const tokens = new Set([...portalTokens, ...computed, ...targetEl.style]);
+    for (const token of tokens) {
+      if (!token.startsWith('--juice-') && !token.startsWith('--fill-')) continue;
+      targetEl.style.setProperty(token, computed.getPropertyValue(token));
+    }
+    targetEl.style.direction = computed.direction;
+    const device = sourceEl.closest('[data-juice-device]')?.getAttribute('data-juice-device');
+    if (device) targetEl.dataset.juiceDevice = device;
+    else delete targetEl.dataset.juiceDevice;
+  };
+  sync();
+  const observer = new MutationObserver(sync);
+  for (let el: HTMLElement | null = sourceEl; el; el = el.parentElement) {
+    observer.observe(el, { attributes: true, attributeFilter: ['data-juice-device'] });
   }
-  targetEl.style.direction = computed.direction;
+  win.addEventListener('resize', sync);
+  return () => {
+    observer.disconnect();
+    win.removeEventListener('resize', sync);
+  };
+}
+
+// Don't let a departing popover intercept another click or claim Escape.
+const PopoverVisibility = createContext(true);
+
+function FloatingPresence({ open, children }: { open: boolean; children: ReactNode }) {
+  const jm = useJuiceMotion();
+  return (
+    <PopoverVisibility.Provider value={open}>
+      <jm.adapter.AnimatePresence>
+        {(open || !jm.active) && <Fragment key="surface">{open && children}</Fragment>}
+      </jm.adapter.AnimatePresence>
+    </PopoverVisibility.Provider>
+  );
 }
 
 function AnchoredLayer({
@@ -225,8 +267,9 @@ function AnchoredLayer({
   surfaceProps?: HTMLAttributes<HTMLDivElement>;
   children: ReactNode;
 }) {
-  const { theme, fill, animate } = useJuice();
+  const { theme, fill } = useJuice();
   const jm = useJuiceMotion();
+  const present = useContext(PopoverVisibility);
   const localRef = useRef<HTMLDivElement>(null);
   const ref = surfaceRef ?? localRef;
   const doc = anchor.ownerDocument;
@@ -243,8 +286,8 @@ function AnchoredLayer({
   useIsomorphicLayoutEffect(() => {
     const surface = ref.current;
     const win = doc.defaultView;
-    if (!surface || !win) return;
-    copyPortalTokens(anchor, surface, win);
+    if (!surface || !win || !present) return;
+    const stopSync = syncPortalTokens(anchor, surface, win);
     const update = () => {
       const viewport = { width: doc.documentElement.clientWidth, height: doc.documentElement.clientHeight };
       const bounds = anchor.getBoundingClientRect();
@@ -274,11 +317,12 @@ function AnchoredLayer({
     win.addEventListener('resize', update);
     win.addEventListener('scroll', update, { capture: true, passive: true });
     return () => {
+      stopSync();
       observer?.disconnect();
       win.removeEventListener('resize', update);
       win.removeEventListener('scroll', update, true);
     };
-  }, [anchor, animate, doc, fill, gap, host, placement, ref, theme]);
+  }, [anchor, doc, fill, gap, host, placement, present, ref, theme]);
 
   const inset = viewportInset * 2;
   const {
@@ -292,18 +336,23 @@ function AnchoredLayer({
   const LayerEl = jm.adapter ? jm.adapter.div : 'div';
   return createPortal(
     <LayerEl
+      {...pressEvents}
       {...restSurfaceProps}
       ref={ref}
       id={id ?? extraId}
       role={extraRole ?? (tooltip ? 'tooltip' : undefined)}
       className={clsx(tooltip ? 'j-tooltip-pill' : 'j-floating-pop', extraClassName)}
       data-juice-floating="true"
-      data-floating-popover={interactive ? '' : undefined}
+      data-floating-popover={interactive && present ? '' : undefined}
+      data-animate={jm.active ? undefined : 'off'}
+      inert={present ? restSurfaceProps.inert : inertValue}
+      aria-hidden={present ? restSurfaceProps['aria-hidden'] : true}
       {...(jm.adapter
         ? {
             initial: jm.active ? floatingEntrance : false,
             animate: floatingRest,
-            transition: jm.spring('sheet'),
+            exit: { ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } },
+            transition: jm.spring('sheet', { bounded: true }),
           }
         : {})}
       style={{
@@ -314,11 +363,11 @@ function AnchoredLayer({
         zIndex: tooltip ? 1001 : 1000,
         width: width === 'auto' ? undefined : width,
         maxWidth: `calc(100vw - ${inset}px)`,
-        maxHeight: `calc(100vh - ${inset}px)`,
+        maxHeight: `calc(100dvh - ${inset}px)`,
         overflow: tooltip ? undefined : 'auto',
-        pointerEvents: interactive ? undefined : 'none',
         ...(jm.adapter ? { animation: 'none' } : {}),
         ...extraStyle,
+        pointerEvents: interactive && present ? extraStyle?.pointerEvents : 'none',
       }}
     >
       {children}
@@ -376,8 +425,7 @@ export function FloatingPopover({
     if (!activeOpen || !currentAnchor || !el) return;
     const doc = el.ownerDocument;
     if (autoFocusRef.current && !el.contains(doc.activeElement)) {
-      const first = el.querySelector<HTMLElement>(focusableSelector);
-      (first ?? el).focus({ preventScroll: true });
+      focusPopover(el);
     }
     hadFocusWithin.current = el.contains(doc.activeElement);
 
@@ -424,7 +472,7 @@ export function FloatingPopover({
     };
   }, [anchor, onClose, open]);
 
-  return open && anchor ? (
+  const panel = anchor && (
     <AnchoredLayer
       anchor={anchor}
       placement={placement}
@@ -448,7 +496,8 @@ export function FloatingPopover({
     >
       {children}
     </AnchoredLayer>
-  ) : null;
+  );
+  return <FloatingPresence open={activeOpen}>{panel}</FloatingPresence>;
 }
 
 export type CenterPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & DataAttributes & {
@@ -463,8 +512,11 @@ export type CenterPopoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'
   children: ReactNode;
 };
 
-export function CenterPopover({
-  open,
+export function CenterPopover({ open, ...props }: CenterPopoverProps) {
+  return <FloatingPresence open={open}><CenterPanel {...props} /></FloatingPresence>;
+}
+
+function CenterPanel({
   onClose,
   anchor = null,
   width = 360,
@@ -480,8 +532,10 @@ export function CenterPopover({
   onBlurCapture,
   children,
   ...surfaceProps
-}: CenterPopoverProps) {
-  const { theme, fill, animate } = useJuice();
+}: Omit<CenterPopoverProps, 'open'>) {
+  const { theme, fill } = useJuice();
+  const jm = useJuiceMotion();
+  const open = useContext(PopoverVisibility);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const hadFocusWithin = useRef(false);
@@ -509,22 +563,14 @@ export function CenterPopover({
   useIsomorphicLayoutEffect(() => {
     if (!open || !doc) return;
     const wrapper = wrapperRef.current;
-    const panel = surface.current;
     const win = doc.defaultView;
-    if (!wrapper || !panel || !win) return;
+    if (!wrapper || !win) return;
     const tokenSource =
       anchorRef.current ??
       doc.querySelector<HTMLElement>('.juice-root') ??
       doc.documentElement;
-    copyPortalTokens(tokenSource, wrapper, win);
-    const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
-    const syncMotion = () => {
-      panel.style.animation = animate && !reducedMotion.matches ? '' : 'none';
-    };
-    syncMotion();
-    reducedMotion.addEventListener('change', syncMotion);
-    return () => reducedMotion.removeEventListener('change', syncMotion);
-  }, [animate, doc, fill, host, open, theme]);
+    return syncPortalTokens(tokenSource, wrapper, win);
+  }, [anchor, doc, fill, host, open, theme]);
 
   useIsomorphicLayoutEffect(() => {
     const el = surface.current;
@@ -533,8 +579,7 @@ export function CenterPopover({
       anchorRef.current ??
       (doc.activeElement instanceof HTMLElement ? doc.activeElement : null);
     if (autoFocusRef.current && !el.contains(doc.activeElement)) {
-      const first = el.querySelector<HTMLElement>(focusableSelector);
-      (first ?? el).focus({ preventScroll: true });
+      focusPopover(el);
     }
     hadFocusWithin.current = el.contains(doc.activeElement);
 
@@ -580,26 +625,33 @@ export function CenterPopover({
     };
   }, [doc, onClose, open]);
 
-  if (!open || !host) return null;
+  if (!host) return null;
 
   return createPortal(
-    <div ref={wrapperRef} className="j-center-pop-backdrop" data-backdrop={backdrop ? 'true' : undefined}>
-      <div
+    <jm.adapter.div ref={wrapperRef} className="j-center-pop-backdrop" data-backdrop={backdrop ? 'true' : undefined}
+      data-animate={jm.active ? undefined : 'off'} aria-hidden={!open || undefined} inert={open ? undefined : inertValue}
+      initial={jm.active ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] }}>
+      <jm.adapter.div
         {...surfaceProps}
         ref={surface}
         role={role}
         tabIndex={tabIndex ?? (autoFocus ? -1 : undefined)}
         className={clsx('j-floating-pop', 'j-center-pop', className)}
-        data-floating-popover=""
+        data-floating-popover={open ? '' : undefined}
+        initial={jm.active ? { scale: 0.985, y: 'var(--juice-lift, 4px)' } : false}
+        animate={{ scale: 1, y: '0px' }}
+        transition={jm.spring('sheet', { bounded: true })}
         style={{
           width: width === 'auto' ? undefined : width,
           ...style,
+          animation: 'none',
         }}
-        onFocusCapture={(event) => {
+        onFocusCapture={(event: FocusEvent<HTMLDivElement>) => {
           hadFocusWithin.current = true;
           onFocusCapture?.(event);
         }}
-        onBlurCapture={(event) => {
+        onBlurCapture={(event: FocusEvent<HTMLDivElement>) => {
           if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
             hadFocusWithin.current = false;
           }
@@ -607,8 +659,8 @@ export function CenterPopover({
         }}
       >
         {children}
-      </div>
-    </div>,
+      </jm.adapter.div>
+    </jm.adapter.div>,
     host,
   );
 }
@@ -1032,9 +1084,9 @@ function usePreviewDelay(onPreview: (id: string | null) => void) {
 const cardStyle = { padding: 10 } as const;
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const title = { fontSize: 14, lineHeight: 1.3, letterSpacing: '-.025em', fontWeight: 600 } as const;
-const muted = { fontSize: 12, lineHeight: 1.45, color: 'var(--juice-soft)' } as const;
-const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: 11, fontVariantNumeric: 'tabular-nums' } as const;
+const title = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)' } as const;
+const muted = { font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' } as const;
+const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums' } as const;
 const header = { ...between, padding: '2px 4px' } as const;
 const well = { borderRadius: 'var(--juice-r-control)', background: 'var(--juice-w6)', boxShadow: 'var(--juice-well-inset)' } as const;
 const stack = { display: 'grid', gap: 6 } as const;
@@ -1051,9 +1103,6 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<FloatingPlacement>('bottom-start');
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const focusClose = useCallback((button: HTMLButtonElement | null) => {
-    button?.focus({ preventScroll: true });
-  }, []);
   const openPopover = () => setOpen(true);
   const closePopover = () => setOpen(false);
 
@@ -1093,19 +1142,20 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
       <div style={{ ...well, display: 'grid', placeItems: 'center', minHeight: 76 }}>
         <Tooltip label={open ? null : 'Open popover'} kbd="⌘P">
           {(props) => (
-            <button
+            <Button
               {...props}
               ref={setAnchor}
-              className="j-chip"
-              style={{ height: 32, borderRadius: 'var(--juice-r-control)', paddingInline: 12, background: 'var(--fill-on)', color: 'var(--fill-slab)' }}
-              type="button"
+              leftIcon={<Layers size={16} aria-hidden="true" />}
               aria-haspopup="dialog"
               aria-expanded={open}
               aria-controls={open ? popoverId : undefined}
               onClick={() => setOpen((current) => !current)}
             >
-              <Layers size={14} aria-hidden="true" /> {open ? 'Close popover' : 'Open popover'}
-            </button>
+              <span className="j-button-swap">
+                <span aria-hidden={open}>Open popover</span>
+                <span aria-hidden={!open}>Close popover</span>
+              </span>
+            </Button>
           )}
         </Tooltip>
       </div>
@@ -1115,12 +1165,12 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
           <div style={between}>Toggle shortcuts <Kbd>⌘/</Kbd></div>
         </div>
       )}
-      <FloatingPopover open={open} anchor={anchor} onClose={closePopover} placement={placement}>
+      <FloatingPopover open={open} anchor={anchor} onClose={closePopover} placement={placement} autoFocus>
         <div id={popoverId} role="dialog" aria-label="Popover placement" style={{ ...stack, padding: 4 }}>
           <div style={between}>
             <span style={title}>Placement</span>
             <button
-              ref={focusClose}
+              data-initial-focus="true"
               className="j-chip"
               type="button"
               aria-label="Close popover"
@@ -1322,13 +1372,6 @@ export function BreadcrumbSelect<T extends string = string>({
     triggerProps?.['aria-label'] ??
     `${label}: ${typeof displayContent === 'string' || typeof displayContent === 'number' ? displayContent : value}`;
 
-  const focusOnOpen = useCallback((menu: HTMLDivElement | null) => {
-    const first = menu?.querySelector<HTMLButtonElement>('[data-initial-focus="true"]:not(:disabled)')
-      ?? menu?.querySelector<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled)')
-      ?? menu?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    first?.focus({ preventScroll: true });
-  }, []);
-
   function focusItem(item: T) {
     setActive(item);
     buttons.current.get(item)?.focus({ preventScroll: true });
@@ -1358,6 +1401,7 @@ export function BreadcrumbSelect<T extends string = string>({
   return (
     <>
       <button
+        {...pressEvents}
         {...restTriggerProps}
         ref={setAnchor}
         id={triggerId}
@@ -1396,19 +1440,19 @@ export function BreadcrumbSelect<T extends string = string>({
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayContent}</span>
-        <ChevronDown size={12} style={{ flexShrink: 0 }} aria-hidden="true" />
+        <ChevronDown size={14} className="j-reveal-arrow" aria-hidden="true" />
       </button>
       <FloatingPopover
         open={open}
         anchor={anchor}
         onClose={close}
+        autoFocus
         placement={placement}
         width={resolvedWidth}
         data-testid={dataTestId ? `${dataTestId}-menu` : undefined}
         style={resolvedWidth === 'auto' ? { minWidth: 176 } : undefined}
       >
         <div
-          ref={focusOnOpen}
           id={menuId}
           className="j-menu-list"
           style={{ background: 'transparent', padding: 0 }}
@@ -1466,7 +1510,7 @@ export function BreadcrumbSelect<T extends string = string>({
                         {item.label}
                       </span>
                       {item.description != null && (
-                        <span style={{ fontSize: 11, lineHeight: 1.35, color: 'var(--juice-mute)', whiteSpace: 'normal' }}>
+                        <span style={{ fontSize: '0.8125rem', lineHeight: 1.45, color: 'var(--juice-mute)', whiteSpace: 'normal' }}>
                           {item.description}
                         </span>
                       )}
@@ -1511,7 +1555,7 @@ export function BreadcrumbDropdownBar({ id = 'breadcrumb-dropdown-bar' }: { id?:
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <nav aria-label="Breadcrumb" style={{ ...row, gap: 4, whiteSpace: 'nowrap' }}>
+      <nav aria-label="Breadcrumb" style={{ ...row, gap: 4, flexWrap: 'wrap' }}>
         <BreadcrumbSelect
           label="Organization"
           value={organization}
@@ -1520,17 +1564,19 @@ export function BreadcrumbDropdownBar({ id = 'breadcrumb-dropdown-bar' }: { id?:
           onOpenChange={(next) => setMenu((current) => next ? 'organization' : current === 'organization' ? null : current)}
           onChange={setOrganization}
         />
-        <span aria-hidden="true" style={muted}>/</span>
-        <BreadcrumbSelect
-          label="Project"
-          value={project}
-          options={projects}
-          open={menu === 'project'}
-          onOpenChange={(next) => setMenu((current) => next ? 'project' : current === 'project' ? null : current)}
-          onChange={selectProject}
-        />
-        <span aria-hidden="true" style={muted}>/</span>
-        <span aria-current="page" style={{ ...muted, ...mono }}>v0.3</span>
+        <span style={{ ...row, gap: 4, minWidth: 0, maxWidth: '100%' }}>
+          <span aria-hidden="true" style={muted}>/</span>
+          <BreadcrumbSelect
+            label="Project"
+            value={project}
+            options={projects}
+            open={menu === 'project'}
+            onOpenChange={(next) => setMenu((current) => next ? 'project' : current === 'project' ? null : current)}
+            onChange={selectProject}
+          />
+          <span aria-hidden="true" style={muted}>/</span>
+          <span aria-current="page" style={{ ...muted, ...mono, flexShrink: 0 }}>v0.3</span>
+        </span>
       </nav>
     </div>
   );
@@ -1548,7 +1594,10 @@ export type AdaptiveToolbarAction = {
 };
 
 const toolbarRow = { display: 'flex', flexWrap: 'nowrap', gap: 2, whiteSpace: 'nowrap' } as const;
-const toolbarButton = { flex: '0 0 auto', justifyContent: 'center', gap: 4, padding: '0 5px', fontSize: 11.5, height: 30 } as const;
+const toolbarButton = {
+  flex: '0 0 auto', justifyContent: 'center', gap: 4, padding: '0 5px',
+  fontSize: '0.8125rem', minHeight: 'max(32px, var(--juice-compact-height))',
+} as const;
 const compactButtonWidth = 36;
 const toolbarPadding = 4;
 
@@ -1717,7 +1766,7 @@ export function AdaptiveToolbar({
       <div
         ref={measureWrap}
         aria-hidden="true"
-        inert={true}
+        inert={inertValue}
         style={{ position: 'absolute', inset: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' }}
       >
         <div ref={fullMeasure} style={{ ...toolbarRow, width: 'max-content' }}>
@@ -1854,6 +1903,7 @@ const toolbarActions = [
 
 export function AdaptiveToolbarKit({ id = 'adaptive-toolbar-kit' }: { id?: string } = {}) {
   const [width, setWidth] = useState(300);
+  const widthAtContact = useRef(width);
   const [lastAction, setLastAction] = useState<string | null>(null);
   const sliderId = useId();
   const actions = useMemo(() => toolbarActions.map(({ id, label, Icon }) => ({
@@ -1871,13 +1921,13 @@ export function AdaptiveToolbarKit({ id = 'adaptive-toolbar-kit' }: { id?: strin
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <div style={header}>
+      <div style={{ ...header, flexWrap: 'wrap' }}>
         <label style={title} htmlFor={sliderId}>Toolbar width</label>
-        <div style={row}>
+        <div style={{ ...row, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
           <span style={{ ...row, ...muted }} role="status">
             {lastAction && <><Check size={12} aria-hidden="true" />{lastAction}</>}
           </span>
-          <output style={{ ...muted, ...mono }} htmlFor={sliderId}>{width} px</output>
+          <output style={{ ...muted, ...mono, whiteSpace: 'nowrap' }} htmlFor={sliderId}>{width} px</output>
         </div>
       </div>
       <input
@@ -1887,8 +1937,11 @@ export function AdaptiveToolbarKit({ id = 'adaptive-toolbar-kit' }: { id?: strin
         max={300}
         value={width}
         aria-valuetext={`${width} pixels`}
+        onPointerDown={(event) => { if (event.isPrimary) widthAtContact.current = width; }}
+        onPointerCancel={(event) => { if (event.isPrimary && event.pointerType === 'touch') setToolbarWidth(widthAtContact.current); }}
         onChange={(event) => setToolbarWidth(event.currentTarget.valueAsNumber)}
-        style={{ width: '100%', height: 24, margin: 0, accentColor: 'var(--fill-on)' }}
+        className="j-native-range"
+        style={{ width: '100%' }}
       />
       <AdaptiveToolbar actions={actions} label="Actions" style={{ width }} />
     </div>
@@ -2181,14 +2234,14 @@ export function SwatchPreviewMatrix({ id = 'swatch-preview-matrix' }: { id?: str
         }}
       >
         <div style={between}>
-          <span style={{ fontSize: 12, fontWeight: 500 }}>Palette</span>
-          <span style={{ ...row, fontSize: 11 }}>
+          <span style={{ font: 'var(--juice-type-caption)' }}>Palette</span>
+          <span style={{ ...row, fontSize: '0.75rem' }}>
             {preview ? <Eye size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
             {preview ? 'Preview' : 'Selected'}
           </span>
         </div>
         <div style={{ ...between, alignItems: 'baseline' }}>
-          <strong style={{ fontSize: 24, lineHeight: 1.1, fontWeight: 600, letterSpacing: '-.045em' }}>{palette.label}</strong>
+          <strong style={{ font: 'var(--juice-type-title)', letterSpacing: '-.034em' }}>{palette.label}</strong>
           <span aria-label={`Accent ${palette.colors[2]}`} style={{ ...row, ...mono }}>
             <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: palette.colors[2] }} />
             {palette.colors[2].toUpperCase()}
@@ -2279,13 +2332,13 @@ export function InspectorSheet({
       aria-label={ariaLabel ?? `${targetTitle}${copy.propertiesSuffix}`}
       style={{ ...stack, gap: 8, ...style }}
     >
-      <div style={header}>
+      <div style={{ ...header, flexWrap: 'wrap' }}>
         {targetControl ?? <span style={title}>{targetTitle}</span>}
         <Badge tone={provisional ? 'warn' : 'ok'}>{provisional ? copy.pending : copy.synced}</Badge>
       </div>
       {source !== undefined && (
-        <div className="j-copy-snippet" style={{ gap: 2, borderRadius: 'var(--juice-r-inner)' }}>
-          <code style={{ userSelect: 'text', WebkitUserSelect: 'text', minWidth: 0, wordBreak: 'normal', overflowWrap: 'anywhere' }}>
+        <div className="j-copy-snippet j-inspect-source">
+          <code dir="ltr" style={{ userSelect: 'text', WebkitUserSelect: 'text' }}>
             <span style={{ color: 'var(--juice-soft)' }}>{source.slice(0, fileStart)}</span><wbr />{source.slice(fileStart)}
           </code>
           {onCopySource && (
@@ -2308,9 +2361,9 @@ export function InspectorSheet({
       {children}
       {rules.map((rule) => (
         <div key={rule.id} className="j-inspect-prop-card" data-variant={rule.status === 'provisional' ? 'dashed' : undefined}>
-          <div style={between}>
-            <strong style={{ fontWeight: 600 }}>{rule.label}</strong>
-            <span style={{ ...row, ...muted, fontSize: 11 }}>
+          <div style={{ ...between, flexWrap: 'wrap' }}>
+            <strong style={title}>{rule.label}</strong>
+            <span style={{ ...row, ...muted, font: 'var(--juice-type-micro)' }}>
               {renderRuleBadge ? renderRuleBadge(rule) : (rule.status === 'verified' ? copy.verified : copy.provisional)}
               {rule.control}
             </span>

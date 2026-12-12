@@ -40,6 +40,7 @@ import {
   useJuiceMotion,
   useJuicePress,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
 import { useJuiceSpring } from './motion.tsx';
 
 // ---------------------------------------------------------------------------
@@ -726,7 +727,7 @@ export const ChainOfThoughtContent = forwardRef<HTMLDivElement, ChainOfThoughtCo
         id={ctx?.contentId}
         data-state={isOpen ? 'open' : 'closed'}
         aria-hidden={!isOpen}
-        inert={!isOpen ? true : undefined}
+        inert={isOpen ? undefined : inertValue}
         className={clsx('j-cot-content-grid', className)}
         initial={false} animate={{ height: isOpen ? 'auto' : 0, opacity: isOpen ? 1 : 0 }}
         transition={jm.spring('fluid')} style={{ overflow: 'hidden', ...rest.style }}
@@ -860,7 +861,7 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
           transition={jm.spring('fluid')}
           data-state={expanded ? 'open' : 'closed'}
           aria-hidden={!expanded}
-          inert={!expanded ? true : undefined}
+          inert={expanded ? undefined : inertValue}
         >
           <div className="j-collapsible-inner">
             <div className="j-tool-card-body">
@@ -1228,8 +1229,8 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
 
   const node = useRef<HTMLAnchorElement>(null);
   const { active } = useJuiceMotion();
-  const { pressed, pressProps } = useJuicePress();
-  const spring = useJuiceSpring(active && pressed ? 0.93 : 1, 'snappy');
+  const { contact, pressProps } = useJuicePress();
+  const spring = useJuiceSpring(active && contact ? 0.93 : 1, 'bouncy');
   useIsomorphicLayoutEffect(() => {
     const chip = node.current;
     if (!chip) return;
@@ -1242,7 +1243,7 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
 
   const chipProps = {
     ...rest, href, target, rel: resolvedRel, className: chipClass,
-    ...(pressed && { 'data-motion-press': 'true', style: { transform: 'none', ...rest.style } }),
+    'data-motion-press': contact || undefined,
   };
   const element = asChild && isValidElement(children)
     ? renderSlottedElement<HTMLAnchorElement>(children, chipProps, ref, { asChild: true })

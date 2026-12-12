@@ -1,129 +1,47 @@
+import { CategoryStrip } from './ui/category-strip.tsx';
+import { patternHref, searchPatterns } from './pattern-data.ts';
+import { usePageTitle, jumpToComponent } from './library.tsx';
+import BlockView from './block-view.tsx';
+import './library.css';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { CopySnippet, JuiceProvider, useJuice, useJuiceMotion, type JuiceAgentBridge } from '@tokenroll/juice';
+import { JuiceProvider, SegmentedControl, useJuice } from '@tokenroll/juice';
+import { Boundary } from './ui/boundary.tsx';
+import { AnimatePresence, useInView } from 'motion/react';
+import { Drawer } from './ui/panel.tsx';
+import { ComponentDetail } from './component-detail.tsx';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   Check,
   ChevronDown,
-  ChevronRight,
-  Copy,
   LayoutGrid,
   PanelLeft,
-  Play,
   Search,
   SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
-import { HighlightedCode } from './code-highlight.tsx';
 import {
-  buildInstallCommand,
-  buildReactExampleCode,
-  buildVueExampleCode,
   COMPONENT_COUNT,
-  findComponentEntry,
+  buildVueExampleCode,
   ORDERED_COMPONENTS,
+  resolveComponentView,
+  findComponentEntry,
   PILLAR_GROUPS,
   searchComponents,
   type ComponentPillarId,
   type ComponentViewTarget,
   type EnrichedComponentEntry,
-  type InstallMode,
 } from './component-meta.ts';
-
-type ExampleTab = 'preview' | 'code';
-type ExampleLang = 'react' | 'vue';
-type CopyState = 'idle' | 'copied' | 'failed';
-
-const INSTALL_MODES: ReadonlyArray<{ id: InstallMode; label: string }> = [
-  { id: 'npm', label: 'npm' },
-  { id: 'shadcn', label: 'shadcn' },
-  { id: 'cli', label: 'CLI' },
-];
-
-const INSTALL_STORAGE_KEY = 'juice-site:install-mode';
 
 const GET_STARTED_LINKS = [
   { href: '#/docs', label: 'Introduction' },
+  { href: '#/docs/choosing-components', label: 'Choosing components' },
   { href: '#/docs/installation', label: 'Installation' },
   { href: '#/docs/cli-registry', label: 'shadcn & CLI' },
 ] as const;
-
-/**
- * Smooth fluid stage height wrapper: measures `.site-comp-stage-inner` via
- * ResizeObserver and animates the outer preview frame height with Juice's
- * fluid spring while keeping `overflow: visible` so floating overlays never clip.
- */
-function SmoothStageFrame({
-  blockId,
-  hidden,
-  onClickCapture,
-  onPointerUpCapture,
-  onKeyUpCapture,
-  children,
-}: {
-  blockId: string;
-  hidden: boolean;
-  onClickCapture: () => void;
-  onPointerUpCapture: () => void;
-  onKeyUpCapture: () => void;
-  children: ReactNode;
-}) {
-  const jm = useJuiceMotion();
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<{ forBlock: string; height: number } | null>(null);
-
-  useEffect(() => {
-    const el = innerRef.current;
-    if (!el || hidden) return;
-    let frame = 0;
-    const sync = () => {
-      const next = Math.round(el.getBoundingClientRect().height);
-      if (next <= 0) return;
-      setMeasured((prev) =>
-        prev && prev.forBlock === blockId && Math.abs(prev.height - next) < 1
-          ? prev
-          : { forBlock: blockId, height: next },
-      );
-    };
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(sync);
-    });
-    ro.observe(el);
-    sync();
-    return () => {
-      cancelAnimationFrame(frame);
-      ro.disconnect();
-    };
-  }, [blockId, hidden]);
-
-  const activeHeight =
-    jm.active && measured && measured.forBlock === blockId ? measured.height : 'auto';
-
-  return (
-    <jm.adapter.div
-      className="site-comp-preview-frame"
-      id="example-panel-preview"
-      role="tabpanel"
-      aria-labelledby="example-tab-preview"
-      hidden={hidden}
-      initial={false}
-      animate={{ height: activeHeight }}
-      transition={jm.active ? jm.spring('fluid') : { duration: 0 }}
-      onClickCapture={onClickCapture}
-      onPointerUpCapture={onPointerUpCapture}
-      onKeyUpCapture={onKeyUpCapture}
-    >
-      <div ref={innerRef} className="site-comp-stage-inner">
-        <div key={blockId} className="site-comp-stage-canvas">
-          {children}
-        </div>
-      </div>
-    </jm.adapter.div>
-  );
-}
 
 /**
  * Contained miniature visual previews for overlay/portal blocks so the Overview
@@ -136,13 +54,17 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
       return (
         <div className="site-thumb-overlay-frame">
           <div className="j-slab site-thumb-dialog">
-            <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em' }}>Archive project?</div>
-            <div style={{ fontSize: 12.5, color: 'var(--juice-mute)', lineHeight: 1.45 }}>
+            <div style={{ font: 'var(--juice-type-heading)', letterSpacing: '-0.025em' }}>Archive project?</div>
+            <div style={{ font: 'var(--juice-type-compact)', color: 'var(--juice-soft)' }}>
               This moves the project out of your active workspace. You can restore it anytime.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <span className="j-btn" data-size="sm" data-variant="ghost">Cancel</span>
-              <span className="j-btn" data-size="sm" data-variant="primary">Confirm Archive</span>
+              <span className="j-btn" data-size="sm" data-variant="ghost">
+                Cancel
+              </span>
+              <span className="j-btn" data-size="sm" data-variant="primary">
+                Confirm Archive
+              </span>
             </div>
           </div>
         </div>
@@ -151,21 +73,41 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
       return (
         <div className="site-thumb-overlay-frame">
           <div className="j-slab site-thumb-dialog">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, letterSpacing: '-0.02em' }}>
-              <span style={{
-                width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center',
-                background: 'var(--juice-danger-tint)', color: 'var(--juice-danger-ink)',
-              }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                font: 'var(--juice-type-heading)',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              <span
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 8,
+                  display: 'grid',
+                  placeItems: 'center',
+                  background: 'var(--juice-danger-tint)',
+                  color: 'var(--juice-danger-ink)',
+                }}
+              >
                 <AlertTriangle size={14} />
               </span>
               <span>Revoke API token?</span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--juice-mute)', lineHeight: 1.45 }}>
-              Active workers using <code style={{ fontFamily: 'var(--juice-font-mono)' }}>tok_live_8f2a</code> will stop immediately.
+            <div style={{ font: 'var(--juice-type-compact)', color: 'var(--juice-soft)' }}>
+              Active workers using <code style={{ fontFamily: 'var(--juice-font-mono)' }}>tok_live_8f2a</code> will stop
+              immediately.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <span className="j-btn" data-size="sm" data-variant="secondary">Cancel</span>
-              <span className="j-btn" data-size="sm" data-variant="danger">Revoke token</span>
+              <span className="j-btn" data-size="sm" data-variant="secondary">
+                Cancel
+              </span>
+              <span className="j-btn" data-size="sm" data-variant="danger">
+                Revoke token
+              </span>
             </div>
           </div>
         </div>
@@ -176,15 +118,21 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
           <div className="j-slab site-thumb-sheet">
             <div className="site-thumb-sheet-handle" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 14.5, fontWeight: 600 }}>Rollback release</span>
-              <span className="j-badge" data-tone="warn">v2.3.9</span>
+              <span style={{ font: 'var(--juice-type-heading)' }}>Rollback release</span>
+              <span className="j-badge" data-tone="warn">
+                v2.3.9
+              </span>
             </div>
-            <div style={{ fontSize: 12.5, color: 'var(--juice-mute)' }}>
+            <div style={{ font: 'var(--juice-type-compact)', color: 'var(--juice-soft)' }}>
               Restore traffic to the last verified deployment across 14 edge regions.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-              <span className="j-btn" data-size="sm" data-variant="ghost">Close</span>
-              <span className="j-btn" data-size="sm" data-variant="signal">Promote v2.3.9</span>
+              <span className="j-btn" data-size="sm" data-variant="ghost">
+                Close
+              </span>
+              <span className="j-btn" data-size="sm" data-variant="signal">
+                Promote v2.3.9
+              </span>
             </div>
           </div>
         </div>
@@ -219,7 +167,9 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
       return (
         <div className="site-thumb-dropdown-frame">
           <div style={{ display: 'flex', justifyContent: 'flex-end', width: 248 }}>
-            <span className="j-btn" data-size="sm" data-variant="secondary">Block actions ▾</span>
+            <span className="j-btn" data-size="sm" data-variant="secondary">
+              Block actions ▾
+            </span>
           </div>
           <div className="j-floating-pop j-menu-list site-thumb-menu">
             <div className="j-menu-item">
@@ -246,20 +196,24 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
         <div className="site-thumb-overlay-frame site-thumb-inspector-frame">
           <div className="j-slab site-thumb-inspector">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, font: 'var(--juice-type-item)' }}>
                 <SlidersHorizontal size={13} /> Inspector
               </span>
-              <span className="j-badge" data-tone="signal">Live</span>
+              <span className="j-badge" data-tone="signal">
+                Live
+              </span>
             </div>
             <div style={{ display: 'grid', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--juice-mute)' }}>
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}
+              >
                 <span>Corner radius</span>
                 <span style={{ fontFamily: 'var(--juice-font-mono)', color: 'var(--fill-on)' }}>14px</span>
               </div>
               <div style={{ height: 6, borderRadius: 99, background: 'var(--juice-w12)', overflow: 'hidden' }}>
                 <div style={{ width: '68%', height: '100%', background: 'var(--juice-control-active)' }} />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', font: 'var(--juice-type-label)' }}>
                 <span>Snap to grid</span>
                 <span className="j-switch" data-checked="true" style={{ pointerEvents: 'none' }}>
                   <span className="j-switch-thumb" />
@@ -274,84 +228,17 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
   }
 }
 
-function readStoredInstallMode(): InstallMode {
-  if (typeof window === 'undefined') return 'npm';
-  try {
-    const raw = window.localStorage.getItem(INSTALL_STORAGE_KEY);
-    return raw === 'shadcn' || raw === 'cli' || raw === 'npm' ? raw : 'npm';
-  } catch {
-    return 'npm';
-  }
-}
-
 function isPlainLeftClick(e: ReactMouseEvent) {
   return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 }
 
-function useCopyFeedback() {
-  const [state, setState] = useState<CopyState>('idle');
-  const timer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-  const copy = async (text: string) => {
-    let next: CopyState = 'copied';
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(text);
-    } catch {
-      next = 'failed';
-    }
-    setState(next);
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState('idle'), 1800);
-  };
-  const reset = () => setState('idle');
-  return { state, copy, reset };
-}
-
-function CopyButton({
-  state,
-  onClick,
-  label,
-}: {
-  state: CopyState;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      className="site-copy-btn"
-      data-state={state}
-      onClick={onClick}
-      aria-label={label}
-    >
-      {state === 'copied' ? (
-        <Check size={13} aria-hidden="true" />
-      ) : state === 'failed' ? (
-        <X size={13} aria-hidden="true" />
-      ) : (
-        <Copy size={13} aria-hidden="true" />
-      )}
-      <span aria-live="polite">
-        {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
-      </span>
-    </button>
-  );
-}
-
-/** Mounts a frozen miniature of the block only once the card scrolls near the viewport. */
+/** Keep animated blocks and agent registrations out of offscreen gallery rows. */
 function LiveThumbnail({ entry }: { entry: EnrichedComponentEntry }) {
   const { theme, fill } = useJuice();
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (visible) return;
     const node = ref.current;
     if (!node) return;
     if (typeof IntersectionObserver === 'undefined') {
@@ -360,28 +247,64 @@ function LiveThumbnail({ entry }: { entry: EnrichedComponentEntry }) {
     }
     const io = new IntersectionObserver(
       (records) => {
-        if (records.some((r) => r.isIntersecting)) {
-          setVisible(true);
-          io.disconnect();
-        }
+        setVisible(records.some((r) => r.isIntersecting));
       },
       { rootMargin: '240px 0px' },
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [visible]);
+  }, []);
 
   const customThumb = visible ? renderContainedOverlayThumb(entry.block.id) : null;
 
   return (
     <div ref={ref} className="site-thumb" aria-hidden="true" inert>
       {visible ? (
-        <div className="site-thumb-scale">
+        <div className="site-thumb-scale enter">
           <JuiceProvider theme={theme} fill={fill} animate={false}>
-            {customThumb ?? entry.block.render()}
+            {customThumb ?? <BlockView block={entry.block} />}
           </JuiceProvider>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// Avoid running 120 offscreen demos. Keep a live example after a person
+// touches it, and reserve the measured height of untouched examples on scroll.
+function InteractiveExample({ entry }: { entry: EnrichedComponentEntry }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useInView(ref, { margin: '600px 0px' });
+  const [used, keep] = useState(false);
+  const mounted = visible || used;
+  const height = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const stage = ref.current;
+    if (!stage || !mounted || typeof ResizeObserver === 'undefined') return;
+    const resize = new ResizeObserver(([record]) => {
+      const next = record?.borderBoxSize[0]?.blockSize;
+      if (next) height.current = next;
+    });
+    resize.observe(stage, { box: 'border-box' });
+    return () => resize.disconnect();
+  }, [mounted]);
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={entry.title + ' preview'}
+      className="site-live-example"
+      style={{ height: !mounted ? height.current : undefined }}
+      onFocusCapture={() => keep(true)}
+      onPointerDownCapture={() => keep(true)}
+    >
+      {mounted && (
+        <div className="site-comp-stage-canvas enter">
+          <JuiceProvider>
+            <Boundary><BlockView block={entry.block} /></Boundary>
+          </JuiceProvider>
+        </div>
+      )}
     </div>
   );
 }
@@ -394,8 +317,8 @@ function NotFoundState({ slug }: { slug: string }) {
       <div className="site-notfound">
         <h1 className="site-comp-h1">Component not found</h1>
         <p className="site-comp-lead">
-          Nothing on this site is called <code>{slug}</code>. It may have been renamed — search
-          below or browse the full list.
+          Nothing on this site is called <code>{slug}</code>. It may have been renamed — search below or browse the full
+          list.
         </p>
         <label className="site-notfound-search">
           <Search size={15} aria-hidden="true" />
@@ -433,83 +356,41 @@ function NotFoundState({ slug }: { slug: string }) {
 
 export function ComponentsPage({
   activeView,
+  vue = false,
   onSelectView,
-  commandOpen,
+  prompt,
   onOpenSearch,
 }: {
   activeView: ComponentViewTarget;
+  vue?: boolean;
   onSelectView: (target: ComponentViewTarget) => void;
-  commandOpen: boolean;
+  prompt: string;
   onOpenSearch: () => void;
 }) {
-  const { fill, animate, setFill, setAnimate } = useJuice();
-
   const [sidebarQuery, setSidebarQuery] = useState('');
+  const [gallery, setGallery] = useState<'browse' | 'live'>('browse');
+  const live = gallery === 'live';
   const [overviewPillar, setOverviewPillar] = useState<'all' | ComponentPillarId>('all');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const [exampleTab, setExampleTab] = useState<ExampleTab>('preview');
-  const [exampleLang, setExampleLang] = useState<ExampleLang>('react');
-  const [installMode, setInstallModeState] = useState<InstallMode>(readStoredInstallMode);
-  const [agentTick, setAgentTick] = useState(0);
-
-  const codeCopy = useCopyFeedback();
-  const importCopy = useCopyFeedback();
-
   const sidebarRef = useRef<HTMLElement | null>(null);
-  const mobileTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const isOverview = activeView === 'overview';
-  const activeEntry = useMemo(
-    () => (isOverview ? null : findComponentEntry(activeView)),
-    [activeView, isOverview],
-  );
+  const activeEntry = useMemo(() => (isOverview ? null : findComponentEntry(activeView)), [activeView, isOverview]);
   const isNotFound = !isOverview && !activeEntry;
-
-  const setInstallMode = (mode: InstallMode) => {
-    setInstallModeState(mode);
-    try {
-      window.localStorage.setItem(INSTALL_STORAGE_KEY, mode);
-    } catch {
-      // Storage can be unavailable (private mode); the choice still applies for this visit.
-    }
-  };
-
-  // Each component page opens on Preview + React.
-  useEffect(() => {
-    setExampleTab('preview');
-    setExampleLang('react');
-    codeCopy.reset();
-    importCopy.reset();
-    const raf = window.requestAnimationFrame(() => setAgentTick((t) => t + 1));
-    return () => window.cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeView]);
+  const index = activeEntry ? ORDERED_COMPONENTS.indexOf(activeEntry) : -1;
+  const prevEntry = ORDERED_COMPONENTS[index - 1];
+  const nextEntry = ORDERED_COMPONENTS[index + 1];
 
   useEffect(() => {
     const container = sidebarRef.current;
     const active = container?.querySelector<HTMLElement>('[data-sidebar-active="true"]');
-    active?.scrollIntoView({ block: 'nearest' });
+    const scroll = active?.closest<HTMLElement>('.site-comp-sidebar-scroll');
+    if (active && scroll) {
+      const delta = active.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+      if (delta < 0 || delta + active.offsetHeight > scroll.clientHeight) scroll.scrollTop += delta - 60;
+    }
   }, [activeView]);
-
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (commandOpen) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setMobileNavOpen(false);
-        mobileTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [mobileNavOpen, commandOpen]);
 
   const filteredPillars = useMemo(() => {
     const q = sidebarQuery.trim();
@@ -526,53 +407,9 @@ export function ComponentsPage({
     return overviewPillar === 'all' ? base : base.filter((g) => g.id === overviewPillar);
   }, [filteredPillars, overviewPillar, sidebarQuery]);
 
-  const totalFilteredCount = useMemo(
-    () => filteredPillars.reduce((acc, g) => acc + g.entries.length, 0),
-    [filteredPillars],
-  );
-
-  const { prevEntry, nextEntry } = useMemo(() => {
-    if (!activeEntry) return { prevEntry: undefined, nextEntry: undefined };
-    const idx = ORDERED_COMPONENTS.findIndex((e) => e.block.id === activeEntry.block.id);
-    return {
-      prevEntry: idx > 0 ? ORDERED_COMPONENTS[idx - 1] : undefined,
-      nextEntry: idx >= 0 ? ORDERED_COMPONENTS[idx + 1] : undefined,
-    };
-  }, [activeEntry]);
-
-  const agentNodeId = activeEntry ? (activeEntry.block.demoId ?? activeEntry.block.id) : null;
-
-  const liveSnapshot = useMemo(() => {
-    void agentTick;
-    if (!agentNodeId || typeof window === 'undefined') return null;
-    const bridge = (window as unknown as { __juiceAgent?: JuiceAgentBridge }).__juiceAgent;
-    return bridge?.snapshot()?.[agentNodeId]?.state ?? null;
-  }, [agentNodeId, agentTick]);
-
-  const syncSnapshotSoon = () => {
-    window.requestAnimationFrame(() => setAgentTick((t) => t + 1));
-  };
-
-  const runAgentAction = (action: string, payload?: unknown) => {
-    if (!agentNodeId) return;
-    if (exampleTab !== 'preview') setExampleTab('preview');
-    const bridge = (window as unknown as { __juiceAgent?: JuiceAgentBridge }).__juiceAgent;
-    bridge?.act(agentNodeId, action, payload);
-    setAgentTick((t) => t + 1);
-  };
-
-  const hasShadcn = Boolean(activeEntry?.shadcnItem);
-  const codeMode: InstallMode = installMode === 'shadcn' && !hasShadcn ? 'cli' : installMode;
-
-  const reactCode = useMemo(
-    () => (activeEntry ? buildReactExampleCode(activeEntry, codeMode) : ''),
-    [activeEntry, codeMode],
-  );
-  const vueExample = useMemo(
-    () => (activeEntry ? buildVueExampleCode(activeEntry) : { code: '', supported: false }),
-    [activeEntry],
-  );
-  const exampleCode = exampleLang === 'vue' ? vueExample.code : reactCode;
+  const matchingPatterns = sidebarQuery.trim() ? searchPatterns(sidebarQuery) : [];
+  const showPatterns = matchingPatterns.length > 0 && overviewPillar === 'all';
+  const totalFilteredCount = overviewGroups.reduce((sum, group) => sum + group.entries.length, 0);
 
   const navLinkClick = (target: ComponentViewTarget) => (e: ReactMouseEvent<HTMLAnchorElement>) => {
     setMobileNavOpen(false);
@@ -592,7 +429,10 @@ export function ComponentsPage({
               type="text"
               className="site-comp-filter-input"
               value={sidebarQuery}
-              onChange={(e) => setSidebarQuery(e.target.value)}
+              onChange={(e) => {
+                setSidebarQuery(e.target.value);
+                setOverviewPillar('all');
+              }}
               placeholder={`Filter ${COMPONENT_COUNT} components`}
               aria-label="Filter components"
             />
@@ -607,17 +447,6 @@ export function ComponentsPage({
               </button>
             )}
           </div>
-
-          {isMobileDrawer && (
-            <button
-              type="button"
-              className="site-comp-mobile-close"
-              onClick={() => setMobileNavOpen(false)}
-              aria-label="Close component list"
-            >
-              <X size={16} />
-            </button>
-          )}
         </div>
 
         <div className="site-comp-sidebar-scroll">
@@ -627,11 +456,7 @@ export function ComponentsPage({
               <ul className="site-comp-nav-list">
                 {GET_STARTED_LINKS.map((item) => (
                   <li key={item.href}>
-                    <a
-                      href={item.href}
-                      className="site-comp-nav-link"
-                      onClick={() => setMobileNavOpen(false)}
-                    >
+                    <a href={item.href} className="site-comp-nav-link" onClick={() => setMobileNavOpen(false)}>
                       {item.label}
                     </a>
                   </li>
@@ -653,46 +478,60 @@ export function ComponentsPage({
             </div>
           )}
 
-          {filteredPillars.length > 0 ? (
-            filteredPillars.map((group) => (
-              <div key={group.id} className="site-comp-nav-group">
-                <div className="site-comp-nav-heading">
-                  <span>{group.label}</span>
-                  <span className="site-comp-nav-count">{group.entries.length}</span>
-                </div>
-                <ul className="site-comp-nav-list">
-                  {group.entries.map((entry) => {
-                    const active = activeEntry?.block.id === entry.block.id;
-                    return (
-                      <li key={entry.block.id}>
-                        <a
-                          href={`#/components/${entry.block.id}`}
-                          className="site-comp-nav-link"
-                          data-active={active ? 'true' : undefined}
-                          data-sidebar-active={!isMobileDrawer && active ? 'true' : undefined}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={navLinkClick(entry.block.id)}
-                        >
-                          {entry.title}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
-          ) : (
-            <div className="site-comp-sidebar-empty">
-              <p>No components match &ldquo;{sidebarQuery}&rdquo;.</p>
-              <button
-                type="button"
-                className="site-comp-sidebar-reset"
-                onClick={() => setSidebarQuery('')}
-              >
-                Clear filter
-              </button>
+          {matchingPatterns.length > 0 && (
+            <div className="site-comp-nav-group">
+              <div className="site-comp-nav-heading">Patterns</div>
+              <ul className="site-comp-nav-list">
+                {matchingPatterns.map((item) => (
+                  <li key={item.id}>
+                    <a
+                      className="site-comp-nav-link"
+                      href={patternHref(item, sidebarQuery)}
+                      onClick={() => setMobileNavOpen(false)}
+                    >
+                      {item.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
+          {filteredPillars.length > 0
+            ? filteredPillars.map((group) => (
+                <div key={group.id} className="site-comp-nav-group">
+                  <div className="site-comp-nav-heading">
+                    <span>{group.label}</span>
+                    <span className="site-comp-nav-count">{group.entries.length}</span>
+                  </div>
+                  <ul className="site-comp-nav-list">
+                    {group.entries.map((entry) => {
+                      const active = activeEntry?.block.id === entry.block.id;
+                      return (
+                        <li key={entry.block.id}>
+                          <a
+                            href={`#/components/${entry.block.id}`}
+                            className="site-comp-nav-link"
+                            data-active={active ? 'true' : undefined}
+                            data-sidebar-active={!isMobileDrawer && active ? 'true' : undefined}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={navLinkClick(entry.block.id)}
+                          >
+                            {entry.title}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))
+            : !matchingPatterns.length && (
+                <div className="site-comp-sidebar-empty">
+                  <p>No components match &ldquo;{sidebarQuery}&rdquo;.</p>
+                  <button type="button" className="site-comp-sidebar-reset" onClick={() => setSidebarQuery('')}>
+                    Clear filter
+                  </button>
+                </div>
+              )}
         </div>
       </>
     );
@@ -704,17 +543,29 @@ export function ComponentsPage({
         <div className="site-comp-overview-title-row">
           <h1 className="site-comp-h1">Components</h1>
           <span className="site-count-pill">
-            {sidebarQuery.trim()
+            {totalFilteredCount !== COMPONENT_COUNT
               ? `${totalFilteredCount} of ${COMPONENT_COUNT}`
               : `${COMPONENT_COUNT} components`}
           </span>
+          <SegmentedControl
+            className="site-gallery-mode"
+            role="group"
+            aria-label="Gallery mode"
+            value={gallery}
+            onChange={setGallery}
+            options={[
+              { value: 'browse', label: 'Browse' },
+              { value: 'live', label: 'Try live' },
+            ]}
+          />
         </div>
-        <p className="site-comp-lead">
-          Grouped by what you are building. Every card is the real component — open one for live
-          controls, copy-ready code and install options.
+        <p key={gallery} className="site-comp-lead enter">
+          {live
+            ? 'Interact with each example here. Open its title for code and agent actions.'
+            : 'Try a component, copy its code, or take the example into your AI editor.'}
         </p>
 
-        <div className="site-comp-pillar-pills" role="group" aria-label="Filter by category">
+        <CategoryStrip active={overviewPillar}>
           <button
             type="button"
             className="site-category-pill"
@@ -738,17 +589,29 @@ export function ComponentsPage({
               <span className="site-category-count">{group.entries.length}</span>
             </button>
           ))}
-        </div>
+        </CategoryStrip>
       </header>
 
+      {showPatterns && (
+        <section className="site-comp-overview-group">
+          <h2 className="site-comp-overview-h2">Patterns</h2>
+          <div className="site-api-block-grid">
+            {matchingPatterns.map((item) => (
+              <a key={item.id} className="site-api-block-btn" href={patternHref(item, sidebarQuery)}>
+                <div className="site-api-block-text">
+                  <div className="site-api-block-name">{item.title}</div>
+                  <div className="site-api-block-desc">{item.components.join(' · ')}</div>
+                </div>
+                <ArrowRight size={14} aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
       {overviewGroups.length > 0 ? (
         <div className="site-comp-overview-sections">
           {overviewGroups.map((group) => (
-            <section
-              key={group.id}
-              className="site-comp-overview-group"
-              aria-labelledby={`cat-${group.id}`}
-            >
+            <section key={group.id} className="site-comp-overview-group" aria-labelledby={`cat-${group.id}`}>
               <div className="site-comp-overview-group-head">
                 <h2 id={`cat-${group.id}`} className="site-comp-overview-h2">
                   {group.label}
@@ -757,10 +620,10 @@ export function ComponentsPage({
                 <p className="site-comp-overview-sub">{group.description}</p>
               </div>
 
-              <div className="site-gallery">
+              <div className="site-gallery" data-mode={gallery} key={gallery}>
                 {group.entries.map((entry) => (
-                  <div key={entry.block.id} className="site-gallery-tile">
-                    <LiveThumbnail entry={entry} />
+                  <div key={entry.block.id} className="site-gallery-tile enter">
+                    {live ? <InteractiveExample entry={entry} /> : <LiveThumbnail entry={entry} />}
                     <div className="site-gallery-meta">
                       <a
                         href={`#/components/${entry.block.id}`}
@@ -768,8 +631,9 @@ export function ComponentsPage({
                         onClick={navLinkClick(entry.block.id)}
                       >
                         {entry.title}
+                        {live && <ArrowUpRight size={16} aria-hidden="true" />}
                       </a>
-                      <span className="site-gallery-desc">{entry.block.summary}</span>
+                      <span className="site-gallery-desc">{entry.block.caption}</span>
                     </div>
                   </div>
                 ))}
@@ -778,379 +642,23 @@ export function ComponentsPage({
           ))}
         </div>
       ) : (
-        <div className="site-empty-box">
-          <div className="site-empty-title">No components match &ldquo;{sidebarQuery}&rdquo;</div>
-          <div className="site-empty-sub">Try a task word like “date”, “upload” or “approve”.</div>
-          <button
-            type="button"
-            className="site-comp-sidebar-reset"
-            onClick={() => {
-              setSidebarQuery('');
-              setOverviewPillar('all');
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-      )}
-    </article>
-  );
-
-  const renderInstallPane = (entry: EnrichedComponentEntry) => {
-    if (installMode === 'shadcn') {
-      if (!entry.shadcnItem) {
-        return (
-          <div className="site-comp-install-pane">
-            <p className="site-comp-install-note">
-              {entry.title} is not in the shadcn registry yet. Copy its source with the Juice CLI
-              instead, or install from npm.
-            </p>
-            <CopySnippet
-              label="Terminal"
-              copyLabel="Copy Juice CLI command"
-              code={buildInstallCommand(entry, 'cli')}
-            />
-          </div>
-        );
-      }
-      return (
-        <div className="site-comp-install-pane">
-          <CopySnippet
-            label="Terminal"
-            copyLabel="Copy shadcn install command"
-            code={buildInstallCommand(entry, 'shadcn')}
-          />
-          <p className="site-comp-install-note">
-            Adds editable files to <code>components/juice/</code> plus the shared tokens they need.
-            Your own <code>components/ui</code> files are not touched.
-          </p>
-        </div>
-      );
-    }
-    if (installMode === 'cli') {
-      return (
-        <div className="site-comp-install-pane">
-          <CopySnippet
-            label="Terminal"
-            copyLabel="Copy Juice CLI command"
-            code={buildInstallCommand(entry, 'cli')}
-          />
-          <p className="site-comp-install-note">
-            Copies the component source and its local helpers into your project so you can edit
-            them freely.
-          </p>
-        </div>
-      );
-    }
-    return (
-      <div className="site-comp-install-pane">
-        <CopySnippet
-          label="Terminal"
-          copyLabel="Copy npm install command"
-          code={buildInstallCommand(entry, 'npm')}
-        />
-        <CopySnippet
-          label="app/globals.css"
-          copyLabel="Copy stylesheet import"
-          code={'@import "@tokenroll/juice/tailwind.css";'}
-        />
-        <p className="site-comp-install-note">
-          No Tailwind? Import <code>@tokenroll/juice/styles.css</code> once in your entry file
-          instead. Motion is built in — no provider needed.
-        </p>
-      </div>
-    );
-  };
-
-  const renderArticle = (entry: EnrichedComponentEntry) => (
-    <article className="site-comp-article">
-      <header className="site-comp-header">
-        <nav className="site-comp-breadcrumb" aria-label="Breadcrumb">
-          <a href="#/components/overview" onClick={navLinkClick('overview')}>
-            Components
-          </a>
-          <ChevronRight size={12} aria-hidden="true" />
-          <span className="site-comp-breadcrumb-current">{entry.pillarLabel}</span>
-        </nav>
-
-        <h1 className="site-comp-h1">{entry.title}</h1>
-        <p className="site-comp-lead">{entry.block.summary}</p>
-
-        <div className="site-import-chip">
-          <code>{entry.importLine}</code>
-          <CopyButton
-            state={importCopy.state}
-            onClick={() => void importCopy.copy(entry.importLine)}
-            label="Copy import statement"
-          />
-        </div>
-      </header>
-
-      <section className="site-comp-section" aria-label="Example">
-        <div className="site-stage-toolbar">
-          <div className="site-underline-tabs" role="tablist" aria-label="Example view">
-            {(
-              [
-                { id: 'preview', label: 'Preview' },
-                { id: 'code', label: 'Code' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`example-tab-${tab.id}`}
-                aria-selected={exampleTab === tab.id}
-                aria-controls={`example-panel-${tab.id}`}
-                tabIndex={exampleTab === tab.id ? 0 : -1}
-                className="site-underline-tab"
-                data-text={tab.label}
-                data-active={exampleTab === tab.id ? 'true' : undefined}
-                onClick={() => setExampleTab(tab.id)}
-                onKeyDown={(e) => {
-                  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-                  e.preventDefault();
-                  const next = exampleTab === 'preview' ? 'code' : 'preview';
-                  setExampleTab(next);
-                  document.getElementById(`example-tab-${next}`)?.focus();
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {exampleTab === 'preview' ? (
-            <div className="site-stage-controls">
-              <div className="site-seg site-seg-sm" role="radiogroup" aria-label="Surface">
-                {(['slab', 'solid'] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    role="radio"
-                    aria-checked={fill === f}
-                    className="site-seg-btn"
-                    data-text={f === 'slab' ? 'Slab' : 'Solid'}
-                    data-active={fill === f ? 'true' : undefined}
-                    onClick={() => setFill(f)}
-                  >
-                    {f === 'slab' ? 'Slab' : 'Solid'}
-                  </button>
-                ))}
-              </div>
-              <div className="site-seg site-seg-sm" role="radiogroup" aria-label="Motion">
-                {([true, false] as const).map((on) => (
-                  <button
-                    key={String(on)}
-                    type="button"
-                    role="radio"
-                    aria-checked={animate === on}
-                    className="site-seg-btn"
-                    data-text={on ? 'Spring' : 'Static'}
-                    data-active={animate === on ? 'true' : undefined}
-                    onClick={() => setAnimate(on)}
-                  >
-                    {on ? 'Spring' : 'Static'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="site-stage-controls">
-              <div className="site-seg site-seg-sm" role="radiogroup" aria-label="Code language">
-                {(
-                  [
-                    { id: 'react', label: 'React' },
-                    { id: 'vue', label: 'Vue 3' },
-                  ] as const
-                ).map((lang) => (
-                  <button
-                    key={lang.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={exampleLang === lang.id}
-                    className="site-seg-btn"
-                    data-text={lang.label}
-                    data-active={exampleLang === lang.id ? 'true' : undefined}
-                    onClick={() => {
-                      setExampleLang(lang.id);
-                      codeCopy.reset();
-                    }}
-                  >
-                    {lang.label}
-                  </button>
-                ))}
-              </div>
-              {exampleLang === 'react' && (
-                <div className="site-seg site-seg-sm" role="radiogroup" aria-label="Imports for">
-                  {INSTALL_MODES.map((mode) => {
-                    const unavailable = mode.id === 'shadcn' && !hasShadcn;
-                    return (
-                      <button
-                        key={mode.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={codeMode === mode.id}
-                        disabled={unavailable}
-                        title={unavailable ? 'Not in the shadcn registry yet' : `Imports for ${mode.label}`}
-                        className="site-seg-btn"
-                        data-text={mode.label}
-                        data-active={codeMode === mode.id ? 'true' : undefined}
-                        onClick={() => {
-                          setInstallMode(mode.id);
-                          codeCopy.reset();
-                        }}
-                      >
-                        {mode.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <SmoothStageFrame
-          blockId={entry.block.id}
-          hidden={exampleTab !== 'preview'}
-          onClickCapture={syncSnapshotSoon}
-          onPointerUpCapture={syncSnapshotSoon}
-          onKeyUpCapture={syncSnapshotSoon}
-        >
-          {entry.block.render()}
-        </SmoothStageFrame>
-
-        {exampleTab === 'code' && (
-          <div
-            className="site-comp-code-frame"
-            id="example-panel-code"
-            role="tabpanel"
-            aria-labelledby="example-tab-code"
-          >
-            <div className="site-comp-code-toolbar">
-              <span className="site-comp-code-file">
-                {exampleLang === 'vue' ? 'Example.vue' : 'example.tsx'}
-              </span>
-              <CopyButton
-                state={codeCopy.state}
-                onClick={() => void codeCopy.copy(exampleCode)}
-                label={`Copy ${exampleLang === 'vue' ? 'Vue' : 'React'} example`}
-              />
-            </div>
-            {exampleLang === 'vue' && !vueExample.supported && (
-              <p className="site-comp-code-note">
-                {entry.title} is React-only for now. The Vue package covers the core primitives and
-                a subset of blocks.
-              </p>
-            )}
-            <pre className="site-comp-code-pre">
-              <HighlightedCode code={exampleCode} />
-            </pre>
-          </div>
-        )}
-      </section>
-
-      <section className="site-comp-section" aria-labelledby="comp-install-heading">
-        <h2 id="comp-install-heading" className="site-comp-h2">
-          Installation
-        </h2>
-        <div className="site-underline-tabs" role="tablist" aria-label="Installation method">
-          {INSTALL_MODES.map((mode, idx) => (
+        !showPatterns && (
+          <div className="site-empty-box">
+            <div className="site-empty-title">No components match &ldquo;{sidebarQuery}&rdquo;</div>
+            <div className="site-empty-sub">Try a task word like “date”, “upload” or “approve”.</div>
             <button
-              key={mode.id}
               type="button"
-              role="tab"
-              id={`install-tab-${mode.id}`}
-              aria-selected={installMode === mode.id}
-              tabIndex={installMode === mode.id ? 0 : -1}
-              className="site-underline-tab"
-              data-text={mode.label}
-              data-active={installMode === mode.id ? 'true' : undefined}
-              onClick={() => setInstallMode(mode.id)}
-              onKeyDown={(e) => {
-                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-                e.preventDefault();
-                const delta = e.key === 'ArrowRight' ? 1 : -1;
-                const next = INSTALL_MODES[(idx + delta + INSTALL_MODES.length) % INSTALL_MODES.length]!;
-                setInstallMode(next.id);
-                document.getElementById(`install-tab-${next.id}`)?.focus();
+              className="site-comp-sidebar-reset"
+              onClick={() => {
+                setSidebarQuery('');
+                setOverviewPillar('all');
               }}
             >
-              {mode.label}
+              Clear filters
             </button>
-          ))}
-        </div>
-        <div role="tabpanel" aria-labelledby={`install-tab-${installMode}`}>
-          {renderInstallPane(entry)}
-        </div>
-      </section>
-
-      {entry.block.agentActions.length > 0 && (
-        <section className="site-comp-section" aria-labelledby="comp-agent-heading">
-          <div className="site-comp-section-head">
-            <h2 id="comp-agent-heading" className="site-comp-h2">
-              Agent actions
-            </h2>
-            <code className="site-comp-agent-tag">id=&ldquo;{agentNodeId}&rdquo;</code>
           </div>
-          <p className="site-comp-subnote">
-            Tests and coding agents can drive this component through{' '}
-            <code>window.__juiceAgent</code>. Run an action against the preview:
-          </p>
-          <div className="site-driver-chips">
-            {entry.block.agentActions.map((act) => (
-              <button
-                key={act.label}
-                type="button"
-                className="site-driver-btn"
-                onClick={() => runAgentAction(act.action, act.payload)}
-              >
-                <Play size={11} aria-hidden="true" />
-                <span>{act.label}</span>
-              </button>
-            ))}
-          </div>
-          <pre className="site-json-box">
-            {`// window.__juiceAgent.snapshot()["${agentNodeId}"].state\n${
-              liveSnapshot ? JSON.stringify(liveSnapshot, null, 2) : '// No state reported yet'
-            }`}
-          </pre>
-        </section>
+        )
       )}
-
-      <nav className="site-comp-pager" aria-label="Component pagination">
-        {prevEntry ? (
-          <a
-            href={`#/components/${prevEntry.block.id}`}
-            className="site-comp-pager-card"
-            onClick={navLinkClick(prevEntry.block.id)}
-          >
-            <span className="site-comp-pager-dir">
-              <ArrowLeft size={13} aria-hidden="true" />
-              <span>Previous</span>
-            </span>
-            <span className="site-comp-pager-title">{prevEntry.title}</span>
-          </a>
-        ) : (
-          <div />
-        )}
-        {nextEntry ? (
-          <a
-            href={`#/components/${nextEntry.block.id}`}
-            className="site-comp-pager-card site-comp-pager-card-next"
-            onClick={navLinkClick(nextEntry.block.id)}
-          >
-            <span className="site-comp-pager-dir">
-              <span>Next</span>
-              <ArrowRight size={13} aria-hidden="true" />
-            </span>
-            <span className="site-comp-pager-title">{nextEntry.title}</span>
-          </a>
-        ) : (
-          <div />
-        )}
-      </nav>
     </article>
   );
 
@@ -1158,18 +666,18 @@ export function ComponentsPage({
     <div className="site-comp-shell">
       <div className="site-comp-mobile-bar">
         <button
-          ref={mobileTriggerRef}
           type="button"
           className="site-comp-mobile-trigger"
+          aria-haspopup="dialog"
           onClick={() => setMobileNavOpen(true)}
           aria-expanded={mobileNavOpen}
-          aria-label="Open component list"
+          aria-label={(isOverview ? 'All components' : (activeEntry?.title ?? 'Not found')) + ', open component list'}
         >
           <PanelLeft size={16} aria-hidden="true" />
           <span className="site-comp-mobile-trigger-label">
             {isOverview ? 'All components' : (activeEntry?.title ?? 'Not found')}
           </span>
-          <ChevronDown size={14} aria-hidden="true" />
+          <ChevronDown className="j-reveal-arrow" size={14} aria-hidden="true" />
         </button>
 
         {activeEntry ? (
@@ -1205,19 +713,13 @@ export function ComponentsPage({
         )}
       </div>
 
-      {mobileNavOpen && (
-        <div className="site-comp-mobile-backdrop" onClick={() => setMobileNavOpen(false)}>
-          <aside
-            className="site-comp-mobile-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Component list"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderSidebarContents(true)}
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <Drawer heading="Components" side="left" close={() => setMobileNavOpen(false)}>
+            <div className="mobile-choices">{renderSidebarContents(true)}</div>
+          </Drawer>
+        )}
+      </AnimatePresence>
 
       <div className="site-comp-layout">
         <aside ref={sidebarRef} className="site-comp-sidebar" aria-label="Components">
@@ -1225,13 +727,43 @@ export function ComponentsPage({
         </aside>
 
         <div className="site-comp-main">
-          {isOverview
-            ? renderOverview()
-            : isNotFound
-              ? <NotFoundState key={activeView} slug={activeView} />
-              : activeEntry && renderArticle(activeEntry)}
+          {isOverview ? (
+            renderOverview()
+          ) : isNotFound ? (
+            <NotFoundState key={activeView} slug={activeView} />
+          ) : (
+            activeEntry && <ComponentDetail entry={activeEntry} prompt={prompt} usingVue={vue} key={activeEntry.block.id} />
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+export default function ComponentsRoute({
+  path,
+  prompt,
+  search,
+}: {
+  path: string;
+  prompt: string;
+  search: () => void;
+}) {
+  const [base = '', query] = path.split('?');
+  const segment = base.split('/')[1];
+  let slug = segment ?? new URLSearchParams(query).get('inspect');
+  if (segment) {
+    try {
+      slug = decodeURIComponent(segment);
+    } catch {
+      slug = segment;
+    }
+  }
+  const component = resolveComponentView(slug);
+  const title =
+    component === 'overview' ? 'Components' : (findComponentEntry(component)?.title ?? 'Component not found');
+  const entry = findComponentEntry(component);
+  const vue = new URLSearchParams(query).get('framework') === 'vue' && !!entry && buildVueExampleCode(entry).supported;
+  usePageTitle('#/components/' + encodeURIComponent(component) + (vue ? '?framework=vue' : ''), title + (vue ? ' · Vue 3' : ''));
+  return <ComponentsPage activeView={component} vue={vue} onSelectView={jumpToComponent} onOpenSearch={search} prompt={prompt} />;
 }

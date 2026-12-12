@@ -1,0 +1,33 @@
+{
+  "title": "Workspace settings",
+  "summary": "Correct an address, save locally and undo the change. Try “admin” to test a reserved address.",
+  "components": ["ErrorSummary", "TextField", "Switch", "SaveBar", "Button"],
+  "actions": [
+    {
+      "label": "Enter an invalid address",
+      "action": "setAddress",
+      "payload": "my studio",
+      "expect": "The address contains a space. The form shows unsaved changes.",
+      "matches": { "status": "dirty", "addressInvalid": false }
+    },
+    {
+      "label": "Try to save",
+      "action": "save",
+      "expect": "The error links to the address field. Your draft stays intact.",
+      "matches": { "status": "dirty", "addressInvalid": true }
+    },
+    {
+      "label": "Replace the space",
+      "action": "setAddress",
+      "payload": "my-studio",
+      "expect": "The address is now “my-studio” and the error clears.",
+      "matches": { "status": "dirty", "addressInvalid": false, "nameInvalid": false }
+    },
+    {
+      "label": "Save locally",
+      "action": "save",
+      "expect": "Saving finishes with an Undo option. No request is sent.",
+      "matches": { "status": "saved", "addressInvalid": false, "canUndo": true }
+    }
+  ]
+}

@@ -2,10 +2,15 @@
 /** @deprecated Import sound utilities from @tokenroll/juice/sound. */
 export * from './sound.ts';
 export * from './behaviors.tsx';
+export * from './patterns.ts';
 export * from './components.tsx';
 export * from './components-extended.tsx';
 export * from './components-ai-chat.tsx';
 export * from './components-ai-agents.tsx';
+export * from './button.tsx';
+export * from './components-composer.tsx';
+export * from './components-toasts.tsx';
+export * from './components-swipe.tsx';
 export * from './components-foundation-forms.tsx';
 export * from './components-foundation-nav.tsx';
 export * from './components-radix-primitives.tsx';

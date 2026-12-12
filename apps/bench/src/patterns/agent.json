@@ -1,0 +1,58 @@
+{
+  "title": "Agent run",
+  "summary": "Inspect the sources behind a release note, retry one missing link and edit a draft. Apply it locally or restore the original. Nothing is published.",
+  "components": ["AgentRun", "RunTimeline", "RunCheckpoint", "Button"],
+  "actions": [
+    {
+      "label": "Inspect changes",
+      "action": "inspect",
+      "payload": ["changes"],
+      "expect": "Three merged pull requests are ready to inspect.",
+      "matches": { "expanded": ["changes"] }
+    },
+    {
+      "label": "Include all changes",
+      "action": "select",
+      "payload": "all",
+      "expect": "The CSV export link timed out. The other two references passed.",
+      "matches": { "scope": "all", "status": "failed", "completed": 2, "verified": false }
+    },
+    {
+      "label": "Retry link",
+      "action": "retry",
+      "expect": "The CSV link now works. All three references are verified.",
+      "matches": { "scope": "all", "status": "waiting", "verified": true, "completed": 3 }
+    },
+    {
+      "label": "Edit draft",
+      "action": "edit",
+      "expect": "The title and summary are ready to edit.",
+      "matches": { "editing": true, "changed": false }
+    },
+    {
+      "label": "Revise title",
+      "action": "change",
+      "payload": { "field": "title", "value": "Find, share and export your notes" },
+      "expect": "The title changed. The summary is untouched.",
+      "matches": { "editing": true, "changed": true, "titleChanged": true }
+    },
+    {
+      "label": "Save edits",
+      "action": "save",
+      "expect": "The revised title appears on the longer draft.",
+      "matches": { "editing": false, "edited": true, "applied": false }
+    },
+    {
+      "label": "Apply locally",
+      "action": "apply",
+      "expect": "The local draft is updated. Nothing is published.",
+      "matches": { "applied": true, "completed": 4, "status": "done" }
+    },
+    {
+      "label": "Restore original",
+      "action": "restore",
+      "expect": "The original is restored and the proposal remains available.",
+      "matches": { "applied": false, "restored": true, "showOriginal": true, "edited": true, "completed": 3 }
+    }
+  ]
+}

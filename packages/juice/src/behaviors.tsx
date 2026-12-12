@@ -33,7 +33,11 @@ import {
   type Ref,
   type SyntheticEvent,
 } from 'react';
-import { BUILT_IN_MOTION_ADAPTER, useHostMotionReduced } from './motion-runtime.tsx';
+import { BUILT_IN_MOTION_ADAPTER, JuiceMotionBoundary, useHostMotionReduced } from './motion-runtime.tsx';
+import { getElementRef } from './react-compat.ts';
+import { juiceBounce } from './motion-tokens.ts';
+import { startScrubGesture } from './track.ts';
+import { observeJuicePress, pressEvents } from './press.ts';
 import { clsx } from 'clsx';
 import {
   isJuiceSoundEnabled,
@@ -44,9 +48,12 @@ import {
 } from './sound.ts';
 import {
   ensureJuiceAgentBridge,
+  notifyJuiceAgentNode,
   registerJuiceAgentNode,
   unregisterJuiceAgentNode,
   type JuiceAgentBridge,
+  type JuiceAgentStep,
+  type JuiceAgentResult,
   type JuiceAgentNodeEntry,
   type JuiceFill,
   type JuiceTheme,
@@ -54,9 +61,12 @@ import {
 
 export {
   ensureJuiceAgentBridge,
+  notifyJuiceAgentNode,
   registerJuiceAgentNode,
   unregisterJuiceAgentNode,
   type JuiceAgentBridge,
+  type JuiceAgentStep,
+  type JuiceAgentResult,
   type JuiceAgentNodeEntry,
   type JuiceFill,
   type JuiceTheme,
@@ -78,6 +88,8 @@ export type JuiceConfig = {
 const JuiceContext = createContext<JuiceConfig | null>(null);
 
 export type JuiceProviderProps = {
+  /** Default sizing follows the pointer and viewport. H5 opts an embedded surface into compact spacing. */
+  device?: 'web' | 'mobile' | 'h5';
   defaultTheme?: JuiceTheme;
   defaultFill?: JuiceFill;
   defaultSound?: boolean;
@@ -90,8 +102,9 @@ export type JuiceProviderProps = {
 };
 
 export function JuiceProvider({
-  defaultTheme = 'light',
-  defaultFill = 'slab',
+  device,
+  defaultTheme,
+  defaultFill,
   defaultSound,
   defaultAnimate,
   theme: controlledTheme,
@@ -101,8 +114,8 @@ export function JuiceProvider({
   children,
 }: JuiceProviderProps) {
   const parentCtx = useContext(JuiceContext);
-  const [internalTheme, setInternalTheme] = useState<JuiceTheme>(defaultTheme);
-  const [internalFill, setInternalFill] = useState<JuiceFill>(defaultFill);
+  const [internalTheme, setInternalTheme] = useState<JuiceTheme | undefined>(defaultTheme);
+  const [internalFill, setInternalFill] = useState<JuiceFill | undefined>(defaultFill);
   const [internalSound, setInternalSound] = useState<boolean>(() =>
     controlledSound !== undefined
       ? controlledSound
@@ -114,10 +127,13 @@ export function JuiceProvider({
   );
   const [internalAnimate, setInternalAnimate] = useState(defaultAnimate);
 
-  const theme = controlledTheme ?? internalTheme;
-  const fill = controlledFill ?? internalFill;
+  const theme = controlledTheme ?? internalTheme ?? parentCtx?.theme ?? 'light';
+  const fill = controlledFill ?? internalFill ?? parentCtx?.fill ?? 'slab';
   const sound = controlledSound ?? internalSound;
-  const animate = controlledAnimate ?? internalAnimate ?? parentCtx?.animate ?? true;
+  const animate = parentCtx?.animate !== false && (controlledAnimate ?? internalAnimate ?? true);
+  const hostReduced = useHostMotionReduced();
+  const systemReduced = usePrefersReducedMotion();
+  const moving = animate && hostReduced !== 'always' && !systemReduced;
 
   useEffect(() => {
     if (parentCtx === null || controlledSound !== undefined || defaultSound !== undefined) {
@@ -160,12 +176,14 @@ export function JuiceProvider({
     <JuiceContext.Provider value={value}>
       <div
         className="juice-root"
+        {...pressEvents}
         data-theme={theme}
+        data-juice-device={device}
         data-fill={fill === 'solid' ? 'dark' : theme === 'dark' ? 'dark' : 'light'}
         data-tone={fill}
-        data-animate={animate ? 'on' : 'off'}
+        data-animate={moving ? 'on' : 'off'}
       >
-        {children}
+        <JuiceMotionBoundary>{children}</JuiceMotionBoundary>
       </div>
     </JuiceContext.Provider>
   );
@@ -205,20 +223,20 @@ function updateFallbackJuice(patch: Partial<FallbackJuiceSnapshot>) {
   notifyFallbackJuice();
 }
 
+let stopFallbackSound: (() => void) | undefined;
 function subscribeFallbackJuice(listener: () => void): () => void {
   fallbackJuiceListeners.add(listener);
-  const unsubSound = subscribeJuiceSound(() => {
-    const enabled = isJuiceSoundEnabled();
-    if (fallbackJuiceState.sound !== enabled) {
-      fallbackJuiceState = { ...fallbackJuiceState, sound: enabled };
-      listener();
-    }
-  });
+  stopFallbackSound ??= subscribeJuiceSound(() => updateFallbackJuice({ sound: isJuiceSoundEnabled() }));
   return () => {
     fallbackJuiceListeners.delete(listener);
-    unsubSound();
+    if (!fallbackJuiceListeners.size) {
+      stopFallbackSound?.();
+      stopFallbackSound = undefined;
+    }
   };
 }
+
+const noSubscription = () => () => {};
 
 function getFallbackJuiceSnapshot(): FallbackJuiceSnapshot {
   const currentSound = isJuiceSoundEnabled();
@@ -244,7 +262,7 @@ const fallbackPlaySound = (name: JuiceSoundName) => {
 export function useJuice(): JuiceConfig {
   const ctx = useContext(JuiceContext);
   const fallback = useSyncExternalStore(
-    subscribeFallbackJuice,
+    ctx ? noSubscription : subscribeFallbackJuice,
     getFallbackJuiceSnapshot,
     getFallbackJuiceSnapshot,
   );
@@ -291,6 +309,8 @@ export function useControllableState<T>({
     (next: T | ((prev: T) => T)) => {
       const resolved = typeof next === 'function' ? (next as (prev: T) => T)(currentRef.current) : next;
       if (!isControlled) {
+        // Preserve the order of functional updates in the same React batch.
+        currentRef.current = resolved;
         setInternal(resolved);
       }
       onChange?.(resolved);
@@ -311,6 +331,7 @@ export function useScrubDrag({
   max = 100,
   step = 1,
   disabled = false,
+  panY = false,
   onChange,
   onScrubSound,
 }: {
@@ -319,12 +340,15 @@ export function useScrubDrag({
   max?: number;
   step?: number;
   disabled?: boolean;
+  /** Set with touch-action: pan-y to preserve vertical scrolling through this track. */
+  panY?: boolean;
   onChange: (next: number) => void;
   onScrubSound?: () => void;
 }) {
   const [held, setHeld] = useState(false);
   const trackRef = useRef<HTMLElement | null>(null);
   const lastSoundStepRef = useRef<number>(value);
+  const gesture = useRef<ReturnType<typeof startScrubGesture> | null>(null);
 
   const clampAndSnap = useCallback(
     (raw: number) => {
@@ -354,25 +378,35 @@ export function useScrubDrag({
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (disabled) return;
+      if (disabled || e.button !== 0 || gesture.current !== null) return;
+      gesture.current = startScrubGesture(e, panY);
+      // A reset or controlled update between drags can change the starting step.
+      lastSoundStepRef.current = value;
       e.currentTarget.setPointerCapture?.(e.pointerId);
       setHeld(true);
-      updateFromClientX(e.clientX);
+      const x = gesture.current.read(e);
+      if (x !== undefined) updateFromClientX(x);
     },
-    [disabled, updateFromClientX],
+    [disabled, panY, updateFromClientX, value],
   );
 
   const onPointerMove = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (!held || disabled) return;
-      updateFromClientX(e.clientX);
+      const x = gesture.current?.read(e);
+      if (x !== undefined) updateFromClientX(x);
     },
-    [disabled, held, updateFromClientX],
+    [updateFromClientX],
   );
 
-  const onPointerUp = useCallback(() => {
-    if (held) setHeld(false);
-  }, [held]);
+  const onPointerUp = useCallback((e?: ReactPointerEvent<HTMLElement>) => {
+    if (e && gesture.current?.id !== e.pointerId) return;
+    if (e?.type === 'pointerup' && e.pointerType === 'touch' && panY) {
+      const x = gesture.current?.read(e, true);
+      if (x !== undefined) updateFromClientX(x);
+    }
+    gesture.current = null;
+    setHeld(false);
+  }, [panY, updateFromClientX]);
 
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLElement>) => {
@@ -386,8 +420,9 @@ export function useScrubDrag({
       else if (e.key === 'Home') next = min;
       else if (e.key === 'End') next = max;
 
-      if (next !== null && next !== value) {
-        e.preventDefault();
+      if (next === null) return;
+      e.preventDefault();
+      if (next !== value) {
         lastSoundStepRef.current = next;
         onScrubSound?.();
         onChange(next);
@@ -413,6 +448,7 @@ export function useScrubDrag({
       onPointerMove,
       onPointerUp,
       onPointerCancel: onPointerUp,
+      onLostPointerCapture: onPointerUp,
       onKeyDown,
     },
   };
@@ -435,38 +471,22 @@ export function useRovingFocus<T extends string>({
 }) {
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLElement>) => {
-      if (items.length === 0) return;
+      if (!items.length || e.defaultPrevented || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      const horizontal = orientation !== 'vertical';
+      const vertical = orientation !== 'horizontal';
       const idx = Math.max(0, items.indexOf(active));
-      const nextKeys =
-        orientation === 'horizontal'
-          ? ['ArrowRight']
-          : orientation === 'vertical'
-            ? ['ArrowDown']
-            : ['ArrowRight', 'ArrowDown'];
-      const prevKeys =
-        orientation === 'horizontal'
-          ? ['ArrowLeft']
-          : orientation === 'vertical'
-            ? ['ArrowUp']
-            : ['ArrowLeft', 'ArrowUp'];
-
-      if (nextKeys.includes(e.key)) {
-        e.preventDefault();
-        const nextItem = items[(idx + 1) % items.length];
-        if (nextItem !== undefined) onSelect(nextItem);
-      } else if (prevKeys.includes(e.key)) {
-        e.preventDefault();
-        const prevItem = items[(idx - 1 + items.length) % items.length];
-        if (prevItem !== undefined) onSelect(prevItem);
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        const first = items[0];
-        if (first !== undefined) onSelect(first);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        const last = items[items.length - 1];
-        if (last !== undefined) onSelect(last);
-      }
+      let target: number;
+      if (e.key === 'Home') target = 0;
+      else if (e.key === 'End') target = items.length - 1;
+      else if (vertical && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        target = idx + (e.key === 'ArrowDown' ? 1 : -1);
+      } else if (horizontal && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+        target = idx + ((e.key === 'ArrowRight') !== rtl ? 1 : -1);
+      } else return;
+      e.preventDefault();
+      const next = items[(target + items.length) % items.length];
+      if (next !== undefined) onSelect(next);
     },
     [active, items, onSelect, orientation],
   );
@@ -482,24 +502,31 @@ export function useJuiceAgentNode(
   id: string | undefined,
   type: string,
   state: Record<string, unknown>,
-  actions: Record<string, (payload?: any) => void>,
+  actions: Record<string, (payload?: any) => unknown>,
 ) {
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const actionsRef = useRef(actions);
-  actionsRef.current = actions;
+  const latest = useRef({ state, actions });
+  useIsomorphicLayoutEffect(() => {
+    const previous = latest.current.state;
+    latest.current = { state, actions };
+    if (!id || state === previous) return;
+    const keys = Object.keys(state);
+    if (keys.length !== Object.keys(previous).length ||
+        keys.some(key => !Object.hasOwn(previous, key) || !Object.is(state[key], previous[key]))) {
+      notifyJuiceAgentNode(id);
+    }
+  }, [id, state, actions]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!id) return;
     return registerJuiceAgentNode({
       id,
       type,
-      getState: () => stateRef.current,
-      act: (action: string, payload?: unknown) => {
-        const fn = actionsRef.current[action];
-        if (!fn) return false;
-        fn(payload);
-        return true;
+      getState: () => latest.current.state,
+      getActions: () => Object.keys(latest.current.actions),
+      act(action, payload) {
+        const actions = latest.current.actions;
+        if (!Object.hasOwn(actions, action) || typeof actions[action] !== 'function') return false;
+        return actions[action](payload) !== false;
       },
     });
   }, [id, type]);
@@ -581,10 +608,14 @@ type AnyRecord = Record<string, any>;
 
 const CHAINABLE_EVENTS = [
   'onClick',
+  'onClickCapture',
+  'onPointerDownCapture',
+  'onKeyDownCapture',
   'onKeyDown',
   'onKeyUp',
   'onPointerDown',
   'onPointerUp',
+  'onPointerCancel',
   'onPointerEnter',
   'onPointerLeave',
   'onPointerMove',
@@ -606,10 +637,7 @@ export function renderSlottedElement<E extends HTMLElement = HTMLElement>(
     throw new Error('Slotted component (asChild/render) requires a single valid React element.');
   }
   const child = element.props;
-  // React 18 stores ref on the element; React 19 exposes ref on props.
-  const childRef =
-    Object.getOwnPropertyDescriptor(child, 'ref')?.value ??
-    Object.getOwnPropertyDescriptor(element, 'ref')?.value;
+  const childRef = getElementRef<E>(element);
 
   const merged: AnyRecord = { ...slotProps, ...child };
 
@@ -666,11 +694,11 @@ export const JUICE_EASE = [0.22, 1, 0.36, 1] as const;
 export const JUICE_SPRINGS = {
   /** Responsive button release, chip toggle, icon swap */
   snappy: { type: 'spring' as const, stiffness: 320, damping: 27, mass: 0.9 },
-  /** Buttery magnetic pill `layoutId` glide, segmented control, tabs, switch thumb */
+  /** Measured indicators, tabs and switch thumbs */
   tactile: { type: 'spring' as const, stiffness: 260, damping: 25, mass: 0.95 },
   /** Cushioned organic bounce for rating stars, orbs, playful micro-detents */
-  bouncy: { type: 'spring' as const, stiffness: 280, damping: 20, mass: 0.9 },
-  /** Gentle, breathable drawers, dialogs, and floating popovers with zero overshoot */
+  bouncy: juiceBounce,
+  /** Drawers, dialogs and floating popovers */
   sheet: { type: 'spring' as const, stiffness: 220, damping: 27, mass: 0.96 },
   /** Liquid morph cards, layout height shifts, accordion reveals, step slides */
   fluid: { type: 'spring' as const, stiffness: 190, damping: 25, mass: 1.0 },
@@ -679,6 +707,45 @@ export const JUICE_SPRINGS = {
 } as const;
 
 export type JuiceSpringPreset = keyof typeof JUICE_SPRINGS;
+
+export type JuiceSpring = Readonly<{ type: 'spring'; stiffness: number; damping: number; mass: number }>;
+export type JuiceSpringOptions = {
+  /** Scale time while preserving the spring's damping ratio. */
+  speed?: number;
+  /** Keep indicators inside their tracks, even across opposite-edge jumps. */
+  bounded?: boolean;
+};
+
+/** Unconstrained effects keep their rebound. A track needs a monotonic approach
+ * to each end point. Critical damping scales with both mass and stiffness. */
+export function resolveJuiceSpring(
+  spring?: Exclude<JuiceSpringPreset, 'instant'> | JuiceSpring,
+  options?: JuiceSpringOptions,
+): JuiceSpring & { velocity?: number };
+export function resolveJuiceSpring(
+  spring: JuiceSpringPreset | JuiceSpring,
+  options?: JuiceSpringOptions,
+): (JuiceSpring & { velocity?: number }) | typeof JUICE_SPRINGS.instant;
+export function resolveJuiceSpring(
+  spring: JuiceSpringPreset | JuiceSpring = 'bouncy',
+  { speed = 1, bounded = false }: JuiceSpringOptions = {},
+) {
+  if (spring === 'instant') return JUICE_SPRINGS.instant;
+  const source = typeof spring === 'string' ? JUICE_SPRINGS[spring] : spring;
+  const rate = Number.isFinite(speed) && speed > 0 ? speed : 1;
+  if (rate === 1 && !bounded) return source;
+  const stiffness = Number((source.stiffness * rate * rate).toPrecision(12));
+  const damping = Number((source.damping * rate).toPrecision(12));
+  return {
+    type: 'spring' as const,
+    stiffness,
+    mass: source.mass,
+    damping: bounded ? Math.max(damping, 2 * Math.sqrt(stiffness * source.mass)) : damping,
+    // Discard a previous segment's launch velocity on retarget. Motion starts
+    // the next segment at the current position rather than the previous goal.
+    ...(bounded && { velocity: 0 }),
+  };
+}
 
 export type JuiceMotionAdapter = {
   div: ComponentType<any>;
@@ -696,7 +763,7 @@ export type JuiceMotionRuntime = {
   active: boolean;
   adapter: JuiceMotionAdapter;
   /** Returns a calibrated spring preset, automatically collapsing to `{ duration: 0 }` when motion is off. */
-  spring: (preset?: JuiceSpringPreset) => Record<string, unknown>;
+  spring: (preset?: JuiceSpringPreset | JuiceSpring, options?: JuiceSpringOptions) => ReturnType<typeof resolveJuiceSpring>;
 };
 
 export function useJuiceMotion(): JuiceMotionRuntime {
@@ -704,15 +771,15 @@ export function useJuiceMotion(): JuiceMotionRuntime {
   const { animate } = useJuice();
   const reducedMotion = usePrefersReducedMotion();
   const hostReduced = useHostMotionReduced();
-  const shouldAnimate = animate && hostReduced !== 'always' && (hostReduced === 'never' || !reducedMotion);
+  const shouldAnimate = animate && hostReduced !== 'always' && !reducedMotion;
 
   return useMemo(
     () => ({
       enabled: true,
       active: shouldAnimate,
       adapter,
-      spring: (preset: JuiceSpringPreset = 'tactile') =>
-        shouldAnimate ? JUICE_SPRINGS[preset] : JUICE_SPRINGS.instant,
+      spring: (preset: JuiceSpringPreset | JuiceSpring = 'bouncy', options?: JuiceSpringOptions) =>
+        shouldAnimate ? resolveJuiceSpring(preset, options) : JUICE_SPRINGS.instant,
     }),
     [adapter, shouldAnimate],
   );
@@ -729,7 +796,8 @@ export type UseJuicePressOptions = {
 /**
  * Framework-friendly tactile enhancer hook: injects instant pointer-down
  * depression (`data-pressed="true"`), keyboard Space/Enter feedback, and
- * frame-aligned procedural sound onto ANY `<button>`, shadcn/Radix trigger, or `motion.button`.
+ * frame-aligned procedural sound onto any button, Radix trigger or motion.button.
+ * `pressed` follows the physical gesture. `contact` stays visible for brief taps.
  */
 export function useJuicePress({
   sound = false,
@@ -739,42 +807,55 @@ export function useJuicePress({
 }: UseJuicePressOptions = {}) {
   const { playSound } = useJuice();
   const [pressed, setPressed] = useState(false);
+  const [contact, setContact] = useState(false);
 
-  const start = useCallback(() => {
-    if (disabled) return;
+  const pressing = useRef(false);
+  const showContact = useCallback((event: SyntheticEvent<HTMLElement>) => {
+    if (disabled || !observeJuicePress(event, () => setContact(false))) return false;
+    setContact(true);
+    return true;
+  }, [disabled]);
+  const start = useCallback((event: SyntheticEvent<HTMLElement>) => {
+    if (pressing.current || !showContact(event)) return;
+    pressing.current = true;
     setPressed(true);
     if (sound !== false) playSound(sound);
     onPressStart?.();
-  }, [disabled, sound, playSound, onPressStart]);
+  }, [showContact, sound, playSound, onPressStart]);
 
   const end = useCallback(() => {
-    setPressed((prev) => {
-      if (prev) onPressEnd?.();
-      return false;
-    });
+    if (!pressing.current) return;
+    pressing.current = false;
+    setPressed(false);
+    onPressEnd?.();
   }, [onPressEnd]);
+
+  useEffect(() => {
+    if (disabled) end();
+  }, [disabled, end]);
 
   const pressProps = useMemo(
     () => ({
       'data-pressed': pressed ? ('true' as const) : undefined,
+      onClickCapture: (event: SyntheticEvent<HTMLElement>) => { showContact(event); },
       onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
-        if (event.button !== 0 || disabled) return;
-        start();
+        if (event.button !== 0 || !event.isPrimary) return;
+        start(event);
       },
       onPointerUp: end,
       onPointerLeave: end,
       onPointerCancel: end,
       onBlur: end,
       onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
-        if (disabled || event.repeat) return;
-        if (event.key === ' ' || event.key === 'Enter') start();
+        if (event.repeat || event.nativeEvent.isComposing) return;
+        if (event.key === ' ' || event.key === 'Enter') start(event);
       },
       onKeyUp: (event: ReactKeyboardEvent<HTMLElement>) => {
         if (event.key === ' ' || event.key === 'Enter') end();
       },
     }),
-    [pressed, disabled, start, end],
+    [pressed, showContact, start, end],
   );
 
-  return { pressed, pressProps };
+  return { pressed, contact: contact && !disabled, pressProps };
 }

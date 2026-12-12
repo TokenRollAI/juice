@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { writeIndex } from './build-index.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = resolve(root, 'packages/juice/src');
@@ -28,7 +29,10 @@ function cssSection(source, start, end) {
   return source.slice(from, to).trim();
 }
 
-const main = readSrc('styles.css').replace(/^@import ['"]\.\/styles-[\w-]+\.css['"];\s*/gm, '');
+const main = readSrc('styles.css').replace(
+  /^@import ['"]\.\/(styles-[\w-]+\.css)['"];\s*/gm,
+  (_, name) => name === 'styles-tokens.css' ? readSrc(name) + '\n' : '',
+);
 const foundation = readSrc('styles-foundation.css');
 const webBlocks = readSrc('styles-web-blocks.css');
 const webContent = readSrc('styles-web-content.css');
@@ -52,11 +56,16 @@ item('juice-tokens', 'registry:style', 'Juice tokens and Tailwind v4 theme bridg
   file('juice-tailwind.css', 'registry:style', '@layer theme, base, components, utilities;\n@import "./styles/tokens.css" layer(theme);\n@import "./styles/bridge.css" layer(theme);\n@import "./styles/base.css" layer(components);'),
 ]);
 
-const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'sound.ts', 'bridge.ts'];
-const internalPaths = new Set(internal.map(name => './' + name));
+const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'press.ts', 'react-compat.ts'];
+// Emit a feature's framework-neutral logic only when the chosen component uses it.
+const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions']);
+const internalPaths = new Set([
+  ...internal.map(name => './' + name),
+  ...Array.from(localLogic, name => './' + name + '.ts'),
+]);
 const localTargets = new Map([
   ['./components.tsx', './primitives'],
-  ['./components-foundation-forms.tsx', './button'],
+  ['./button.tsx', './button'],
   ['./components-composable.tsx', './dialog'],
 ]);
 
@@ -67,17 +76,19 @@ function moduleTarget(path) {
   throw new Error(`Missing registry import target for ${path}`);
 }
 
+// Shared and per-component helpers are siblings after installation. A host
+// TypeScript project can resolve these without allowImportingTsExtensions.
+function internalFile(name) {
+  const source = readSrc(name).replace(/(from\s+['"]\.\/[^'"]+)\.tsx?(['"])/g, '$1$2');
+  return file('internal/' + name, 'registry:lib', source);
+}
 item('juice-core', 'registry:lib', 'Juice behavior hooks, motion runtime and agent bridge',
-  internal.map(name => file('internal/' + name, 'registry:lib',
-    readSrc(name).replace(/(from\s+['"]\.\/[^'"]+)\.tsx?(['"])/g, '$1$2'))), [], ['clsx', 'motion']);
+  internal.map(internalFile), [], ['clsx', 'motion']);
 
 const mainSource = 'components.tsx';
 const forms = 'components-foundation-forms.tsx';
 const baseSymbols = ['Kbd', 'Badge', 'Chip', 'Tag', 'Switch', 'Checkbox', 'SegmentedControl', 'RollingNumber'];
-const sourceNames = [
-  mainSource, forms, 'components-extended.tsx', 'components-composable.tsx', 'components-ai-agents.tsx',
-  'components-web-blocks.tsx', 'components-web-content.tsx', 'components-ambient-ai.tsx', 'components-app-patterns.tsx',
-];
+const sourceNames = readdirSync(srcDir).filter(name => /^(button|components(?:-[\w-]+)?)\.tsx$/.test(name)).sort();
 const program = ts.createProgram(sourceNames.map(name => resolve(srcDir, name)), {
   jsx: ts.JsxEmit.Preserve, noResolve: true, noLib: true, types: [],
 });
@@ -87,7 +98,9 @@ const checker = program.getTypeChecker();
 // Only shared primitives and the foundation Button are imported from sibling registry items.
 function extractComponent(sourceName, roots, output) {
   const source = program.getSourceFile(resolve(srcDir, sourceName));
-  const exports = new Map(checker.getExportsOfModule(checker.getSymbolAtLocation(source)).map(sym => [sym.name, sym]));
+  const module = source && checker.getSymbolAtLocation(source);
+  if (!module) throw new Error(`Missing registry source ${sourceName}`);
+  const exports = new Map(checker.getExportsOfModule(module).map(sym => [sym.name, sym]));
   const statements = new Set();
   const imports = new Map();
 
@@ -110,10 +123,6 @@ function extractComponent(sourceName, roots, output) {
         addImport('./primitives', symbol.name);
         continue;
       }
-      if (sourceName === forms && output !== 'button' && ['Button', 'ButtonVariant', 'ButtonSize', 'ButtonProps'].includes(symbol.name)) {
-        addImport('./button', (ts.isTypeAliasDeclaration(decl) ? 'type ' : '') + symbol.name);
-        continue;
-      }
       statements.add(stmt);
       ts.forEachChild(stmt, walk);
     }
@@ -128,9 +137,15 @@ function extractComponent(sourceName, roots, output) {
     visitSymbol(exports.get(name));
   }
 
+  const reexports = source.statements.flatMap(stmt => {
+    if (!ts.isExportDeclaration(stmt) || !stmt.isTypeOnly || !stmt.moduleSpecifier) return [];
+    const target = stmt.moduleSpecifier.text;
+    if (!internalPaths.has(target) || !imports.has(moduleTarget(target))) return [];
+    return [stmt.getText(source).replace(target, moduleTarget(target))];
+  });
   const lines = [...imports].map(([path, names]) => `import { ${[...names].sort().join(', ')} } from '${path}';`);
   const body = source.statements.filter(stmt => statements.has(stmt)).map(stmt => stmt.getText(source)).join('\n\n');
-  return { code: [...lines, '', body].join('\n'), paths: [...imports.keys()] };
+  return { code: [...lines, ...reexports, '', body].join('\n'), paths: [...imports.keys()] };
 }
 
 const registryModule = new Map([
@@ -143,22 +158,29 @@ function component(name, source, symbols, css, { output = name, style = name, ti
   for (const path of paths) {
     if (path.startsWith('./internal/')) deps.add('juice-core');
     else if (registryModule.has(path)) deps.add(registryModule.get(path));
-    else if (!['react', 'react-dom'].includes(path)) packages.add(path);
+    else if (!['react', 'react-dom'].includes(path)) packages.add(path === 'motion/react' ? 'motion' : path);
   }
   const imports = [themeImport];
   if (css) imports.push(styleImport('styles/' + style));
   const files = [file(output + '.tsx', 'registry:component', ['"use client";', ...imports, code].join('\n'))];
+  for (const path of paths) {
+    const logic = path.replace(/^\.\/internal\//, '');
+    if (localLogic.has(logic)) files.push(internalFile(logic + '.ts'));
+  }
   if (css) files.push(styles(style, `@layer components {\n${css}\n}`));
   item(name, 'registry:component', title, files, [...deps], [...packages].sort());
 }
 
 component('juice-primitives', mainSource, baseSymbols, undefined, { output: 'primitives', title: 'Juice tactile primitives' });
-component('button', forms, ['Button'], section(foundation, 'Standard Button Primitive', 'Standard Form Fields'));
+component('button', 'button.tsx', ['Button','IconButton'], section(foundation, 'Standard Button Primitive', 'Standard Form Fields'));
 component('text-field', forms, ['TextField'], section(foundation, 'Standard Form Fields', 'Radio & Choice Cards'));
 component('dialog', 'components-composable.tsx', ['Dialog', 'Sheet'], section(foundation, 'Composable Overlays', 'Portalled Select'));
 
 item('switch', 'registry:component', 'Switch', [
   file('switch.tsx', 'registry:component', '"use client";\nexport { Switch } from "./primitives";'),
+], ['juice-primitives']);
+item('segmented-control', 'registry:component', 'Segmented Control', [
+  file('segmented-control.tsx', 'registry:component', '"use client";\nexport { SegmentedControl, type SegmentedOption } from "./primitives";'),
 ], ['juice-primitives']);
 // Older URLs install the canonical file and never write a second copy of Button.
 item('juice-button', 'registry:component', 'Juice Button (compatibility alias)', [
@@ -175,7 +197,6 @@ for (const [name, symbol, start, end] of [
   ['scrub-panel', 'ScrubPanel', '2. ScrubPanel', '3. SlideConfirm'],
   ['slide-confirm', 'SlideConfirm', '3. SlideConfirm', '4. DynamicIsland'],
   ['dynamic-island', 'DynamicIsland', '4. DynamicIsland', '5. MorphCard'],
-  ['toast-stack', 'ToastStack', '11. ToastStack', '12. SplitCompare'],
   ['thinking-morph', 'ThinkingMorph', '9. ThinkingMorph', '10. CommandPalette'],
   ['drawer-sheet', 'DrawerSheet', '23. DrawerSheet', '24. TabsMorph'],
   ['tabs-morph', 'TabsMorph', '24. TabsMorph', '25. AudioWaveTrim'],
@@ -202,8 +223,7 @@ for (const [name, symbol, start, end] of [
   ['rich-text-editor', 'RichTextEditor', 'Markdown', 'Discussion'],
   ['comment-thread', 'CommentThread', 'Discussion', 'Activity log'],
   ['activity-timeline', 'ActivityTimeline', 'Activity log', 'Chart'],
-  ['area-chart', 'AreaChart', 'Chart', 'Inbox'],
-  ['notification-center', 'NotificationCenter', 'Inbox'],
+  ['area-chart', 'AreaChart', 'Chart'],
 ]) {
   component(name, 'components-web-content.tsx', [symbol], [
     cssSection(webContent, null, '/* Markdown */'),
@@ -218,6 +238,29 @@ for (const [name, symbol] of [['rating-card', 'RatingCard'], ['sortable-list', '
   component(name, 'components-app-patterns.tsx', [symbol], app, { style: 'app-patterns' });
 }
 
+for (const [source, name, symbols] of [
+  ['toasts', 'toast-stack', ['ToastStack']],
+  ['swipe', 'swipe-card', ['SwipeCard', 'SwipeRow']],
+  ['composer', 'composer', ['Composer']],
+  ['actions', 'quick-actions', ['QuickActions']],
+  ['stream', 'streaming-text', ['StreamingText']],
+  ['wheel', 'duration-picker', ['WheelPicker', 'DurationPicker']],
+  ['inbox', 'notification-center', ['NotificationCenter', 'NotificationBell', 'NotificationBadge']],
+  ['delight', 'release-actions', ['ReactionButton', 'ReactionBar', 'HoldToConfirm', 'ProgressButton']],
+  ['agent', 'agent-run', ['AgentRun', 'RunTimeline', 'RunCheckpoint']],
+  ['workspace', 'analytics', ['MetricCard', 'TrendChart']],
+  ['reading', 'reading', ['Prose', 'PageOutline', 'Callout']],
+  ['library', 'resource-table', ['ResourceTable']],
+  ['settings', 'settings', ['ErrorSummary', 'SaveBar']],
+  ['review', 'change-review', ['ChangeReview']],
+]) {
+  component(name, 'components-' + source + '.tsx', symbols, readSrc('styles-' + source + '.css'));
+}
+
+item('weekly-briefing', 'registry:style', 'Weekly briefing', [
+  styles('weekly-briefing', '@layer components {\n' + readSrc('styles-briefing.css') + '\n}'),
+], ['juice-tokens']);
+
 mkdirSync(outDir, { recursive: true });
 function writeJson(name, value) {
   writeFileSync(resolve(outDir, name + '.json'), JSON.stringify(value, null, 2) + '\n');
@@ -229,49 +272,73 @@ writeJson('registry', {
   items: items.map(({ files, ...meta }) => ({ ...meta, files: files.map(({ content, ...path }) => path) })),
 });
 
+// The playground, copied snippets and the machine-readable guide share one
+// catalog. Only advertise Vue and registry support for actual implementations.
+const {examples, patterns} = await writeIndex(resolve(outDir, '..'));
+copyFileSync(resolve(root, 'design/tokens.json'), resolve(outDir, '../tokens.json'));
+
 const guide = `# Juice UI
 
-> Accessible React UI with 108 interactive blocks, 200+ primitives and built-in tactile Motion.
+> ${examples.length} live React examples, ${examples.filter(example => example.vue).length} native Vue 3 examples and ${patterns.length} workflows in both frameworks.
 
-## Install
+## Start with a task
 
-- Package: pnpm add @tokenroll/juice motion
-- Tailwind v4 / shadcn theme: add \`@import "@tokenroll/juice/tailwind.css";\` after Tailwind in your global CSS.
-- Editable source: npx shadcn@latest add ${url('button')} ${url('text-field')} ${url('switch')} ${url('dialog')} ${url('tool-approval-gate')}
-- Registry components import their local styles automatically. Import each component from its file under components/juice.
-- Motion works without a provider. It respects reduced motion and optional JuiceProvider animate={false}.
-- Optional sound utilities: import from @tokenroll/juice/sound. Sound is off by default.
+- [Complete React and Vue 3 patterns with code and verifiable actions](https://juice.tokenroll.ai/patterns.json)
+${patterns.map(p => `- [${p.title}](${p.url}) — ${p.components.join(', ')}. ${p.summary}`).join('\n')}
+- Search offline after installing the package with \`juice find "form validation" --json\`. Get the exact source and preview actions with \`juice show settings --json\`.
+- Use \`react\` with \`install\` or \`vue\` with \`vueInstall\`. For editable files pair \`source.cli\` with the \`cli\` command or \`source.shadcn\` with the \`shadcn\` command. Keep relative imports. The comments in the sample explain where to save it.
 
-## React quickstart (package imports)
+## Choose a component
+
+- [Code and installation commands for ${examples.length} live examples](https://juice.tokenroll.ai/components.json)
+- Match the title, aliases or category. The react field is a complete example. Use Vue or shadcn only if the matching field exists. Open the native Vue preview with vueUrl and check vueComponents for exact import names.
+- For presses use Button, IconButton or ReactionBar. Bind loading to real pending work. For progress, cancellation or deliberate confirmation use ProgressButton, HoldToConfirm or SlideConfirm.
+- For compact controls try QuickActions, SwipeRow, WheelPicker and DurationPicker. A duration is a number of minutes. A swipe reveals actions and needs a separate activation.
+- For an assistant use Composer with a send callback, StreamingText with an accumulated string, and AgentRun with RunTimeline and RunCheckpoint. Model access, data writes and approvals belong to the host.
+- Preview IDs and actions describe the running playground. Assign unique IDs in your app.
+- [Interactive playground](https://juice.tokenroll.ai/)
+
+## Installation
+
+- React 18/19: pnpm add @tokenroll/juice motion
+- Import \`@tokenroll/juice/styles.css\` once. No provider is required. Optional local Inter and JetBrains Mono fonts are in \`@tokenroll/juice/fonts.css\`.
+- Vue 3: pnpm add @tokenroll/juice-vue. Import \`@tokenroll/juice-vue/styles.css\` once.
+- Tailwind v4: import \`@tokenroll/juice/tailwind.css\` after Tailwind instead of styles.css. Use the same subpath in the Vue package.
+- Editable React source: npx shadcn@latest add ${url('button')} ${url('text-field')} ${url('switch')} ${url('dialog')} ${url('tool-approval-gate')}
+- Registry components load their local CSS. Import them from the generated files in components/juice.
+
+## Motion and interaction
+
+- Use light surfaces, high-contrast text, a citrus accent and visible keyboard focus. Reserve --juice-signal-ink for accent text.
+- [Preview the type scale and layouts](https://juice.tokenroll.ai/#/docs/theming-tokens) or read the [design variables](https://juice.tokenroll.ai/tokens.json). Resolve $ aliases using mode, device and motion. Both packages export tokens.json and tokens.css.
+- Choose --juice-type-title for a task, --juice-type-body for reading, --juice-type-label for controls and --juice-type-caption for metadata. Use --fill-on for headings, --juice-soft for body text and --juice-mute for secondary text.
+- Default sizing follows the pointer and viewport. Set device="h5" on JuiceProvider or JProvider for embedded web views. Preserve 44px primary touch targets.
+- Keep the focused control mounted and its hit area still. Press in over 64ms, hold short tap feedback for 104ms, transition paint in both directions over 180ms. Move the disclosure arrow, height and following content together over 340ms opening and 270ms closing. Support immediate reversal.
+- Use {"type":"spring","stiffness":280,"damping":20,"mass":0.9} for custom Motion transitions.
+- Use resolveJuiceSpring('bouncy', { bounded: true }) for constrained movement. Switch and SegmentedControl apply this constraint internally.
+- Respect reduced motion. JuiceProvider animate={false} freezes a subtree. Sound is off by default.
+- On mounted previews use window.__juiceAgent.query(id), actions(id), act(id, action, payload) and subscribe(id, callback). Read snapshot() after the state commits. Call the returned unsubscribe function on cleanup.
+- Each pattern includes a complete file for each framework. The playground retains local edits when switching renderers. Start a guided replay from a fresh example. Inspect existing state before resetting or changing a user's draft.
+- Run each preview step in order. Stop on any result other than "verified". Preview actions are local examples. Keep credentials and drafts out of snapshots. Authorize real writes on the server. ToolApprovalGate only exposes decisions to the bridge if allowAgentDecision is explicitly enabled for a local demo.
+
+\`\`\`js
+const { id, actions } = pattern.preview
+for (const step of actions) {
+  const result = await window.__juiceAgent.run(id, step)
+  if (result !== 'verified') throw new Error(step.label + ' ' + result)
+}
+\`\`\`
+
+## React quickstart
 
 \`\`\`tsx
-"use client";
-import { useState } from "react";
-import { Button, TextField, Switch, Dialog } from "@tokenroll/juice/primitives";
-import { ToolApprovalGate } from "@tokenroll/juice/blocks";
+${examples.find(example => example.id === 'settings-rows').react}
+\`\`\`
 
-export default function ReviewJob() {
-  const [name, setName] = useState("Weekly report");
-  const [dryRun, setDryRun] = useState(true);
-  return <>
-    <TextField label="Job name" value={name} onChange={setName} />
-    <Switch label="Dry run" checked={dryRun} onChange={setDryRun} />
-    <Dialog.Root>
-      <Dialog.Trigger asChild><Button>Review job</Button></Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay />
-        <Dialog.Content>
-          <Dialog.Title>Review {name}</Dialog.Title>
-          <ToolApprovalGate tool="reports.generate" command={name} risk="Read only"
-            mode={dryRun ? "dry-run" : "execute"}
-            onModeChange={mode => setDryRun(mode === "dry-run")}
-            onDecision={({ decision, mode }) => console.info(name, decision, mode)} />
-          <Dialog.Close>Close review</Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  </>;
-}
+## Vue quickstart
+
+\`\`\`vue
+${examples.find(example => example.id === 'settings-rows').vue}
 \`\`\`
 
 ## Registry
@@ -280,4 +347,4 @@ export default function ReviewJob() {
 ${items.map(entry => `- [${entry.name}](${url(entry.name)})`).join('\n')}
 `;
 writeFileSync(resolve(outDir, '../llms.txt'), guide);
-console.log(`Generated ${items.length} shadcn registry items and llms.txt.`);
+console.log(`Generated ${items.length} shadcn registry items, ${examples.length} component examples, ${patterns.length} patterns and llms.txt.`);

@@ -5,6 +5,7 @@ import {
   type MouseEvent as ReactMouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, type RefObject,
 } from 'react';
 import { clsx } from 'clsx';
+import { useIsPresent } from 'motion/react';
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, Check, ChevronDown, Code, Copy, Grid, Italic,
   Maximize2, MousePointerClick, Pin, RefreshCw, ShieldAlert, Trash2, Underline,
@@ -21,6 +22,11 @@ import {
   useRovingFocus,
   type SlottableProps,
 } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { pressEvents } from './press.ts';
+import { startScrubGesture } from './track.ts';
+import { juiceTiming } from './motion-tokens.ts';
+import { Button } from './button.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
 import { floatingEntrance, floatingRest, placeFloating } from './components-portal-floating.tsx';
 import { JuicePortal, useBodyScrollLock } from './components-composable.tsx';
@@ -29,8 +35,8 @@ const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
 const card = { padding: 8, maxWidth: '100%' } as const;
 const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
-const muted = { color: 'var(--juice-soft)', fontSize: 12 } as const;
-const caption = { fontSize: 14, fontWeight: 650, letterSpacing: '-0.025em', lineHeight: 1.25 } as const;
+const muted = { color: 'var(--juice-mute)', font: 'var(--juice-type-caption)' } as const;
+const caption = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)' } as const;
 const visuallyHidden = {
   position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
 } as const;
@@ -74,6 +80,7 @@ type CollapsibleContextValue = {
   setOpen: (next: boolean) => void;
   disabled: boolean;
   contentId: string;
+  trigger: RefObject<HTMLButtonElement | null>;
 };
 
 const CollapsibleContext = createContext<CollapsibleContextValue | null>(null);
@@ -96,6 +103,8 @@ function CollapsibleRoot({
   ...rest
 }: CollapsibleRootProps) {
   const contentId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const { active } = useJuiceMotion();
   const [expanded, setExpanded] = useControllableState({
     value: open,
     defaultValue: defaultOpen,
@@ -106,8 +115,10 @@ function CollapsibleRoot({
   }, [disabled, setExpanded]);
 
   return (
-    <CollapsibleContext.Provider value={{ open: expanded, setOpen: toggle, disabled, contentId }}>
+    <CollapsibleContext.Provider value={{ open: expanded, setOpen: toggle, disabled, contentId, trigger }}>
       <div
+        {...pressEvents}
+        data-animate={active ? undefined : 'off'}
         {...rest}
         className={clsx('j-collapsible', className)}
         data-state={expanded ? 'open' : 'closed'}
@@ -129,26 +140,29 @@ const CollapsibleTrigger = forwardRef<HTMLButtonElement, CollapsibleTriggerProps
   const ctx = useContext(CollapsibleContext);
   if (!ctx) throw new Error('Collapsible.Trigger requires Collapsible.Root');
   const isDisabled = Boolean(ctx.disabled || disabled);
+  const ref = composeRefs(ctx.trigger, forwardedRef);
+  const simple = !asChild && render === undefined && (typeof children === 'string' || typeof children === 'number');
   const triggerProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
     ...rest,
     disabled: isDisabled,
     'aria-expanded': ctx.open,
     'aria-controls': ctx.contentId,
     'data-state': ctx.open ? 'open' : 'closed',
-    className: clsx('j-collapsible-trigger', className),
+    className: clsx('j-collapsible-trigger', simple && 'j-acc-trigger', className),
     onClick: chainEvent(onClick, () => {
       if (!isDisabled) ctx.setOpen(!ctx.open);
     }),
   };
 
-  if (typeof render === 'function') return render({ type: 'button', ...triggerProps, children, ref: forwardedRef });
+  if (typeof render === 'function') return render({ type: 'button', ...triggerProps, children, ref });
   const slotEl = asChild ? children : render;
   if (slotEl !== undefined) {
-    return renderSlottedElement(slotEl as ReactElement, triggerProps, forwardedRef, { asChild, children });
+    return renderSlottedElement(slotEl as ReactElement, triggerProps, ref, { asChild, children });
   }
   return (
-    <button type="button" {...triggerProps} ref={forwardedRef}>
+    <button type="button" {...triggerProps} ref={ref}>
       {children}
+      {simple && <span className="j-acc-caret" aria-hidden="true"><ChevronDown size={18} className="j-reveal-arrow" /></span>}
     </button>
   );
 });
@@ -157,33 +171,32 @@ export type CollapsibleContentProps = HTMLAttributes<HTMLDivElement> & {
   preview?: ReactNode;
 };
 
-function CollapsibleBody({ open, id, children }: { open: boolean; id?: string; children: ReactNode }) {
-  const jm = useJuiceMotion();
-  return (
-    <jm.adapter.div id={id} initial={false} animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
-      transition={jm.spring('fluid')} style={{ overflow: 'hidden' }} data-state={open ? 'open' : 'closed'}
-      aria-hidden={!open} inert={!open || undefined}>
-      <div className="j-collapsible-inner">{children}</div>
-    </jm.adapter.div>
-  );
-}
-
 const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentProps>(function CollapsibleContent(
   { preview, className, children, ...rest },
   forwardedRef,
 ) {
   const ctx = useContext(CollapsibleContext);
   if (!ctx) throw new Error('Collapsible.Content requires Collapsible.Root');
+  const body = useRef<HTMLDivElement>(null);
+  const { open, trigger } = ctx;
+  useIsomorphicLayoutEffect(() => {
+    const node = body.current;
+    if (!open && node?.contains(node.ownerDocument.activeElement)) {
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [open, trigger]);
   return (
     <div
       {...rest}
       ref={forwardedRef}
-      id={rest.id ?? ctx.contentId}
       className={clsx('j-collapsible-content', className)}
       data-state={ctx.open ? 'open' : 'closed'}
     >
-      {preview != null && !ctx.open && <div className="j-collapsible-preview">{preview}</div>}
-      <CollapsibleBody open={ctx.open}>{children}</CollapsibleBody>
+      {preview != null && !open && <div className="j-collapsible-preview">{preview}</div>}
+      <div ref={body} id={ctx.contentId} className="j-reveal" data-open={open}
+        data-state={open ? 'open' : 'closed'} aria-hidden={!open} inert={open ? undefined : inertValue}>
+        <div className="j-collapsible-inner">{children}</div>
+      </div>
     </div>
   );
 });
@@ -198,19 +211,16 @@ type LegacyCollapsibleProps = {
 };
 
 function LegacyCollapsible({ open, defaultOpen = false, onOpenChange, trigger, children, className }: LegacyCollapsibleProps) {
-  const contentId = useId();
-  const [expanded, setExpanded] = useControllableState({ value: open, defaultValue: defaultOpen, onChange: onOpenChange });
   return (
-    <div className={clsx('j-acc-item', className)} data-state={expanded ? 'open' : 'closed'}>
-      <button type="button" className="j-acc-trigger" aria-expanded={expanded} aria-controls={contentId}
-        onClick={() => setExpanded(!expanded)}>
+    <CollapsibleRoot open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} className={clsx('j-acc-item', className)}>
+      <CollapsibleTrigger className="j-acc-trigger">
         {trigger}
-        <ChevronDown aria-hidden="true" size={14} style={{ rotate: expanded ? '180deg' : undefined }} />
-      </button>
-      <CollapsibleBody open={expanded} id={contentId}>
+        <span className="j-acc-caret" aria-hidden="true"><ChevronDown className="j-reveal-arrow" size={18} /></span>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
         <div className="j-acc-body">{children}</div>
-      </CollapsibleBody>
-    </div>
+      </CollapsibleContent>
+    </CollapsibleRoot>
   );
 }
 
@@ -253,6 +263,7 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
   onHorizontalArrow?: (key: 'ArrowLeft' | 'ArrowRight') => void;
 }) {
   const jm = useJuiceMotion();
+  const present = useIsPresent();
   const localPanel = useRef<HTMLDivElement>(null);
   const panel = panelRef ?? localPanel;
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -276,17 +287,17 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
 
   useIsomorphicLayoutEffect(() => {
     const element = panel.current;
-    if (!element) return;
-    element.showPopover?.();
+    if (!element || !present) return;
+    if ('showPopover' in element && !element.matches(':popover-open')) element.showPopover();
     const firstItem = initialFocus === 'last'
       ? Array.from(buttons.current.values()).findLast((button) => !button.disabled)
       : Array.from(buttons.current.values()).find((button) => !button.disabled);
     (firstItem ?? element).focus({ preventScroll: true });
-  }, [initialFocus, panel]);
+  }, [initialFocus, panel, present]);
 
   useIsomorphicLayoutEffect(() => {
     const element = panel.current;
-    if (!element) return;
+    if (!element || !present) return;
     const position = () => {
       const viewport = element.ownerDocument.documentElement;
       const rect = typeof anchor === 'function' ? anchor() : {
@@ -298,7 +309,7 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
       element.style.left = `${x}px`;
       element.style.top = `${y}px`;
       element.dataset.side = side;
-      element.style.setProperty('--j-enter-y', side === 'top' ? '4px' : '-4px');
+      element.style.setProperty('--j-enter-y', side === 'top' ? 'var(--juice-lift)' : 'calc(-1 * var(--juice-lift))');
     };
     position();
     window.addEventListener('resize', position);
@@ -307,7 +318,7 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
     };
-  }, [anchor, panel]);
+  }, [anchor, panel, present]);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -364,8 +375,10 @@ function MenuPanel({ id, label, entries, anchor, onClose, initialFocus = 'first'
 
   return (
     <jm.adapter.div ref={panel} initial={jm.active && (onHorizontalArrow ? floatingEntrance : { opacity: 0, scale: 0.965 })}
-      animate={floatingRest} transition={jm.spring('sheet')}
-      exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }} id={id} role="menu" aria-label={label} popover="manual" tabIndex={-1}
+      animate={floatingRest} transition={jm.spring('sheet', { bounded: true })}
+      exit={{ opacity: 0, scale: 0.985, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 1, 0.36, 1] } }}
+      id={id} role="menu" aria-label={label} popover="manual" tabIndex={-1}
+      aria-hidden={!present || undefined} inert={present ? undefined : inertValue}
       className="j-menu-list" onKeyDown={onKeyDown}
       style={{
         position: 'fixed', animation: 'none', zIndex: 1002, inset: 'auto', margin: 0, border: 0, color: 'var(--fill-on)',
@@ -504,29 +517,45 @@ const ContextMenuTrigger = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> &
   },
 );
 
-const InPresencePortal = createContext(false);
+const PresenceOwner = createContext<string | null>(null);
 
-function PresencePortal({ open, container, children }: { open: boolean; container?: Element | null; children?: ReactNode }) {
+// Place the state reader inside Presence. Inline and portalled surfaces both
+// become inert at close, even when Motion retains their last rendered props.
+function PrimitivePresence({ id, open, children }: { id: string; open: boolean; children?: ReactNode }) {
   const jm = useJuiceMotion();
+  const owner = useContext(PresenceOwner);
+  if (owner === id) return <>{children}</>;
   return (
     <jm.adapter.AnimatePresence>
-      {open && <JuicePortal container={container}><InPresencePortal.Provider value>{children}</InPresencePortal.Provider></JuicePortal>}
+      {(open || !jm.active) && (
+        <PresenceOwner.Provider key={id} value={id}>{open && children}</PresenceOwner.Provider>
+      )}
     </jm.adapter.AnimatePresence>
   );
+}
+
+function PresencePortal({ id, open, container, children }: { id: string; open: boolean; container?: Element | null; children?: ReactNode }) {
+  return <PrimitivePresence id={id} open={open}><JuicePortal container={container}>{children}</JuicePortal></PrimitivePresence>;
 }
 
 function ContextMenuPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   const ctx = useContext(ComposableContextMenuContext);
   if (!ctx) throw new Error('ContextMenu.Portal requires ContextMenu.Root');
-  return <PresencePortal open={ctx.open} container={container}>{children}</PresencePortal>;
+  return <PresencePortal id={ctx.id} open={ctx.open} container={container}>{children}</PresencePortal>;
 }
 
-const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { loop?: boolean }>(
-  function ContextMenuContent({ loop = true, className, style, onKeyDown, ...rest }, forwardedRef) {
+type ContextMenuContentProps = HTMLAttributes<HTMLDivElement> & { loop?: boolean };
+const ContextMenuContent = forwardRef<HTMLDivElement, ContextMenuContentProps>(function ContextMenuContent(props, ref) {
+  const ctx = useContext(ComposableContextMenuContext);
+  if (!ctx) throw new Error('ContextMenu.Content requires ContextMenu.Root');
+  return <PrimitivePresence id={ctx.id} open={ctx.open}><ContextMenuPanel {...props} ref={ref} /></PrimitivePresence>;
+});
+
+const ContextMenuPanel = forwardRef<HTMLDivElement, ContextMenuContentProps>(
+  function ContextMenuPanel({ loop = true, className, style, onKeyDown, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     if (!ctx) throw new Error('ContextMenu.Content requires ContextMenu.Root');
     const jm = useJuiceMotion();
-    const inPortal = useContext(InPresencePortal);
     const typeahead = useRef({ value: '', at: 0 });
 
     useIsomorphicLayoutEffect(() => {
@@ -549,6 +578,7 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
         node.style.top = `${y}px`;
         node.style.left = `${x}px`;
         node.dataset.side = side;
+        node.style.setProperty('--j-enter-y', side === 'top' ? 'var(--juice-lift)' : 'calc(-1 * var(--juice-lift))');
       };
       position();
       const items = Array.from(node.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'))
@@ -579,16 +609,19 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
       };
     }, [ctx.open, ctx.point, ctx.contentRef, ctx.triggerRef, ctx.setOpen]);
 
-    const content = (
-      <jm.adapter.div initial={jm.active && { opacity: 0, scale: 0.965, y: -4 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.975, transition: { duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] } }} transition={jm.spring('sheet')}
+    return (
+      <jm.adapter.div initial={jm.active ? floatingEntrance : false} animate={floatingRest}
+        exit={{ ...floatingEntrance, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
+        transition={jm.spring('sheet', { bounded: true })}
         role="menu"
         tabIndex={-1}
+        {...pressEvents}
         {...rest}
         id={rest.id ?? ctx.id}
         ref={composeRefs(ctx.contentRef, forwardedRef)}
         className={clsx('j-floating-pop', 'j-menu-list', 'j-menu-content', className)}
-        inert={!ctx.open || undefined}
+        inert={ctx.open ? undefined : inertValue}
+        aria-hidden={!ctx.open || undefined}
         style={{ position: 'fixed', maxWidth: 'calc(100vw - 16px)', minWidth: 'min(180px, calc(100vw - 16px))',
           maxHeight: 'calc(100dvh - 16px)', overflow: 'auto', ...style, animation: 'none' }}
         onKeyDown={chainEvent(onKeyDown, (event: KeyboardEvent<HTMLDivElement>) => {
@@ -629,7 +662,6 @@ const ContextMenuContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElem
         })}
       />
     );
-    return inPortal ? content : <jm.adapter.AnimatePresence>{ctx.open && content}</jm.adapter.AnimatePresence>;
   },
 );
 
@@ -822,7 +854,7 @@ function LegacyContextMenu({ trigger, children, items, open, onOpenChange, label
       }} onPointerUp={cancelPress} onPointerCancel={cancelPress} onPointerLeave={cancelPress}>
         {children}
       </div>
-      <button ref={button} type="button" className="j-btn" data-size="sm" data-variant="secondary"
+      <Button ref={button} variant="secondary"
         style={{ marginTop: 8 }} aria-haspopup="menu" aria-expanded={expanded} aria-controls={expanded ? menuId : undefined}
         onClick={() => expanded ? close(true) : show(null)} onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -831,8 +863,8 @@ function LegacyContextMenu({ trigger, children, items, open, onOpenChange, label
           }
         }}>
         {trigger}
-      </button>
-      <PresencePortal open={expanded}><MenuPanel id={menuId} panelRef={panel} label={label} entries={items} anchor={anchor} onClose={close} /></PresencePortal>
+      </Button>
+      <PresencePortal id={menuId} open={expanded}><MenuPanel id={menuId} panelRef={panel} label={label} entries={items} anchor={anchor} onClose={close} /></PresencePortal>
     </div>
   );
 }
@@ -867,6 +899,7 @@ export function Menubar<T extends string>({ menus, value, defaultValue = null, o
   onValueChange?: (value: T | null) => void; label?: string;
 }) {
   const id = useId();
+  const jm = useJuiceMotion();
   const root = useRef<HTMLDivElement>(null);
   const triggers = useRef(new Map<T, HTMLButtonElement>());
   const [open, setOpen] = useControllableState({ value, defaultValue, onChange: onValueChange });
@@ -892,10 +925,10 @@ export function Menubar<T extends string>({ menus, value, defaultValue = null, o
   useOutsidePointer(root, Boolean(current), () => close(false));
 
   return (
-    <div ref={root} onBlur={(event) => {
+    <div ref={root} data-animate={jm.active ? undefined : 'off'} {...pressEvents} onBlur={(event) => {
       if (current && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close(false);
     }}>
-      <div role="menubar" aria-label={label} aria-orientation="horizontal" style={{ ...row, gap: 2 }}>
+      <div role="menubar" className="j-menubar" aria-label={label} aria-orientation="horizontal">
         {menus.map((menu, index) => {
           const expanded = current?.value === menu.value;
           const menuId = `${id}-${index}`;
@@ -924,19 +957,20 @@ export function Menubar<T extends string>({ menus, value, defaultValue = null, o
                 if (expanded) close(true);
                 else setOpen(menu.value);
               }}>
-              {menu.label}
+              <span className="j-btn-content">{menu.label}</span>
             </button>
           );
         })}
       </div>
-      {current && (
-        <MenuPanel key={current.value} id={`${id}-${menus.indexOf(current)}`} label={current.label} entries={current.items}
+      <jm.adapter.AnimatePresence initial={false}>
+        {current && <MenuPanel key={current.value} id={`${id}-${menus.indexOf(current)}`} label={current.label} entries={current.items}
           anchor={anchor} initialFocus={initialFocus} onClose={close} onHorizontalArrow={(key) => {
-            const offset = key === 'ArrowRight' ? 1 : -1;
+            const rtl = root.current && getComputedStyle(root.current).direction === 'rtl';
+            const offset = (key === 'ArrowRight') !== rtl ? 1 : -1;
             const next = values[(values.indexOf(current.value) + offset + values.length) % values.length];
             if (next !== undefined) moveFocus(next);
-          }} />
-      )}
+          }} />}
+      </jm.adapter.AnimatePresence>
     </div>
   );
 }
@@ -957,6 +991,29 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
   const navIndicatorId = useId();
   const active = sections.find((section) => section.value === selected);
   const sectionValues = sections.map((section) => section.value);
+  const [lastSection, setLastSection] = useState(active?.value);
+  const visible = active ?? sections.find(section => section.value === lastSection);
+
+  // Keep the outgoing links only while the grid closes. A quick reopen cancels
+  // that exit and lets the same grid reverse from its current height.
+  useIsomorphicLayoutEffect(() => {
+    if (active) {
+      setLastSection(active.value);
+      return;
+    }
+    const panel = viewport.current;
+    if (!panel || lastSection === undefined) return;
+    if (panel.contains(panel.ownerDocument.activeElement)) triggers.current.get(lastSection)?.focus({ preventScroll: true });
+    const closing = panel.getAnimations?.().find(a => 'transitionProperty' in a && a.transitionProperty === 'grid-template-rows');
+    if (!closing) {
+      setLastSection(undefined);
+      return;
+    }
+    let cancelled = false;
+    const finish = () => { if (!cancelled) setLastSection(undefined); };
+    closing.finished.then(finish, finish);
+    return () => { cancelled = true; };
+  }, [active?.value, lastSection]);
 
   function contentLinks() {
     return Array.from(viewport.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
@@ -970,7 +1027,8 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
   useOutsidePointer(root, Boolean(active), () => setSelected(null));
 
   return (
-    <nav ref={root} aria-label={label} onBlur={(event) => {
+    <nav ref={root} className="j-nav-menu" data-animate={jm.active ? undefined : 'off'} {...pressEvents}
+      aria-label={label} onBlur={(event) => {
       if (active && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSelected(null);
     }} onKeyDown={(event) => {
       if (event.key === 'Escape' && active) {
@@ -980,7 +1038,7 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
         setSelected(null);
       }
     }}>
-      <ul style={{ ...row, listStyle: 'none', margin: 0, padding: 0 }}>
+      <ul className="j-nav-triggers">
         {sections.map((section, index) => {
           const expanded = active?.value === section.value;
           return (
@@ -989,9 +1047,7 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                 if (element) triggers.current.set(section.value, element);
                 else triggers.current.delete(section.value);
               }} type="button" className="j-btn" data-size="sm" data-variant={expanded ? 'secondary' : 'ghost'}
-                data-motion-press="true"
-                aria-expanded={expanded} aria-controls={expanded ? viewportId : undefined}
-                style={{ position: 'relative' }}
+                aria-expanded={expanded} aria-controls={viewportId}
                 onClick={() => setSelected(expanded ? null : section.value)} onKeyDown={(event) => {
                   const left = event.key === 'ArrowLeft';
                   if (left || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
@@ -1019,31 +1075,26 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                   <jm.adapter.span
                     aria-hidden="true"
                     layoutId={jm.active ? `j-nav-line-${navIndicatorId}` : undefined}
-                    transition={jm.spring('tactile')}
+                    transition={jm.spring('tactile', { bounded: true })}
                     style={{
-                      position: 'absolute', left: 6, right: 6, bottom: 1, height: 2,
-                      borderRadius: 999, background: 'var(--fill-on)', pointerEvents: 'none',
+                      position: 'absolute', left: 6, right: 6, bottom: 1, height: 'var(--juice-indicator)',
+                      borderRadius: 'var(--juice-r-pill)', background: 'var(--juice-signal)', pointerEvents: 'none',
                     }}
                   />
                 )}
-                {section.label}<ChevronDown aria-hidden="true" size={12} style={{ rotate: expanded ? '180deg' : undefined }} />
+                <span className="j-btn-content">{section.label}<ChevronDown aria-hidden="true" size={16} className="j-reveal-arrow" /></span>
               </button>
             </li>
           );
         })}
       </ul>
-      <jm.adapter.AnimatePresence initial={false}>
-        {active && (
-          <jm.adapter.div
-            key="nav-viewport-wrap"
-            initial={jm.active ? { height: 0, opacity: 0 } : false}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={jm.active ? { height: 0, opacity: 0 } : undefined}
-            transition={jm.spring('fluid')}
-            style={{ overflow: 'hidden' }}
-          >
-            <div id={viewportId} ref={viewport} aria-labelledby={`${viewportId}-trigger-${sections.indexOf(active)}`}
-              style={{ ...inset, marginTop: 6, padding: 6 }} onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+      <div className="j-reveal j-inline-panel" id={viewportId} ref={viewport}
+        data-open={!!active} aria-hidden={!active} inert={active ? undefined : inertValue}
+        aria-labelledby={active ? `${viewportId}-trigger-${sections.indexOf(active)}` : undefined}>
+        <div>
+          {visible && (
+            <div style={{ ...inset, padding: 'var(--juice-space-6)' }} onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                if (!active) return;
                 const links = contentLinks();
                 const index = links.indexOf(event.target as HTMLElement);
                 if (index === -1) return;
@@ -1052,20 +1103,22 @@ export function NavigationMenu<T extends string>({ sections, value, defaultValue
                   triggers.current.get(active.value)?.focus();
                   return;
                 }
-                const next = { Home: 0, End: links.length - 1, ArrowRight: index + 1, ArrowLeft: index - 1,
+                const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+                const next = { Home: 0, End: links.length - 1, ArrowRight: index + direction, ArrowLeft: index - direction,
                   ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
                 if (next === undefined) return;
                 event.preventDefault();
                 links[(next + links.length) % links.length]?.focus();
               }}>
-              <jm.adapter.div key={active.value} initial={jm.active && { y: 4, opacity: 0.7 }}
-                animate={{ y: 0, opacity: 1 }} transition={jm.spring('fluid')}>
-                {active.children}
+              <jm.adapter.div key={visible.value}
+                initial={jm.active && lastSection !== undefined && lastSection !== visible.value ? { y: 4, opacity: 0.7 } : false}
+                animate={{ y: 0, opacity: 1 }} transition={{ duration: jm.active ? juiceTiming.swap.duration / 1000 : 0, ease: [0.22, 1, 0.36, 1] }}>
+                {visible.children}
               </jm.adapter.div>
             </div>
-          </jm.adapter.div>
-        )}
-      </jm.adapter.AnimatePresence>
+          )}
+        </div>
+      </div>
     </nav>
   );
 }
@@ -1144,7 +1197,7 @@ function RovingButtons({ role, label, orientation, children }: {
 
 function toggleAppearance(pressed: boolean, disabled?: boolean): CSSProperties {
   return {
-    justifyContent: 'center', minWidth: 27, paddingInline: 5,
+    justifyContent: 'center', minWidth: 'var(--juice-compact-height)', paddingInline: 5,
     background: pressed ? 'var(--fill-on)' : undefined, color: pressed ? 'var(--fill-slab)' : undefined,
     opacity: disabled ? 0.5 : undefined,
   };
@@ -1313,19 +1366,22 @@ const AlertDialogTrigger = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(f
 
 function AlertDialogPortal({ children, container }: { children?: ReactNode; container?: Element | null }) {
   const ctx = useAlertDialogContext('Portal');
-  return <PresencePortal open={ctx.open} container={container}>{children}</PresencePortal>;
+  return <PresencePortal id={ctx.id} open={ctx.open} container={container}>{children}</PresencePortal>;
 }
 
-function AlertDialogOverlay({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+function AlertDialogOverlay(props: HTMLAttributes<HTMLDivElement>) {
+  const ctx = useAlertDialogContext('Overlay');
+  return <PrimitivePresence id={ctx.id} open={ctx.open}><AlertBackdrop {...props} /></PrimitivePresence>;
+}
+
+function AlertBackdrop({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   const ctx = useAlertDialogContext('Overlay');
   const jm = useJuiceMotion();
-  const inPortal = useContext(InPresencePortal);
   // Intentionally does NOT close on click: AlertDialog requires an explicit Cancel or Action.
-  const backdrop = <jm.adapter.div aria-hidden="true" {...rest} className={clsx('j-overlay', className)}
+  return <jm.adapter.div aria-hidden="true" {...rest} className={clsx('j-overlay', className)}
     initial={jm.active && { opacity: 0 }} animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }} transition={{ duration: jm.active ? 0.22 : 0, ease: [0.22, 1, 0.36, 1] }}
-    style={{ ...rest.style, animation: 'none', pointerEvents: ctx.open ? undefined : 'none' }} />;
-  return inPortal ? backdrop : <jm.adapter.AnimatePresence>{ctx.open && backdrop}</jm.adapter.AnimatePresence>;
+    exit={{ opacity: 0 }} transition={{ duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] }}
+    style={{ ...rest.style, animation: 'none', pointerEvents: ctx.open ? rest.style?.pointerEvents : 'none' }} />;
 }
 
 const alertFocusableSelector =
@@ -1342,17 +1398,21 @@ function makeCancelableEvent(type: string): Event {
   } as unknown as Event;
 }
 
-const AlertDialogContent = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
-    onOpenAutoFocus?: (event: Event) => void;
-    onCloseAutoFocus?: (event: Event) => void;
-  }
->(function AlertDialogContent({ className, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus, ...rest }, forwardedRef) {
+type AlertDialogContentProps = HTMLAttributes<HTMLDivElement> & {
+  onEscapeKeyDown?: (event: globalThis.KeyboardEvent) => void;
+  onOpenAutoFocus?: (event: Event) => void;
+  onCloseAutoFocus?: (event: Event) => void;
+};
+const AlertDialogContent = forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertDialogContent(props, ref) {
+  const ctx = useAlertDialogContext('Content');
+  return <PrimitivePresence id={ctx.id} open={ctx.open}><AlertPanel {...props} ref={ref} /></PrimitivePresence>;
+});
+
+const AlertPanel = forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertPanel(
+  { className, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus, ...rest }, forwardedRef,
+) {
   const ctx = useAlertDialogContext('Content');
   const jm = useJuiceMotion();
-  const inPortal = useContext(InPresencePortal);
   const latest = useRef({ ctx, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus });
   useIsomorphicLayoutEffect(() => {
     latest.current = { ctx, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus };
@@ -1414,27 +1474,32 @@ const AlertDialogContent = forwardRef<
       latest.current.onCloseAutoFocus?.(closeEv);
       if (!closeEv.defaultPrevented && previousFocus?.isConnected) {
         previousFocus.focus({ preventScroll: true });
+        // The commit may restore the old focused button before inert takes
+        // effect. Never steal focus from a new layer or an outside control.
+        queueMicrotask(() => {
+          if (doc.activeElement === doc.body && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+        });
       }
     };
   }, [ctx.open, ctx.contentRef, ctx.triggerRef, ctx.cancelRef]);
 
-  const dialog = (
+  return (
     <jm.adapter.div initial={jm.active && { y: 10, scale: 0.965, opacity: 0 }}
-      animate={{ y: 0, scale: 1, opacity: 1 }} transition={jm.spring('sheet')}
-      exit={{ y: 6, scale: 0.975, opacity: 0, transition: { duration: jm.active ? 0.18 : 0, ease: [0.22, 1, 0.36, 1] } }}
+      animate={{ y: 0, scale: 1, opacity: 1 }} transition={jm.spring('sheet', { bounded: true })}
+      exit={{ y: 6, scale: 0.975, opacity: 0, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 0.72, 0.24, 1] } }}
       tabIndex={-1}
       aria-labelledby={rest['aria-label'] ? undefined : ctx.titleId}
       aria-describedby={ctx.descriptionId}
       {...rest}
       id={rest.id ?? ctx.id}
       ref={composeRefs(ctx.contentRef, forwardedRef)}
-      role="alertdialog" aria-modal="true" inert={!ctx.open || undefined}
+      role="alertdialog" aria-modal="true" inert={ctx.open ? undefined : inertValue}
+      aria-hidden={!ctx.open || undefined}
       transformTemplate={(_: unknown, transform: string) => `translate(-50%, -50%) ${transform === 'none' ? '' : transform}`}
       style={{ position: 'fixed', top: '50%', left: '50%', ...rest.style, animation: 'none' }}
       className={clsx('j-slab', 'j-dialog-content', 'j-alert-dialog', className)}
     />
   );
-  return inPortal ? dialog : <jm.adapter.AnimatePresence>{ctx.open && dialog}</jm.adapter.AnimatePresence>;
 });
 
 function AlertDialogHeader({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
@@ -1476,14 +1541,14 @@ const AlertDialogCancel = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(fu
   const cancelProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
     ...rest,
     className: asChild || render ? className : clsx('j-btn', className),
-    'data-size': asChild || render ? undefined : 'sm',
+    'data-size': asChild || render ? undefined : 'md',
     'data-variant': asChild || render ? undefined : 'ghost',
     onClick: chainEvent(onClick, () => ctx.setOpen(false)),
   };
   if (typeof render === 'function') return render({ type: 'button', ...cancelProps, children, ref: mergedRef });
   const slotEl = asChild ? children : render;
   if (slotEl !== undefined) return renderSlottedElement(slotEl as ReactElement, cancelProps, mergedRef, { asChild, children });
-  return <button type="button" {...cancelProps} ref={mergedRef}>{children}</button>;
+  return <button type="button" {...pressEvents} {...cancelProps} ref={mergedRef}><span className="j-btn-content">{children}</span></button>;
 });
 
 const AlertDialogAction = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogAction(
@@ -1494,14 +1559,14 @@ const AlertDialogAction = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(fu
   const actionProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
     ...rest,
     className: asChild || render ? className : clsx('j-btn', className),
-    'data-size': asChild || render ? undefined : 'sm',
+    'data-size': asChild || render ? undefined : 'md',
     'data-variant': asChild || render ? undefined : 'danger',
     onClick: chainEvent(onClick, () => ctx.setOpen(false)),
   };
   if (typeof render === 'function') return render({ type: 'button', ...actionProps, children, ref: forwardedRef });
   const slotEl = asChild ? children : render;
   if (slotEl !== undefined) return renderSlottedElement(slotEl as ReactElement, actionProps, forwardedRef, { asChild, children });
-  return <button type="button" {...actionProps} ref={forwardedRef}>{children}</button>;
+  return <button type="button" {...pressEvents} {...actionProps} ref={forwardedRef}><span className="j-btn-content">{children}</span></button>;
 });
 
 type LegacyAlertDialogProps = {
@@ -1533,9 +1598,9 @@ function LegacyAlertDialog({
   return (
     <AlertDialogRoot open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange} dismissOnEscape={dismissOnEscape}>
       <AlertDialogTrigger asChild>
-        <button type="button" className="j-btn" data-size="sm" data-variant="danger" onClick={() => playSound('tap')}>
+        <Button variant="danger" onClick={() => playSound('tap')}>
           {trigger}
-        </button>
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogPortal>
         <AlertDialogOverlay />
@@ -1586,11 +1651,8 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const jm = useJuiceMotion();
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const drag = useRef<{ pointer: number; offset: number } | null>(null);
-  const [metrics, setMetrics] = useState({ progress: 0, ratio: 1, trackHeight: 0 });
+  const [metrics, setMetrics] = useState({ progress: 0, ratio: 1, trackHeight: 0, verticalOnly: false });
   const progressListener = useRef(onScrollProgress);
   progressListener.current = onScrollProgress;
   useImperativeHandle(viewportRef, () => viewport.current!, []);
@@ -1602,20 +1664,24 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
     const progress = maximum > 0 ? clamp(element.scrollTop / maximum, 0, 1) : 0;
     const ratio = element.scrollHeight > 0 ? element.clientHeight / element.scrollHeight : 1;
     const trackHeight = track.current?.clientHeight ?? 0;
-    setMetrics((previous) => previous.progress === progress && previous.ratio === ratio && previous.trackHeight === trackHeight
-      ? previous : { progress, ratio, trackHeight });
+    const verticalOnly = element.scrollWidth <= element.clientWidth;
+    setMetrics(previous => previous.progress === progress && previous.ratio === ratio &&
+      previous.trackHeight === trackHeight && previous.verticalOnly === verticalOnly
+      ? previous : { progress, ratio, trackHeight, verticalOnly });
     progressListener.current?.(progress);
   }
 
   useIsomorphicLayoutEffect(() => {
     measure();
+    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     if (viewport.current) observer.observe(viewport.current);
     if (content.current) observer.observe(content.current);
+    if (track.current) observer.observe(track.current);
     return () => observer.disconnect();
   }, []);
 
-  const thumbSize = clamp(metrics.ratio * metrics.trackHeight, Math.min(18, metrics.trackHeight), metrics.trackHeight);
+  const thumbSize = clamp(metrics.ratio * metrics.trackHeight, Math.min(28, metrics.trackHeight), metrics.trackHeight);
   const thumbTravel = metrics.trackHeight - thumbSize;
   const scrollToPointer = (event: PointerEvent<HTMLDivElement>, offset: number) => {
     const element = viewport.current;
@@ -1625,17 +1691,13 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
   };
 
   return (
-    <div onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      style={{ ...inset, position: 'relative', height: 140, padding: 0, overflow: 'hidden', ...style }}>
-      <div ref={viewport} style={{ height: '100%', overflow: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'none' }}
-        role="region" aria-label={label} tabIndex={0} onScroll={measure}>
-        <div ref={content} style={{ padding: '4px 14px 4px 6px' }}>{children}</div>
+    <div className="j-scroll-area" style={style}
+      data-overflow={metrics.verticalOnly && metrics.ratio < 1 && metrics.trackHeight > 0}>
+      <div ref={viewport} className="j-scroll-viewport" role="region" aria-label={label}
+        tabIndex={0} onScroll={measure}>
+        <div ref={content} className="j-scroll-content">{children}</div>
       </div>
-      <div ref={track} aria-hidden="true" style={{ position: 'absolute', inset: '5px 4px 5px auto', width: 8,
-        background: 'var(--juice-w12)', borderRadius: 10, touchAction: 'none', cursor: 'default',
-        opacity: hovered || focused ? 1 : 0.45, transition: jm.active ? 'opacity 130ms ease-out' : 'none',
-        visibility: metrics.ratio < 1 ? 'visible' : 'hidden' }} onPointerDown={(event) => {
+      <div ref={track} aria-hidden="true" className="j-scroll-track" onPointerDown={(event) => {
           if (event.button !== 0 || drag.current) return;
           event.preventDefault();
           const top = event.currentTarget.getBoundingClientRect().top + metrics.progress * thumbTravel;
@@ -1648,8 +1710,7 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
         }} onLostPointerCapture={(event) => {
           if (drag.current?.pointer === event.pointerId) drag.current = null;
         }}>
-        <div style={{ position: 'absolute', top: metrics.progress * thumbTravel, insetInline: 1, height: thumbSize,
-          background: 'var(--juice-mute)', borderRadius: 9 }} />
+        <div className="j-scroll-thumb" style={{ transform: `translateY(${metrics.progress * thumbTravel}px)`, height: thumbSize }} />
       </div>
     </div>
   );
@@ -1689,7 +1750,10 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
   const [rawValues, setValues] = useControllableState({ value, defaultValue: defaultValue ?? [min, max], onChange: onValueChange });
   const values = normalizeRange(rawValues, scale);
   const thumbs = useRef<[HTMLButtonElement | null, HTMLButtonElement | null]>([null, null]);
-  const drag = useRef<{ thumb: ThumbIndex; pointer: number; offset: number; initial: RangeValue; current: RangeValue } | null>(null);
+  const drag = useRef<{
+    thumb: ThumbIndex; gesture: ReturnType<typeof startScrubGesture>; offset: number;
+    initial: RangeValue; current: RangeValue;
+  } | null>(null);
   const lastThumb = useRef<ThumbIndex>(0);
   const [held, setHeld] = useState<ThumbIndex | null>(null);
   const jm = useJuiceMotion();
@@ -1709,14 +1773,13 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
 
   function updatePointer(event: PointerEvent<HTMLDivElement>) {
     const activeDrag = drag.current;
-    if (!disabled && activeDrag?.pointer === event.pointerId) {
-      activeDrag.current = change(activeDrag.thumb, pointerIndex(event, activeDrag.offset), activeDrag.current);
-    }
+    if (!activeDrag || disabled || activeDrag.gesture.read(event, event.type === 'pointerup') === undefined) return;
+    activeDrag.current = change(activeDrag.thumb, pointerIndex(event, activeDrag.offset), activeDrag.current);
   }
 
   function endPointer(event: PointerEvent<HTMLDivElement>, canceled: boolean) {
     const activeDrag = drag.current;
-    if (!activeDrag || activeDrag.pointer !== event.pointerId) return;
+    if (!activeDrag || activeDrag.gesture.id !== event.pointerId) return;
     drag.current = null;
     setHeld(null);
     const [low, high] = activeDrag.current;
@@ -1755,8 +1818,9 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
           const directThumb = target === thumbs.current[thumb];
           const bounds = event.currentTarget.getBoundingClientRect();
           const offset = directThumb ? event.clientX - bounds.left - bounds.width * scale.toPercent(values[thumb]) / 100 : 0;
-          drag.current = { thumb, pointer: event.pointerId, offset, initial: values,
-            current: directThumb ? values : change(thumb, index, values) };
+          const gesture = startScrubGesture(event);
+          drag.current = { thumb, gesture, offset, initial: values,
+            current: directThumb || gesture.read(event) === undefined ? values : change(thumb, index, values) };
           event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerMove={updatePointer} onPointerUp={(event) => {
           updatePointer(event);
@@ -1769,7 +1833,7 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
           const numericValue = scale.toValue(values[thumb]);
           return (
             <button key={thumb} ref={(element) => { thumbs.current[thumb] = element; }} id={thumbIds?.[thumb]}
-              type="button" role="slider" disabled={disabled}
+              type="button" role="slider" className="j-range-handle" disabled={disabled}
               aria-label={thumbLabelIds?.[thumb] ? undefined : thumbLabels[thumb]} aria-labelledby={thumbLabelIds?.[thumb]}
               aria-valuemin={scale.toValue(thumb === 0 ? 0 : values[0] + scale.gap)}
               aria-valuemax={scale.toValue(thumb === 0 ? values[1] - scale.gap : scale.steps)}
@@ -2089,12 +2153,10 @@ export function NavigationMenuKit({ id = 'navigation-menu-kit' }: KitProps = {})
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <NavigationMenu label="Browse editor tools" value={section} onValueChange={selectSection}
         sections={navigationSections.map(({ links, ...item }) => ({ ...item, children: (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 5 }}>
+          <div className="j-nav-links">
             {links.map((link) => (
-              <a key={link.target} href={`#/components/${link.target}`} aria-current={selected === link.target ? 'location' : undefined}
-                onClick={() => { setSelected(link.target); playSound('tap'); }}
-                style={{ display: 'grid', alignContent: 'start', gap: 4, padding: 8, background: 'var(--fill-slab)',
-                  color: 'inherit', textDecoration: 'none', borderRadius: 10 }}>
+              <a className="j-press-row" key={link.target} href={`#/components/${link.target}`} aria-current={selected === link.target ? 'location' : undefined}
+                onClick={() => { setSelected(link.target); playSound('tap'); }}>
                 <span style={{ ...between, ...caption }}>{link.name}{selected === link.target
                   ? <Check size={13} aria-hidden="true" /> : <ArrowUpRight size={13} aria-hidden="true" />}</span>
                 <span style={{ ...muted, lineHeight: 1.35 }}>{link.description}</span>
@@ -2139,7 +2201,7 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
       <div style={between}><strong style={caption}>Text formatting</strong>{pinned && <Badge>Pinned</Badge>}</div>
-      <div style={{ ...inset, padding: 5 }}>
+      <div className="j-format-toolbar" style={{ ...inset, padding: 5 }}>
         <Toolbar label="Text formatting">
           <ToggleGroup label="Text style" type="multiple" value={styles} onValueChange={setStyles}>
             {textStyles.map(({ value, label, icon: Icon }) => (
@@ -2186,7 +2248,9 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
   const scrollToPos = (position: ScrollPosition | 'mid') => {
     const stop = scrollStops.find(({ value }) => value === (position === 'mid' ? 'middle' : position));
     const element = viewport.current;
-    if (stop && element) element.scrollTop = (element.scrollHeight - element.clientHeight) * stop.fraction;
+    if (!stop || !element) return false;
+    element.scrollTo({ top: (element.scrollHeight - element.clientHeight) * stop.fraction,
+      behavior: jm.active ? 'smooth' : 'instant' });
   };
   useJuiceAgentNode(id, 'ScrollAreaKit', { progress }, { scrollToPos });
 
@@ -2202,9 +2266,9 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
       <ScrollArea label="Workspace events" viewportRef={viewport} onScrollProgress={(value) => setProgress(Math.round(value * 100))}>
         <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {eventLog.map(([time, message], index) => (
-            <li key={time} style={{ ...row, minHeight: 24, paddingInline: 4, fontSize: 12,
+            <li key={time} style={{ ...row, minHeight: 32, padding: '4px', font: 'var(--juice-type-compact)',
               borderBottom: index < eventLog.length - 1 ? '1px solid var(--juice-w12)' : undefined }}>
-              <time style={{ ...muted, fontFamily: 'var(--juice-font-mono)', fontSize: 10.5 }}>{time}</time>
+              <time style={{ ...muted, fontFamily: 'var(--juice-font-mono)', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{time}</time>
               <span>{message}</span>
             </li>
           ))}
@@ -2213,6 +2277,7 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
       <div role="group" aria-label="Jump to log position" style={{ ...row, gap: 3 }}>
         {scrollStops.map((stop) => (
           <button key={stop.value} type="button" className="j-btn" data-size="sm" data-variant="ghost"
+            aria-pressed={progress === Math.round(stop.fraction * 100)}
             style={{ flex: 1 }} onClick={() => scrollToPos(stop.value)}>{stop.label}</button>
         ))}
       </div>
@@ -2306,12 +2371,12 @@ export function AlertDialogKit({ id = 'alert-dialog-kit' }: KitProps = {}) {
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}>
+      <div style={{ ...between, flexWrap: 'wrap' }}>
         <strong style={caption}>Production API token</strong>
-        <span role="status"><Badge tone={revoked ? 'danger' : 'ok'}>{revoked ? 'Revoked' : 'Active'}</Badge></span>
+        <span role="status" style={{ flex: 'none' }}><Badge tone={revoked ? 'danger' : 'ok'}>{revoked ? 'Revoked' : 'Active'}</Badge></span>
       </div>
-      <div style={{ ...inset, ...between }}>
-        <code style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>sample_{String(sample).padStart(3, '0')}</code>
+      <div style={{ ...inset, ...between, flexWrap: 'wrap' }}>
+        <code style={{ font: 'var(--juice-type-code)', color: 'var(--juice-soft)' }}>sample_{String(sample).padStart(3, '0')}</code>
         <AlertDialog open={open} onOpenChange={(next) => next ? openAlert() : cancelAlert()}
           trigger={revoked ? 'Try a new sample' : 'Revoke token'}
           title={<><ShieldAlert size={17} aria-hidden="true" style={{ color: 'var(--juice-danger)' }} /> Revoke Production API Token?</>}
@@ -2356,7 +2421,7 @@ export function CollapsibleRangeKit({ id = 'collapsible-range-kit' }: KitProps =
         <Label id={`${upperId}-label`} htmlFor={upperId} style={visuallyHidden}>Maximum latency</Label>
         <RangeSlider value={range} onValueChange={setRange} step={5} minStepsBetweenThumbs={2}
           thumbIds={[lowerId, upperId]} thumbLabelIds={[`${lowerId}-label`, `${upperId}-label`]} formatValue={(value) => `${value} milliseconds`} />
-        <div aria-hidden="true" style={{ ...between, ...muted, marginInline: 9, fontSize: 10,
+        <div aria-hidden="true" style={{ ...between, ...muted, marginInline: 9, fontSize: '0.75rem',
           fontFamily: 'var(--juice-font-mono)', fontVariantNumeric: 'tabular-nums' }}>
           <span>0</span><span>50</span><span>100 ms</span>
         </div>

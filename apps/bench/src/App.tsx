@@ -1,417 +1,297 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { IconButton, JuiceProvider, Kbd, useJuice } from '@tokenroll/juice';
-import { Check, Copy, Moon, Search, Sun, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { JuiceProvider, useJuice } from '@tokenroll/juice';
+import { Moon, Sun, Search, Menu, X } from 'lucide-react';
 import { JuiceMark } from './brand-mark.tsx';
-import { resolveComponentView, type ComponentViewTarget } from './component-meta.ts';
-import { ComponentsPage } from './components-page.tsx';
 import { HomePage } from './home-page.tsx';
-import {
-  CommandPaletteModal,
-  DocsPage,
-  resolveDocSection,
-  type DocSectionId,
-  type SitePage,
-} from './site-views.tsx';
+import { accentStyles, getAccentSpec, type Accent } from './palette.ts';
+import { instructions, initialTuning, springFor } from './playground/recipes.ts';
+import { Panel, preloadSearch, type PanelId } from './ui/panel.tsx';
+import { JuiceSwap } from '@tokenroll/juice/motion';
+import { PatternProvider } from './ui/pattern-cache.tsx';
+import { Boundary } from './ui/boundary.tsx';
 
-type RouteState = {
-  page: SitePage;
-  doc: DocSectionId;
-  componentView: ComponentViewTarget;
-};
+const preloadComponents = () => import('./components-page.tsx');
+const preloadPatterns = () => import('./patterns-page.tsx');
+const preloadDocs = () => import('./site-views.tsx');
+const ComponentsRoute = lazy(preloadComponents);
+const PatternsRoute = lazy(preloadPatterns);
+const DocsRoute = lazy(preloadDocs);
 
-const HOME_ROUTE: RouteState = { page: 'home', doc: 'introduction', componentView: 'overview' };
-
-function parseHashRoute(): RouteState {
-  if (typeof window === 'undefined') return HOME_ROUTE;
-  const raw = window.location.hash.replace(/^#\/?/, '');
-  if (!raw) return HOME_ROUTE;
-
-  const [pathPart = '', queryPart = ''] = raw.split('?');
-  const segments = pathPart.split('/').filter(Boolean);
-  const params = new URLSearchParams(queryPart);
-
-  if (segments[0] === 'components') {
-    const slug = segments[1] ? decodeURIComponent(segments[1]) : params.get('inspect');
-    return { page: 'components', doc: 'introduction', componentView: resolveComponentView(slug) };
-  }
-  if (segments[0] === 'docs') {
-    return { page: 'docs', doc: resolveDocSection(segments[1]), componentView: 'overview' };
-  }
-  // Legacy sound studio bookmarks land on the short migration note inside Docs.
-  if (segments[0] === 'sounds') {
-    return { page: 'docs', doc: 'sound-migration', componentView: 'overview' };
-  }
-  return HOME_ROUTE;
+function readPath() {
+  return window.location.hash.replace(/^#\/?/, '');
 }
-
-function formatHashRoute(route: RouteState): string {
-  if (route.page === 'home') return '#/';
-  if (route.page === 'components') {
-    return `#/components/${encodeURIComponent(route.componentView)}`;
-  }
-  return route.doc === 'introduction' ? '#/docs' : `#/docs/${route.doc}`;
-}
-
-function GithubMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M12 .5C5.65.5.5 5.66.5 12.02c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56v-2.02c-3.2.7-3.88-1.38-3.88-1.38-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.41-5.27 5.69.42.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.53 11.53 0 0 0 23.5 12.02C23.5 5.66 18.35.5 12 .5Z" />
-    </svg>
-  );
-}
-
-export type StudioAccentId = 'juice' | 'cobalt' | 'lime' | 'berry';
-
-export type StudioAccentSpec = {
-  id: StudioAccentId;
-  label: string;
-  light: string;
-  dark: string;
-  onSignal: string;
-  inkLight: string;
-  inkDark: string;
-  tintLight: string;
-};
-
-export const STUDIO_ACCENTS: readonly StudioAccentSpec[] = [
-  {
-    id: 'juice',
-    label: 'Juice',
-    light: '#ff5a1f',
-    dark: '#ff6a2e',
-    onSignal: '#0f0f0e',
-    inkLight: '#d23d06',
-    inkDark: '#ff8552',
-    tintLight: '#ffe9df',
-  },
-  {
-    id: 'cobalt',
-    label: 'Cobalt',
-    light: '#3d63ff',
-    dark: '#6484ff',
-    onSignal: '#ffffff',
-    inkLight: '#2445d4',
-    inkDark: '#8aa3ff',
-    tintLight: '#e4ebff',
-  },
-  {
-    id: 'lime',
-    label: 'Lime',
-    light: '#2fbf5b',
-    dark: '#45d472',
-    onSignal: '#0f0f0e',
-    inkLight: '#147a35',
-    inkDark: '#6be392',
-    tintLight: '#dcfbe6',
-  },
-  {
-    id: 'berry',
-    label: 'Berry',
-    light: '#ff3d7a',
-    dark: '#ff6395',
-    onSignal: '#ffffff',
-    inkLight: '#c91e56',
-    inkDark: '#ff88ae',
-    tintLight: '#ffe3ec',
-  },
-];
-
-export function getAccentSpec(id: StudioAccentId): StudioAccentSpec {
-  return STUDIO_ACCENTS.find((a) => a.id === id) ?? STUDIO_ACCENTS[0]!;
-}
-
-type CopyState = 'idle' | 'copied' | 'failed';
-
-function SiteShell() {
+function Shell() {
   const { theme, setTheme } = useJuice();
-  const [route, setRoute] = useState<RouteState>(() => parseHashRoute());
-  const [accent, setAccent] = useState<StudioAccentId>('juice');
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [skillCopy, setSkillCopy] = useState<CopyState>('idle');
-  const skillTimer = useRef<number | null>(null);
-
+  const [path, setPath] = useState(readPath);
+  const [accent, chooseAccent] = useState<Accent>('juice');
+  const [tuning, setTuning] = useState(initialTuning);
+  const [panel, open] = useState<PanelId | null>(null);
+  const [menu, showMenu] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const section = path.split(/[/?]/)[0];
+  const home = section !== 'patterns' && section !== 'components' && section !== 'docs' && section !== 'sounds';
+  const dark = theme === 'dark';
   const spec = getAccentSpec(accent);
-
-  // Keep the overscroll canvas and native form controls in step with the theme.
-  useEffect(() => {
+  const prompt =
+    instructions(theme, accent === 'juice' ? 'citrus orange' : spec.label, tuning) +
+    (accent === 'juice' ? '' : '\n\n' + accentStyles(accent));
+  function toggleTheme() {
+    setTheme(dark ? 'light' : 'dark');
+  }
+  useLayoutEffect(() => {
     const html = document.documentElement;
-    html.style.background = theme === 'dark' ? '#0c0c0b' : '#f6f6f4';
+    html.dataset.theme = theme;
     html.style.colorScheme = theme;
+    try {
+      localStorage.setItem('juice-site:theme', theme);
+    } catch {}
   }, [theme]);
-
-  // Normalize legacy `#/components?inspect=<id>` and alias slugs to the canonical URL.
-  useEffect(() => {
-    if (route.page === 'home') return;
-    const canonical = formatHashRoute(route);
-    if (window.location.hash !== canonical) {
-      window.history.replaceState(null, '', canonical);
-    }
-  }, [route]);
-
-  // Plain `<a href="#/…">` links and Back/Forward both arrive here.
-  useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHashRoute());
-      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  useLayoutEffect(() => {
+    if (home) document.title = 'Juice UI · Tactile components for React and Vue';
+  }, [home]);
+  useLayoutEffect(() => {
+    if (path === 'mail') document.getElementById('mail')?.scrollIntoView({ block: 'start' });
+  }, [path]);
+  useLayoutEffect(() => {
+    if (!menu) return;
+    const nav = navigation.current!;
+    const mobile = window.matchMedia('(max-width: 760px)');
+    const leave = () => showMenu(false);
+    const focus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !nav.contains(event.target) && event.target !== menuButton.current) leave();
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
-
-  // ⌘K / Ctrl+K and "/" open search.
+    // The mobile trigger follows the links in the desktop tab order.
+    nav.querySelector('a')?.focus({ preventScroll: true });
+    document.addEventListener('focusin', focus);
+    mobile.addEventListener('change', leave);
+    return () => {
+      document.removeEventListener('focusin', focus);
+      mobile.removeEventListener('change', leave);
+    };
+  }, [menu]);
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommandOpen((open) => !open);
+    function change(event: HashChangeEvent) {
+      setPath(readPath());
+      open(null);
+      showMenu(false);
+      if (readPath() === 'mail') return;
+      const oldRoute = new URL(event.oldURL).hash.split('?')[0];
+      if (oldRoute && /^#\/(patterns|components)\//.test(oldRoute) && oldRoute === location.hash.split('?')[0]) return;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      main.current?.focus({ preventScroll: true });
+    }
+    function keys(event: KeyboardEvent) {
+      if (event.isComposing || event.defaultPrevented) return;
+      const nav = navigation.current;
+      if (menu && nav && event.target instanceof HTMLElement && nav.contains(event.target) &&
+          !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey &&
+          ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const links = Array.from(nav.querySelectorAll<HTMLElement>('a, button'));
+        const next = links.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+        const index = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1 : (next + links.length) % links.length;
+        links[index]?.focus();
         return;
       }
-      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !commandOpen) {
-        const target = e.target as HTMLElement | null;
-        const tag = target?.tagName;
-        const editable =
-          tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
-        if (!editable) {
-          e.preventDefault();
-          setCommandOpen(true);
-        }
+      if (event.repeat) return;
+      const backFromMenu = event.key === 'Tab' && event.shiftKey && event.target === navigation.current?.firstElementChild;
+      if (menu && (event.key === 'Escape' || backFromMenu)) {
+        event.preventDefault();
+        showMenu(false);
+        menuButton.current?.focus();
+        return;
       }
+      if (document.querySelector('[aria-modal=true],dialog[open]') && !panel) return;
+      const target = event.target;
+      const editable =
+        target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'));
+      const shortcut = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+      const slash = event.key === '/' && !editable && !event.altKey && !event.metaKey && !event.ctrlKey;
+      if (shortcut || slash) {
+        event.preventDefault();
+        if (menu) menuButton.current?.focus({ preventScroll: true });
+        showMenu(false);
+        open((current) => (current === 'search' ? null : 'search'));
+      }
+    }
+    function dismiss(e: PointerEvent) {
+      if (e.target instanceof Element && !e.target.closest('.mast')) showMenu(false);
+    }
+    window.addEventListener('hashchange', change);
+    window.addEventListener('keydown', keys);
+    window.addEventListener('pointerdown', dismiss);
+    return () => {
+      window.removeEventListener('hashchange', change);
+      window.removeEventListener('keydown', keys);
+      window.removeEventListener('pointerdown', dismiss);
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [commandOpen]);
-
-  useEffect(
-    () => () => {
-      if (skillTimer.current) window.clearTimeout(skillTimer.current);
-    },
-    [],
-  );
-
-  const commitRoute = useCallback((next: RouteState) => {
-    setRoute(next);
-    const nextHash = formatHashRoute(next);
-    if (!(next.page === 'home' && !window.location.hash) && window.location.hash !== nextHash) {
-      window.history.pushState(null, '', nextHash);
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, []);
-
-  const navigatePage = useCallback(
-    (page: SitePage) => {
-      commitRoute({ page, doc: 'introduction', componentView: 'overview' });
-    },
-    [commitRoute],
-  );
-
-  const navigateDoc = useCallback(
-    (docId?: string) => {
-      commitRoute({ page: 'docs', doc: resolveDocSection(docId), componentView: 'overview' });
-    },
-    [commitRoute],
-  );
-
-  const navigateToComponent = useCallback(
-    (targetId: ComponentViewTarget) => {
-      commitRoute({
-        page: 'components',
-        doc: 'introduction',
-        componentView: resolveComponentView(targetId),
-      });
-    },
-    [commitRoute],
-  );
-
-  const copyFooterSkill = async () => {
-    let next: CopyState = 'copied';
-    try {
-      await navigator.clipboard.writeText('npx skills add TokenRollAI/juice');
-    } catch {
-      next = 'failed';
-    }
-    setSkillCopy(next);
-    if (skillTimer.current) window.clearTimeout(skillTimer.current);
-    skillTimer.current = window.setTimeout(() => setSkillCopy('idle'), 1800);
-  };
-
-  const navItems: ReadonlyArray<{ id: Exclude<SitePage, 'home'>; label: string; href: string }> = [
-    { id: 'components', label: 'Components', href: '#/components/overview' },
-    { id: 'docs', label: 'Docs', href: '#/docs' },
-  ];
-
-  const isDark = theme === 'dark';
+  }, [menu, panel]);
 
   return (
     <div
       className="site-shell"
+      data-juice-press-scope=""
       data-accent={accent}
-      style={{
-        ['--site-acc-light' as string]: spec.light,
-        ['--site-acc-dark' as string]: spec.dark,
-        ['--site-acc-on' as string]: spec.onSignal,
-        ['--site-acc-ink-light' as string]: spec.inkLight,
-        ['--site-acc-ink-dark' as string]: spec.inkDark,
-        ['--site-acc-tint-light' as string]: spec.tintLight,
-      }}
+      data-section={home ? 'home' : 'library'}
+      style={
+        {
+          '--site-acc-light': spec.light,
+          '--site-acc-dark': spec.dark,
+          '--site-acc-on': spec.onSignal,
+          '--site-acc-on-dark': spec.onSignalDark ?? spec.onSignal,
+          '--site-acc-ink-light': spec.inkLight,
+          '--site-acc-ink-dark': spec.inkDark,
+          '--site-acc-tint-light': spec.tintLight,
+        } as CSSProperties
+      }
     >
-      <a href="#main-content" className="site-skip-link">
+      <a
+        href="#main-content"
+        className="site-skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+      >
         Skip to content
       </a>
-
-      <header className="site-navbar">
-        <div className="site-navbar-inner">
-          <div className="site-navbar-left">
-            <a href="#/" className="site-brand" aria-label="Juice UI home">
-              <JuiceMark size={24} className="site-brand-svg" />
-              <span className="site-brand-word">Juice</span>
-              <span className="site-brand-ver">0.5</span>
-            </a>
-
-            <nav className="site-nav-links" aria-label="Main navigation">
-              {navItems.map((item) => {
-                const active = route.page === item.id;
-                return (
-                  <a
-                    key={item.id}
-                    href={item.href}
-                    className="site-nav-link"
-                    data-text={item.label}
-                    data-active={active ? 'true' : undefined}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    {item.label}
-                  </a>
-                );
-              })}
-            </nav>
-          </div>
-
-          <div className="site-navbar-right">
-            <button
-              type="button"
-              className="site-search-trigger"
-              onClick={() => setCommandOpen(true)}
-              aria-label="Search components and docs"
-              aria-keyshortcuts="Meta+K Control+K"
-            >
-              <span className="site-search-trigger-left">
-                <Search size={14} aria-hidden="true" />
-                <span className="site-search-trigger-text">Search</span>
-              </span>
-              <Kbd>⌘K</Kbd>
-            </button>
-
+      <header className="mast">
+        <div className="page row">
+          <a className="logo" aria-label="Juice UI home" href="#/" onClick={() => showMenu(false)}>
+            <JuiceMark />
+            Juice UI
+          </a>
+          <nav ref={navigation} id="nav" aria-label="Main navigation" data-open={menu} onClick={() => {
+            if (menu) menuButton.current?.focus({ preventScroll: true });
+            showMenu(false);
+          }}>
             <a
+              href="#/components/overview"
+              aria-current={section === 'components' ? 'page' : undefined}
+              onPointerEnter={() => void preloadComponents().catch(() => {})}
+            >
+              Components
+            </a>
+            <a
+              href="#/patterns/reading"
+              aria-current={section === 'patterns' ? 'page' : undefined}
+              onPointerEnter={() => void preloadPatterns().catch(() => {})}
+            >
+              Patterns
+            </a>
+            <a
+              href="#/docs"
+              aria-current={section === 'docs' ? 'page' : undefined}
+              onPointerEnter={() => void preloadDocs().catch(() => {})}
+            >
+              Docs
+            </a>
+            <button onClick={() => open('ai')}>For AI</button>
+          </nav>
+          <div className="tools row">
+            <button
+              className="search"
+              onPointerEnter={() => void preloadSearch().catch(() => {})}
+              aria-keyshortcuts="Meta+k Control+k"
+              onClick={() => {
+                open('search');
+                showMenu(false);
+              }}
+            >
+              <Search size={16} />
+              <span>Search components</span>
+              <kbd aria-hidden="true">⌘ K</kbd>
+            </button>
+            <a
+              className="icon"
               href="https://github.com/TokenRollAI/juice"
               target="_blank"
               rel="noreferrer"
-              className="site-github-icon"
               aria-label="Juice on GitHub"
             >
-              <GithubMark />
+              <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+                <path d="M12 .5C5.65.5.5 5.66.5 12.02c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56v-2.02c-3.2.7-3.88-1.38-3.88-1.38-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a10.96 10.96 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.12 3.05a4.45 4.45 0 0 1 1.19 3.1c0 4.43-2.7 5.4-5.26 5.69.42.36.78 1.06.78 2.14v3.16c0 .31.21.67.79.56 4.58-1.53 7.87-5.84 7.87-10.93C23.5 5.66 18.35.5 12 .5Z" />
+              </svg>
             </a>
-
-            <IconButton
-              label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-              variant="ghost"
-              size="sm"
-              className="site-nav-icon-btn"
-              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            <button className="icon" aria-label={dark ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>
+              <JuiceSwap state={theme}>{dark ? <Sun size={20} /> : <Moon size={19} />}</JuiceSwap>
+            </button>
+            <button
+              className="icon compact"
+              aria-label="Menu"
+              aria-expanded={menu}
+              aria-controls="nav"
+              ref={menuButton}
+              onClick={() => showMenu(!menu)}
             >
-              {isDark ? <Sun size={16} /> : <Moon size={16} />}
-            </IconButton>
+              <JuiceSwap state={String(menu)}>{menu ? <X /> : <Menu />}</JuiceSwap>
+            </button>
           </div>
         </div>
       </header>
-
-      <main id="main-content" className="site-main" tabIndex={-1}>
-        {route.page === 'home' && (
-          <HomePage
-            accent={accent}
-            onSelectAccent={setAccent}
-            onBrowseComponents={() => navigateToComponent('overview')}
-            onInspectBlock={navigateToComponent}
-          />
-        )}
-
-        {route.page === 'components' && (
-          <ComponentsPage
-            activeView={route.componentView}
-            onSelectView={navigateToComponent}
-            commandOpen={commandOpen}
-            onOpenSearch={() => setCommandOpen(true)}
-          />
-        )}
-
-        {route.page === 'docs' && (
-          <DocsPage
-            activeDoc={route.doc}
-            onSelectDoc={(doc) => navigateDoc(doc)}
-            onJumpToBlock={navigateToComponent}
-          />
+      <main className="site-main" tabIndex={-1} id="main-content" ref={main}>
+        {home ? (
+          <HomePage tuning={tuning} accent={accent} onTune={setTuning} prompt={prompt} open={open} />
+        ) : (
+          <Boundary key={section}>
+            <Suspense
+              fallback={
+                <div className="site-loading" role="status">
+                  Loading {section}…
+                </div>
+              }
+            >
+              {section === 'components' ? (
+                <ComponentsRoute path={path} prompt={prompt} search={() => open('search')} />
+              ) : section === 'patterns' ? (
+                <PatternsRoute path={path} prompt={prompt} />
+              ) : (
+                <DocsRoute path={path} accent={accent} chooseAccent={chooseAccent} />
+              )}
+            </Suspense>
+          </Boundary>
         )}
       </main>
-
-      <footer className="site-footer">
-        <div className="site-footer-inner">
-          <div className="site-footer-left">Juice UI by TokenRollAI · MIT License</div>
-
-          <div className="site-footer-right">
-            <a className="site-footer-link" href="#/components/overview">
-              Components
-            </a>
-            <a className="site-footer-link" href="#/docs">
-              Docs
-            </a>
-            <a
-              href="https://github.com/TokenRollAI/juice"
-              target="_blank"
-              rel="noreferrer"
-              className="site-footer-link"
-            >
-              GitHub
-            </a>
-            <button
-              type="button"
-              className="site-footer-skill"
-              data-copied={skillCopy === 'copied' ? 'true' : undefined}
-              data-failed={skillCopy === 'failed' ? 'true' : undefined}
-              onClick={copyFooterSkill}
-              aria-label="Copy agent skill install command"
-            >
-              <code>npx skills add TokenRollAI/juice</code>
-              <span className="site-footer-skill-icon" aria-hidden="true">
-                {skillCopy === 'copied' ? (
-                  <Check size={12} />
-                ) : skillCopy === 'failed' ? (
-                  <X size={12} />
-                ) : (
-                  <Copy size={12} />
-                )}
-              </span>
-              <span className="j-sr-only" role="status">
-                {skillCopy === 'copied' ? 'Copied' : skillCopy === 'failed' ? 'Copy failed' : ''}
-              </span>
-            </button>
-          </div>
-        </div>
+      <footer className="row page site-end">
+        <span>Juice UI by TokenRollAI</span>
+        <a
+          href="#main-content"
+          onClick={(event) => {
+            event.preventDefault();
+            window.scrollTo({
+              top: 0,
+              behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+            });
+            main.current?.focus({ preventScroll: true });
+          }}
+        >
+          Back to top ↑
+        </a>
       </footer>
-
-      <CommandPaletteModal
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        onNavigatePage={navigatePage}
-        onNavigateDoc={(doc) => navigateDoc(doc)}
-        onJumpToBlock={navigateToComponent}
-      />
+      <AnimatePresence initial={false}>
+        {panel && (
+          <Panel
+            panel={panel}
+            close={() => open(null)}
+            prompt={prompt}
+            spring={springFor(tuning)}
+            toggleTheme={toggleTheme}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
 export function App() {
   return (
-    <JuiceProvider defaultTheme="light" defaultFill="slab" defaultSound={false} defaultAnimate>
-      <SiteShell />
+    <JuiceProvider defaultTheme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}>
+      <PatternProvider>
+        <Shell />
+      </PatternProvider>
     </JuiceProvider>
   );
 }

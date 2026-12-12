@@ -1,0 +1,143 @@
+[
+  {
+    "id": "reading",
+    "keywords": [
+      "article",
+      "documentation",
+      "guide",
+      "typography",
+      "table of contents",
+      "bookmark",
+      "阅读",
+      "正文",
+      "页内导航"
+    ],
+    "registry": "reading"
+  },
+  {
+    "id": "library",
+    "keywords": [
+      "articles",
+      "data table",
+      "bulk actions",
+      "selection",
+      "filter",
+      "dashboard",
+      "内容管理",
+      "表格",
+      "批量"
+    ],
+    "registry": "resource-table"
+  },
+  {
+    "id": "settings",
+    "keywords": [
+      "form",
+      "validation",
+      "error recovery",
+      "preferences",
+      "undo",
+      "draft",
+      "设置",
+      "表单",
+      "纠错"
+    ],
+    "registry": "settings"
+  },
+  {
+    "id": "review",
+    "keywords": [
+      "AI",
+      "approval",
+      "diff",
+      "suggestions",
+      "agent",
+      "confirm",
+      "撤销",
+      "审核",
+      "比对"
+    ],
+    "registry": "change-review"
+  },
+  {
+    "id": "inbox",
+    "registry": "notification-center",
+    "keywords": [
+      "notification",
+      "inbox",
+      "bell",
+      "badge",
+      "unread",
+      "undo",
+      "通知",
+      "消息",
+      "未读"
+    ]
+  },
+  {
+    "id": "delight",
+    "registry": "release-actions",
+    "keywords": [
+      "hold",
+      "reaction",
+      "button",
+      "release",
+      "download",
+      "export",
+      "cancel",
+      "长按",
+      "按压",
+      "表情",
+      "导出"
+    ]
+  },
+  {
+    "id": "agent",
+    "registry": "agent-run",
+    "keywords": [
+      "agent run",
+      "timeline",
+      "checkpoint",
+      "retry",
+      "evidence",
+      "restore",
+      "检查点",
+      "运行",
+      "恢复",
+      "重试"
+    ]
+  },
+  {
+    "id": "workspace",
+    "registry": "analytics",
+    "keywords": [
+      "metrics",
+      "trend",
+      "dashboard",
+      "comparison",
+      "time series",
+      "复核",
+      "数据分析",
+      "趋势图",
+      "指标"
+    ]
+  },
+  {
+    "id": "briefing",
+    "keywords": [
+      "recap",
+      "reminder",
+      "replay",
+      "calendar file",
+      "stream",
+      "quick actions",
+      "wheel",
+      "周报",
+      "滚轮",
+      "提醒",
+      "流式输出",
+      "简报"
+    ],
+    "registry": "weekly-briefing"
+  }
+]

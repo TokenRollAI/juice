@@ -1,0 +1,252 @@
+.j-review {
+  container-type: inline-size;
+  --j-review-columns: minmax(9rem, 1fr) minmax(0, 1.25fr) minmax(0, 1.25fr);
+  font: var(--juice-type-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--fill-on);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.j-review .j-review-head,
+.j-review-row {
+  display: grid;
+  grid-template-columns: var(--j-review-columns);
+  column-gap: clamp(12px, 3cqi, 32px);
+  align-items: start;
+  padding: 14px 0;
+  text-align: start;
+}
+.j-review .j-review-head {
+  padding-block: 0 10px;
+  font: var(--juice-type-caption);
+  font-weight: 540;
+  color: var(--juice-mute);
+}
+.j-review-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.j-review-row {
+  border-top: 1px solid var(--juice-edge);
+  font-size: .9375rem;
+  transition: var(--juice-paint);
+}
+.j-review-choice {
+  display: flex;
+  align-items: center;
+}
+.j-review-choice .j-toggle-label {
+  min-height: var(--juice-target-min);
+  font: var(--juice-type-item);
+  letter-spacing: var(--juice-tracking-item);
+  font-variant-numeric: tabular-nums;
+  align-items: center;
+}
+.j-review-comparison {
+  display: contents;
+}
+.j-review-old,
+.j-review-new {
+  min-width: 0;
+  font-weight: 500;
+  line-height: 1.5;
+  padding-block: 4px;
+  transition: var(--juice-paint);
+}
+.j-review-old,
+.j-review-row[data-chosen='false'] .j-review-new {
+  color: var(--juice-mute);
+}
+.j-review-old > span:first-child,
+.j-review-new > span:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.j-review-new {
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+  border-radius: var(--juice-r-sm);
+  color: var(--fill-on);
+}
+.j-review-row[data-chosen='true'] .j-review-new {
+  background-color: var(--juice-w6);
+}
+.j-review[data-status='applied'] .j-review-row[data-chosen='true'] .j-review-new {
+  color: var(--juice-ok-ink);
+  background-color: var(--juice-ok-tint);
+}
+.j-review-note {
+  grid-column: 2/-1;
+  color: var(--juice-mute);
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  padding-top: 6px;
+}
+.j-review-error {
+  margin: 8px 0;
+  color: var(--juice-danger-ink);
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+}
+.j-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--juice-space-12);
+  min-height: var(--juice-row-height);
+  border-top: 1px solid var(--juice-edge);
+  padding-top: var(--juice-space-16);
+}
+.j-review-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--juice-soft);
+  font: var(--juice-type-compact);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.j-review-footer .j-btn:disabled:not([aria-busy='true']) {
+  opacity: 1;
+  color: var(--juice-mute);
+  background: var(--juice-w6);
+  box-shadow: none;
+}
+.j-review[data-status='applied'] .j-review-summary {
+  color: var(--juice-ok-ink);
+}
+@container (max-width: 34rem) {
+  .j-review .j-review-head {
+    display: none;
+  }
+  .j-review-row {
+    grid-template-columns: minmax(0, 1fr);
+    font-size: .875rem;
+    gap: 8px;
+  }
+  .j-review-comparison {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+  }
+  .j-review-old,
+  .j-review-new {
+    display: grid;
+    grid-template-columns: minmax(4.625rem, 26%) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .j-review-old > span:first-child,
+  .j-review-new > span:first-child {
+    position: static;
+    clip-path: none;
+    white-space: normal;
+    width: auto;
+    height: auto;
+    font: var(--juice-type-caption);
+    color: var(--juice-mute);
+    padding-top: 1px;
+  }
+  .j-review-note {
+    grid-column: auto;
+  }
+}
+@container (width < 16rem) {
+  .j-review-old,
+  .j-review-new {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}
+
+.j-review-summary,
+.j-review-error {
+  transition:
+    var(--juice-paint),
+    translate var(--juice-swap);
+}
+@starting-style {
+  .j-review-error {
+    translate: 0 calc(-1 * var(--juice-lift));
+  }
+}
+
+/* Show which value the article would keep, even for unchecked suggestions. */
+.j-review-example > p {
+  margin: 8px 0 24px;
+  color: var(--juice-soft);
+  text-wrap: pretty;
+}
+.j-review-example .j-review-old {
+  margin-inline-start: -8px;
+  padding-inline: 8px;
+  border-radius: var(--juice-r-sm);
+}
+.j-review-example [data-status='pending'] [data-chosen='false'] .j-review-old {
+  background-color: var(--juice-w6);
+  color: var(--fill-on);
+}
+.j-review-example [data-status='pending'] [data-chosen='true'] .j-review-note {
+  color: var(--juice-warn-ink);
+}
+.j-review-example [data-status='applied'] .j-checkbox[aria-checked='true'] {
+  opacity: 1;
+  color: var(--juice-ok-ink);
+  background: var(--juice-ok-tint);
+}
+.j-review-example .j-review-footer .j-btn {
+  min-block-size: max(40px, var(--juice-control-height));
+  min-inline-size: min(8rem, 100%);
+  font-size: 0.875rem;
+}
+/* Keep the action in place when a multi-line suggestion becomes “Unchanged”. */
+@container (width < 24.75rem) or (34rem < width < 56.5rem) {
+  .j-review-example [data-field='summary'] .j-review-new {
+    box-sizing: border-box;
+    min-block-size: calc(2lh + 8px);
+    align-content: center;
+  }
+}
+@container (max-width: 34rem) {
+  .j-review-example > p {
+    font-size: .9375rem;
+    margin-block-end: 16px;
+  }
+  .j-review-example .j-review-row {
+    padding-block: 8px 12px;
+    gap: 4px;
+  }
+  .j-review-example .j-review-choice .j-toggle-label {
+    inline-size: 100%;
+    min-block-size: 44px;
+  }
+}
+@container (width < 24rem) {
+  .j-review-example > p { min-block-size: 2lh; }
+}
+@container (width < 19rem) {
+  .j-review-example .j-review-footer .j-btn {
+    inline-size: 100%;
+  }
+}
+@container (width < 16rem) {
+  .j-review-example [data-field='summary'] .j-review-new {
+    grid-template-rows: auto minmax(2lh, auto);
+  }
+}
+@container (width < 14rem) {
+  .j-review-example > p { min-block-size: 3lh; }
+}
+@container (width < 13.25rem) {
+  /* Keep the two-line audience warning's place for its shorter confirmation. */
+  .j-review-example .j-review-note {
+    box-sizing: border-box;
+    min-block-size: calc(2lh + 6px);
+  }
+}

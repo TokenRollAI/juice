@@ -9,27 +9,31 @@ import {
   AnimatePresence,
   LayoutGroup,
   MotionConfig,
+  useIsPresent,
   useMotionValue,
   useSpring,
   type HTMLMotionProps,
   type Transition,
 } from 'motion/react';
 import {
+  JUICE_EASE,
   JUICE_SPRINGS,
   chainEvent,
   useJuice,
   useJuicePress,
   useJuiceMotion,
   useIsomorphicLayoutEffect,
+  type JuiceSpring,
   type JuiceSpringPreset,
 } from './behaviors.tsx';
-import { BUILT_IN_MOTION_ADAPTER as motion, InheritSystemMotion, useHostMotionReduced } from './motion-runtime.tsx';
+import { BUILT_IN_MOTION_ADAPTER as motion, JuiceMotionBoundary, useHostMotionReduced } from './motion-runtime.tsx';
 import type { JuiceSoundName } from './sound.ts';
 
 export type JuiceButtonVariant = 'primary' | 'signal' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'link';
 export type JuiceButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
 
 export { JUICE_SPRINGS, type JuiceSpringPreset };
+export { resolveJuiceSpring, type JuiceSpring, type JuiceSpringOptions } from './behaviors.tsx';
 
 /** Ready-made Motion variants calibrated to Juice DESIGN.md physics. */
 export const JUICE_VARIANTS = {
@@ -78,15 +82,15 @@ export function JuiceMotionProvider({
 }: JuiceMotionProviderProps) {
   const { animate } = useJuice();
   const hostReduced = useHostMotionReduced();
-  const policy = !animate || (reducedMotion && hostReduced === 'always') ? 'always' : reducedMotion;
+  const policy = !animate || hostReduced === 'always' ? 'always' : reducedMotion ?? 'user';
   return (
     <MotionConfig
       {...(policy && { reducedMotion: policy })}
       {...(!animate ? { transition: JUICE_SPRINGS.instant } : transition && { transition })}
     >
-      <InheritSystemMotion enabled={!policy && !hostReduced}>
+      <JuiceMotionBoundary>
         <LayoutGroup id={layoutGroupId}>{children}</LayoutGroup>
-      </InheritSystemMotion>
+      </JuiceMotionBoundary>
     </MotionConfig>
   );
 }
@@ -100,7 +104,7 @@ export type JuiceSpringButtonProps = Omit<HTMLMotionProps<'button'>, 'children'>
   /** Procedural Web Audio voice played on pointer down, or `false` to silence. */
   sound?: JuiceSoundName | false;
   /** Spring preset for hover/press rebound. */
-  spring?: JuiceSpringPreset;
+  spring?: JuiceSpringPreset | JuiceSpring;
   /** Tactile press compression scale (default `0.965`). */
   pressScale?: number;
 };
@@ -116,11 +120,12 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
       size = 'md',
       unstyled = false,
       sound = false,
-      spring = 'snappy',
+      spring = 'bouncy',
       pressScale = 0.965,
       disabled,
       className,
       children,
+      onClickCapture,
       onPointerDown,
       onPointerUp,
       onPointerLeave,
@@ -132,8 +137,14 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
     },
     ref,
   ) {
-    const canAnimate = useJuiceMotion().active && !disabled;
-    const { pressProps } = useJuicePress({ sound, disabled });
+    const jm = useJuiceMotion();
+    const { pressProps, contact } = useJuicePress({ sound, disabled });
+    const down = jm.active && contact && spring !== 'instant';
+    const motionProps = {
+      initial: false as const,
+      animate: { scale: down ? pressScale : 1, y: down ? 1 : 0 },
+      transition: down ? { duration: 0.064, ease: JUICE_EASE } : jm.spring(spring),
+    };
 
     return (
       <motion.button
@@ -143,10 +154,12 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
         className={clsx(!unstyled && 'j-btn', className)}
         data-variant={unstyled ? undefined : variant}
         data-size={unstyled ? undefined : size}
-        data-motion-press={canAnimate || undefined}
+        data-motion-press="true"
+        data-animate={jm.active ? undefined : 'off'}
+        data-juice-pressable=""
         data-pressed={pressProps['data-pressed']}
-        whileTap={canAnimate ? { scale: pressScale, y: 0.5 } : undefined}
-        transition={canAnimate ? JUICE_SPRINGS[spring] : JUICE_SPRINGS.instant}
+        transition={jm.spring(spring)}
+        onClickCapture={chainEvent(onClickCapture, pressProps.onClickCapture)}
         onPointerDown={chainEvent(onPointerDown as any, pressProps.onPointerDown as any)}
         onPointerUp={chainEvent(onPointerUp as any, pressProps.onPointerUp as any)}
         onPointerLeave={chainEvent(onPointerLeave as any, pressProps.onPointerLeave as any)}
@@ -156,7 +169,13 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
         onBlur={chainEvent(onBlur as any, pressProps.onBlur as any)}
         {...rest}
       >
-        {children}
+        <motion.span
+          className={unstyled ? undefined : 'j-btn-content'}
+          style={unstyled ? { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 'inherit' } : undefined}
+          {...motionProps}
+        >
+          {children}
+        </motion.span>
       </motion.button>
     );
   },
@@ -180,13 +199,13 @@ export function JuiceMorphPill({
   style,
   spring = 'tactile',
 }: JuiceMorphPillProps) {
-  const canAnimate = useJuiceMotion().active;
+  const jm = useJuiceMotion();
 
   return (
     <motion.span
       aria-hidden="true"
-      layoutId={canAnimate ? layoutId : undefined}
-      transition={canAnimate ? JUICE_SPRINGS[spring] : JUICE_SPRINGS.instant}
+      layoutId={jm.active ? layoutId : undefined}
+      transition={jm.spring(spring, { bounded: true })}
       className={clsx('j-morph-pill', className)}
       style={{
         position: 'absolute',
@@ -196,6 +215,48 @@ export function JuiceMorphPill({
         ...style,
       }}
     />
+  );
+}
+
+export type JuiceSwapProps = {
+  /** Identifies a non-interactive visual state, e.g. a status or icon. */
+  state: string | number;
+  children: ReactNode;
+  className?: string;
+};
+
+function SwapItem({ children }: { children: ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <motion.span
+      aria-hidden={!present || undefined}
+      initial={{ opacity: 0, y: 2 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -2, transition: { duration: 0.068, ease: JUICE_EASE } }}
+      transition={{ duration: 0.135, delay: 0.02, ease: JUICE_EASE }}
+      style={{ gridArea: '1/1', display: 'inline-flex', alignItems: 'center', gap: 'inherit' }}
+    >
+      {children}
+    </motion.span>
+  );
+}
+
+/** Expose the new state immediately, then let the old glyphs clear before the new ones settle. */
+export function JuiceSwap({ state, children, className }: JuiceSwapProps) {
+  const { active } = useJuiceMotion();
+  return (
+    <span
+      className={clsx('j-swap', className)}
+      style={{ display: 'inline-grid', placeItems: 'center', verticalAlign: 'middle', gap: 'inherit' }}
+    >
+      {active ? (
+        <AnimatePresence initial={false}>
+          <SwapItem key={state}>{children}</SwapItem>
+        </AnimatePresence>
+      ) : (
+        <span key={state} style={{ gridArea: '1/1', display: 'inline-flex', alignItems: 'center', gap: 'inherit' }}>{children}</span>
+      )}
+    </span>
   );
 }
 
