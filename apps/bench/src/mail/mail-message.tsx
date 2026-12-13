@@ -78,14 +78,14 @@ export function MailReader({
   item,
   dispatch,
   back,
-  phone,
+  singlePane,
   previous,
   next,
   reply,
   replies,
   spring,
 }: MessageProps & {
-  phone: boolean;
+  singlePane: boolean;
   previous?: () => void;
   next?: () => void;
   reply: () => void;
@@ -114,7 +114,7 @@ export function MailReader({
   return (
     <article className="mail-reader" aria-labelledby={subjectId}>
       <div className="mail-toolbar">
-        {phone && (
+        {singlePane && (
           <IconButton className="mail-back" variant="ghost" label="Back to list" onClick={back}>
             <ChevronLeft size={20} />
           </IconButton>
@@ -159,7 +159,7 @@ export function MailReader({
             <Star size={18} />
           </m.span>
         </IconButton>
-        {!phone && (
+        {!singlePane && (
           <>
             <IconButton
               className="mail-prev"

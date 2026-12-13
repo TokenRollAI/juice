@@ -37,7 +37,7 @@ import {
   useScrubDrag,
 } from './behaviors.tsx';
 import { Button, IconButton, type ButtonVariant } from './button.tsx';
-import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
+import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch, Tag } from './components.tsx';
 import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 import { JuicePortal } from './components-composable.tsx';
 import { inertValue } from './react-compat.ts';
@@ -163,6 +163,7 @@ export const TextField = /* @__PURE__ */ forwardRef<HTMLInputElement, TextFieldP
         {suffix}
         {clearable && value && !disabled && !readOnly && (
           <IconButton
+            className="j-input-clear"
             label={clearLabel ?? `Clear ${label ?? rest['aria-label'] ?? 'input'}`}
             variant="ghost"
             size="xs"
@@ -171,7 +172,7 @@ export const TextField = /* @__PURE__ */ forwardRef<HTMLInputElement, TextFieldP
               inputRef.current?.focus();
             }}
           >
-            <X size={13} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
           </IconButton>
         )}
       </div>
@@ -1581,7 +1582,6 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
   function removeTag(tag: string) {
     if (!tags.includes(tag)) return;
     setTags((current) => current.filter((item) => item !== tag));
-    playSound('tap');
   }
 
   function finishEditing() {
@@ -1612,15 +1612,17 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
       <div className="j-ai-surface">
         <div role="group" aria-label="Tags" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
           {tags.map((tag) => (
-            <Badge key={tag} style={{ height: 'auto', minHeight: 26, maxWidth: '100%', boxSizing: 'border-box', paddingRight: 2, background: 'var(--fill-slab)' }}>
-              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{tag}</span>
-              <IconButton label={`Remove ${tag} tag`} size="xs" variant="ghost" onClick={() => {
+            <Tag
+              key={tag}
+              style={{ background: 'var(--fill-slab)' }}
+              removeLabel={`Remove ${tag} tag`}
+              onRemove={() => {
                 removeTag(tag);
                 (editing ? tagInputRef.current : addButtonRef.current)?.focus();
-              }}>
-                <X size={11} aria-hidden="true" />
-              </IconButton>
-            </Badge>
+              }}
+            >
+              {tag}
+            </Tag>
           ))}
           <Button
             ref={addButtonRef}

@@ -138,27 +138,21 @@ html:has(.drawer[open]) {
   gap: 18px;
   height: 100%;
 }
-.filter {
-  padding: 0 15px;
-  min-height: 49px;
+.finder .filter .j-input-box {
+  padding-inline-start: 15px;
+  min-height: max(49px, var(--juice-control-height));
   border-radius: 14px;
   color: var(--muted);
-  border: 1px solid var(--line);
   gap: 10px;
 }
-.filter:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+.finder .filter .j-input-box:not(:focus-within) {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
-.drawer .filter input,
-.drawer .filter input:focus-visible {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
+.finder .filter .j-input-el {
   color: var(--ink);
-  outline: 0;
   font: var(--juice-type-body);
+  font-size: max(1rem, var(--juice-field-size));
 }
 #choices {
   overflow: auto;
@@ -228,7 +222,6 @@ html:has(.drawer[open]) {
 .drawer,
 .snippet,
 .snippet > .row,
-.filter,
 .clip,
 .sheet-head,
 #choices [role='option'] {

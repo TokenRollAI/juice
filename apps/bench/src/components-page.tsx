@@ -4,7 +4,7 @@ import { usePageTitle } from './library.tsx';
 import BlockView from './block-view.tsx';
 import './library.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { JuiceProvider, SegmentedControl, useJuice } from '@tokenroll/juice';
+import { JuiceProvider, SegmentedControl, TextField, useJuice } from '@tokenroll/juice';
 import { Boundary } from './ui/boundary.tsx';
 import { AnimatePresence, useInView } from 'motion/react';
 import { Drawer } from './ui/panel.tsx';
@@ -21,7 +21,6 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   COMPONENT_COUNT,
@@ -413,30 +412,19 @@ export function ComponentsPage({
     return (
       <>
         <div className="site-comp-sidebar-top">
-          <div className="site-comp-filter-box">
-            <Search size={14} className="site-comp-filter-icon" aria-hidden="true" />
-            <input
-              type="text"
-              className="site-comp-filter-input"
-              value={sidebarQuery}
-              onChange={(e) => {
-                setSidebarQuery(e.target.value);
-                setOverviewPillar('all');
-              }}
-              placeholder={`Filter ${COMPONENT_COUNT} components`}
-              aria-label="Filter components"
-            />
-            {sidebarQuery && (
-              <button
-                type="button"
-                className="site-comp-filter-clear"
-                onClick={() => setSidebarQuery('')}
-                aria-label="Clear filter"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
+          <TextField
+            wrapperClassName="site-comp-filter-box"
+            prefix={<Search size={14} aria-hidden="true" />}
+            value={sidebarQuery}
+            onChange={(query) => {
+              setSidebarQuery(query);
+              setOverviewPillar('all');
+            }}
+            placeholder={`Filter ${COMPONENT_COUNT} components`}
+            aria-label="Filter components"
+            clearable
+            clearLabel="Clear filter"
+          />
         </div>
 
         <div className="site-comp-sidebar-scroll">

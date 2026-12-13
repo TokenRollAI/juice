@@ -360,14 +360,14 @@ const TextControl = /* @__PURE__ */ defineComponent({
               {
                 variant: 'ghost',
                 size: 'icon-xs',
-                class: 'j-icon-btn',
+                class: 'j-icon-btn j-input-clear',
                 'aria-label': props.clearLabel ?? 'Clear ' + (props.label ?? attrs['aria-label'] ?? 'input'),
                 onClick: () => {
                   value.value = '';
                   focus();
                 },
               },
-              () => icon([h('path', { d: 'M6 6l12 12M6 18 18 6' })], 13),
+              () => icon([h('path', { d: 'M6 6l12 12M6 18 18 6' })], 16),
             ),
         ]),
         props.hint && h('div', { id: hint, class: 'j-field-hint' }, props.hint),

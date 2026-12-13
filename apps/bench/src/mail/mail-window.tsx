@@ -197,20 +197,23 @@ function MailTransition({
 
 export default function MailWindow({
   device,
+  compact,
   state,
   dispatch,
   spring,
 }: {
   device: Device;
+  compact: boolean;
   state: Mailbox;
   dispatch: Dispatch<MailAction>;
   spring: JuiceSpring;
 }) {
   const phone = device === 'phone';
+  const singlePane = phone || compact;
   const { items, notice } = state;
   const { folder, selected, editing, query, unread } = state[device];
   const rows = visibleMail(items, state[device]);
-  const current = rows.find((m) => m.id === selected) ?? (!phone && folder !== 'Drafts' ? rows[0] : undefined);
+  const current = rows.find((m) => m.id === selected) ?? (!singlePane && folder !== 'Drafts' ? rows[0] : undefined);
   const draft = items.find((m) => m.id === editing && m.folder === 'Drafts');
   const reading = !!(current || draft);
   const root = useRef<HTMLDivElement>(null);
@@ -233,9 +236,9 @@ export default function MailWindow({
 
   function open(item: Letter) {
     setSwiped(undefined);
-    if (phone || item.folder === 'Drafts') anchor.current = '[data-letter="' + item.id + '"]';
+    if (singlePane || item.folder === 'Drafts') anchor.current = '[data-letter="' + item.id + '"]';
     if (item.folder === 'Drafts') focusAfter.current = 'editor';
-    else if (phone) focusAfter.current = 'back';
+    else if (singlePane) focusAfter.current = 'back';
     dispatch({ type: 'open', device, id: item.id });
   }
   function compose(reply?: string) {
@@ -245,7 +248,7 @@ export default function MailWindow({
     dispatch({ type: 'compose', device, reply });
   }
   function back() {
-    if (phone && !draft && current) anchor.current = '[data-letter="' + current.id + '"]';
+    if (singlePane && !draft && current) anchor.current = '[data-letter="' + current.id + '"]';
     focusAfter.current = 'origin';
     dispatch({ type: 'back', device });
   }
@@ -263,6 +266,15 @@ export default function MailWindow({
     setFocused(undefined);
     dispatch({ type: 'folder', device, folder: next });
   }
+  useLayoutEffect(() => {
+    // Safari can leave focus on the page after a mouse drag. Keep Escape
+    // available without taking focus from an already focused swipe action.
+    if (!swiped) return;
+    const row = list.current?.querySelector<HTMLButtonElement>('[data-letter="' + swiped + '"]');
+    if (row && !row.closest('.mail-swipe')?.contains(row.ownerDocument.activeElement)) {
+      row.focus({ preventScroll: true });
+    }
+  }, [swiped]);
   useLayoutEffect(() => {
     if (notice) noticeText.current = notices[notice.kind];
     const pending = focusAfter.current;
@@ -302,10 +314,10 @@ export default function MailWindow({
     if (list.current) list.current.scrollTop = 0;
   }, [folder, query, unread]);
   useLayoutEffect(() => {
-    if (!current || phone || !list.current) return;
+    if (!current || singlePane || !list.current) return;
     const el = list.current.querySelector<HTMLElement>('[data-letter="' + current.id + '"]');
     if (el) revealRow(el);
-  }, [current?.id, phone, jm.active]);
+  }, [current?.id, singlePane, jm.active]);
 
   const filter = unread ? 'Show all messages' : 'Show unread only';
   const content = draft ? (
@@ -314,7 +326,7 @@ export default function MailWindow({
     <MailReader
       item={current}
       dispatch={act}
-      phone={phone}
+      singlePane={singlePane}
       back={back}
       reply={() => compose(current.id)}
       spring={spring}
@@ -326,6 +338,7 @@ export default function MailWindow({
   return (
     <div
       className="mail-window"
+      data-single={singlePane || undefined}
       role="region"
       aria-label={phone ? 'Phone mail' : 'Desktop mail'}
       ref={root}
@@ -343,7 +356,7 @@ export default function MailWindow({
         )
           return;
         if (swiped) setSwiped(undefined);
-        else if (draft || (phone && reading)) back();
+        else if (draft || (singlePane && reading)) back();
         else if (notice) act({ type: 'dismiss' });
         else if (query) dispatch({ type: 'filter', device, patch: { query: '' } });
         else return;
@@ -359,7 +372,7 @@ export default function MailWindow({
         </div>
       )}
       <div className="mail-layout">
-        {!phone && (
+        {!singlePane && (
           <div className="mail-sidebar mail-scroll">
             <div className="mail-logo">
               <Mail size={21} />
@@ -368,10 +381,11 @@ export default function MailWindow({
             <Button
               variant="signal"
               className="mail-compose"
+              title="Compose"
               leftIcon={<SquarePen size={16} />}
               onClick={() => compose()}
             >
-              Compose
+              <span className="mail-compose-label">Compose</span>
             </Button>
             <nav aria-label="Mailboxes">
               {[...folders, ...labels].map((name) => (
@@ -379,6 +393,7 @@ export default function MailWindow({
                   {name === labels[0] && <p>Labels</p>}
                   <button
                     type="button"
+                    title={name}
                     aria-current={folder === name ? 'page' : undefined}
                     onClick={() => changeFolder(name)}
                   >
@@ -395,9 +410,9 @@ export default function MailWindow({
             </div>
           </div>
         )}
-        <div className="mail-list" inert={phone && reading} data-open={phone && reading}>
+        <div className="mail-list" inert={singlePane && reading} data-open={singlePane && reading}>
           <div className="mail-list-head">
-            {phone ? (
+            {singlePane ? (
               <FolderMenu value={folder} items={items} select={changeFolder} />
             ) : (
               <h3>
@@ -416,7 +431,7 @@ export default function MailWindow({
                 <ListFilter size={18} />
               </IconButton>
             )}
-            {phone && (
+            {singlePane && (
               <IconButton variant="signal" className="mail-compose" label="Compose" onClick={() => compose()}>
                 <SquarePen size={19} />
               </IconButton>
@@ -448,22 +463,26 @@ export default function MailWindow({
               if ((e.target as HTMLElement).dataset.letter) navigation.onKeyDown(e);
             }}
           >
-            <AnimatePresence initial={false}>
-              {rows.map((item) => (
-                <MailTransition key={item.id} part="entry" transition={travel}>
-                  <MailRow
-                    item={item}
-                    phone={phone}
-                    tabStop={item.id === tabStop}
-                    selected={draft ? item === draft : current === item}
-                    open={() => open(item)}
-                    swiping={swiped === item.id}
-                    swipe={(show) => setSwiped(show ? item.id : undefined)}
-                    archive={() => act({ type: 'archive', id: item.id })}
-                  />
-                </MailTransition>
-              ))}
-            </AnimatePresence>
+            {/* Folder changes replace a whole page of mail. Only additions and
+                removals inside the current folder should animate row heights. */}
+            <div className="mail-collection" key={folder}>
+              <AnimatePresence initial={false}>
+                {rows.map((item) => (
+                  <MailTransition key={item.id} part="entry" transition={travel}>
+                    <MailRow
+                      item={item}
+                      phone={phone}
+                      tabStop={item.id === tabStop}
+                      selected={draft ? item === draft : current === item}
+                      open={() => open(item)}
+                      swiping={swiped === item.id}
+                      swipe={(show) => setSwiped(show ? item.id : undefined)}
+                      archive={() => act({ type: 'archive', id: item.id })}
+                    />
+                  </MailTransition>
+                ))}
+              </AnimatePresence>
+            </div>
             {rows.length === 0 && (
               <div className="mail-empty">
                 <MailOpen size={24} />
@@ -472,6 +491,7 @@ export default function MailWindow({
                   variant="secondary"
                   size="sm"
                   onClick={() => {
+                    focusAfter.current = 'list';
                     if (!reason && folder === 'Inbox') changeFolder('Archive');
                     else changeFolder(reason ? folder : 'Inbox');
                   }}
@@ -490,7 +510,7 @@ export default function MailWindow({
               </MailTransition>
             )}
           </AnimatePresence>
-          {!phone && !reading && (
+          {!singlePane && !reading && (
             <div className="mail-empty">
               <p>{rows.length ? 'Open a draft to continue writing.' : 'Choose a message to read.'}</p>
             </div>

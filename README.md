@@ -120,7 +120,7 @@ If pnpm delays a new release under its minimum release age policy, retry after t
 
 ## Start with a task
 
-On the [Juice Mail demo](https://juice.tokenroll.ai/#mail), star a message on desktop, archive it on the phone, then undo from either view. Both windows share one in-memory mailbox. The [React example](apps/bench/src/mail/mail-showcase.tsx) uses local sample data and never sends email. **Copy app prompt** includes the selected appearance and motion settings, leaving out your drafts and searches.
+In the [Juice Mail demo](https://juice.tokenroll.ai/#mail), star a message in **Web**, switch to **Mobile** to archive it, then undo from either tab. The views share a mailbox and keep their own searches and reading positions. The [React example](apps/bench/src/mail/mail-showcase.tsx) uses local sample data and never sends email. **Copy app prompt** includes the selected appearance and motion settings, leaving out your drafts and searches.
 
 Choose **Try live** in the [catalog](https://juice.tokenroll.ai/#/components/overview) to interact with examples side by side. Open a title for its code, installation command, and agent controls. When a Vue tab is available, switching to it mounts the actual Vue component.
 
@@ -194,6 +194,7 @@ pnpm build           # packages, indexes, shadcn registry and site
 pnpm build:offline   # optional standalone playground at .tmp/juice-ui/Juice-UI.html
 pnpm typecheck
 pnpm test
+pnpm check:mail      # exercise the built inbox in a local Chrome installation
 pnpm check:examples  # compile the copied React, CLI, shadcn and Vue files
 pnpm check:adoption  # pack both libraries and verify browser styles, SSR imports and strict types
 ```

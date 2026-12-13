@@ -741,10 +741,15 @@
   cursor: default;
 }
 .j-tag:focus-visible,
-.j-tag-main:focus-visible,
-.j-tag-remove:focus-visible {
+.j-tag:has(> .j-tag-main:focus-visible) {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
+}
+.j-tag .j-tag-main:focus-visible { outline: none; }
+.j-tag-remove:focus-visible {
+  opacity: 1;
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: calc(-1 * (var(--juice-space-4) + var(--juice-focus-width)));
 }
 .j-tag-main {
   display: inline-flex;
@@ -762,13 +767,13 @@
 .j-tag-remove {
   display: inline-grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-inline-end: -4px;
-  border: 0;
+  box-sizing: border-box;
+  width: var(--juice-compact-height);
+  height: var(--juice-compact-height);
+  border: var(--juice-space-4) solid transparent;
   border-radius: 50%;
   padding: 0;
-  background: transparent;
+  background: transparent padding-box;
   color: inherit;
   opacity: 0.72;
   cursor: pointer;
@@ -777,22 +782,19 @@
 @media (hover: hover) {
   .j-tag-remove:hover:enabled {
     opacity: 1;
-    background: color-mix(in oklab, currentColor 14%, transparent);
+    background-color: color-mix(in oklab, currentColor 14%, transparent);
   }
 }
 
 .j-tag[data-interactive="true"],
 .j-tag:has(.j-tag-remove),
-.j-tag-main, .j-tag-remove {
+.j-tag-main {
   min-height: var(--juice-compact-height);
 }
-.j-tag-remove {
-  min-width: var(--juice-compact-height);
-}
 
-@media (pointer: coarse), (max-width: 600px) {
-  .j-tag:has(.j-tag-remove) { padding-inline-end: 2px; }
-  .j-tag-remove { margin-inline-end: 0; }
+.j-tag:has(.j-tag-remove) { padding-inline-end: 0; }
+@media (forced-colors: active) {
+  .j-tag-remove { border: 0; padding: var(--juice-space-4); background-clip: content-box; }
 }
 
 .j-toggle-wrap {
@@ -2173,7 +2175,7 @@
   flex: none;
   border-radius: var(--juice-r-sm);
 }
-.j-pass-toggle:focus-visible { outline-offset: -2px; }
+.j-pass-input-wrap .j-pass-toggle:focus-visible { outline-offset: -2px; }
 .j-pass-bars {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

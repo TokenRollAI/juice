@@ -8,7 +8,7 @@ import { accentStyles, getAccentSpec, type Accent } from './palette.ts';
 import { instructions, initialTuning, springFor } from './playground/recipes.ts';
 import { Panel, preloadSearch, type PanelId } from './ui/panel.tsx';
 import { projectSetup } from './ui/install-mode.ts';
-import { JuiceSwap } from '@tokenroll/juice/motion';
+import { JuiceMotionProvider, JuiceSwap } from '@tokenroll/juice/motion';
 import { PatternProvider } from './ui/pattern-cache.tsx';
 import { Boundary } from './ui/boundary.tsx';
 
@@ -291,9 +291,12 @@ function Shell() {
 export function App() {
   return (
     <JuiceProvider defaultTheme={document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'}>
-      <PatternProvider>
-        <Shell />
-      </PatternProvider>
+      {/* The site also renders Motion's lightweight m.* elements directly. */}
+      <JuiceMotionProvider>
+        <PatternProvider>
+          <Shell />
+        </PatternProvider>
+      </JuiceMotionProvider>
     </JuiceProvider>
   );
 }
