@@ -292,12 +292,13 @@
   }
 }
 .j-btn[data-variant="ghost"] {
+  --j-hover-bg: var(--juice-w6);
   background: transparent;
   color: var(--juice-soft);
 }
 @media (hover: hover) {
   .j-btn[data-variant="ghost"]:hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"])) {
-    background: var(--juice-w6);
+    background-color: var(--j-hover-bg);
     color: var(--fill-on);
   }
 }
@@ -342,6 +343,12 @@
   .j-btn[data-variant="link"]:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
     text-decoration-color: currentColor;
   }
+}
+
+/* A raised button's outer shadow would sit on top of the field's focus ring.
+ * Keep the highlights on the button face and let pressed states take over. */
+:where(.j-input-box, .j-app-input-group, .j-app-addon) > .j-btn:is([data-variant="primary"], [data-variant="signal"], [data-variant="danger"]) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.12);
 }
 
 .j-btn[aria-pressed="true"]:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]) {
@@ -403,6 +410,31 @@
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+/* Keep the whole end of the field clickable. The transparent border insets
+ * the face, its pressed shadow and the focus outline by the same amount. */
+:is(.j-input-box, .j-app-input-group, .j-app-addon, .j-composer-file) > .j-btn:is(.j-icon-btn, [data-size^="icon"])[data-variant] {
+  min-width: var(--juice-target-min);
+  min-height: var(--juice-target-min);
+  border: var(--juice-space-4) solid transparent;
+  border-radius: inherit;
+  background-clip: padding-box;
+  /* The well can already have the default ghost hover color. Tint it in place. */
+  &:where([data-variant="ghost"]) {
+    --j-hover-bg: color-mix(in oklab, var(--fill-on) var(--juice-w6-stop), transparent);
+  }
+  &:focus-visible {
+    outline-offset: calc(-1 * (var(--juice-space-4) + var(--juice-focus-width)));
+  }
+  /* Forced colors turn a transparent border into a solid stroke. */
+  @media (forced-colors: active) {
+    border: 0;
+    padding: var(--juice-space-4);
+    background-clip: content-box;
+    outline-offset: calc(-1 * (var(--juice-space-4) + 1px));
+    box-shadow: none;
   }
 }
 
@@ -563,9 +595,31 @@
   background: var(--juice-w12);
   box-shadow: inset 0 0 0 var(--juice-focus-width) var(--juice-ring);
 }
+.j-input-box:has(> .j-btn:first-child) { padding-inline-start: var(--juice-space-4); }
+.j-input-box:has(> .j-btn:last-child) { padding-inline-end: var(--juice-space-4); }
+.j-input-box:has(> .j-btn:is(.j-icon-btn, [data-size^="icon"]):first-child) { padding-inline-start: 0; }
+.j-input-box:has(> .j-btn:is(.j-icon-btn, [data-size^="icon"]):last-child) { padding-inline-end: 0; }
+/* Text actions can wrap or grow with the font. Give the well room to grow too. */
+.j-input-box > .j-btn:not(.j-icon-btn, [data-size^="icon"]) {
+  margin-block: var(--juice-space-4);
+}
+.j-input-box > .j-btn:not(.j-icon-btn, [data-size^="icon"]):focus-visible {
+  outline-offset: calc(-1 * var(--juice-focus-width));
+}
+/* Leave the native cancel button alone unless Juice supplies a replacement. */
+.j-input-box:has(> .j-input-clear) > .j-input-el[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+@starting-style {
+  .j-input-clear { opacity: 0; }
+}
 .j-input-box[data-invalid="true"] {
   background: color-mix(in oklab, var(--juice-danger) 8%, var(--fill-slab));
   box-shadow: inset 0 0 0 1.5px var(--juice-danger);
+}
+@media (forced-colors: active) {
+  .j-input-box { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .j-input-box:focus-within { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 .j-input[data-invalid="true"]:focus-visible,
 .j-input-box[data-invalid="true"]:has(.j-input-el:focus-visible),
@@ -771,6 +825,7 @@
   opacity: 0.45;
   cursor: default;
 }
+.j-num-btn:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
   .j-num-btn:hover:not(:disabled) {
     background: var(--juice-w12);

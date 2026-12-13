@@ -24,9 +24,9 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 .mail-showcase:focus-visible .mail-heading h2 { text-decoration: underline var(--juice-signal) 2px; text-underline-offset: 5px; }
 .mail-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  column-gap: 16px;
+  column-gap: clamp(12px, 2cqi, 24px);
   row-gap: 10px;
   margin-bottom: 28px;
 }
@@ -44,8 +44,25 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   letter-spacing: -.014em;
 }
 .mail-heading :is(h2, p) > span:last-child { display: none; }
-.mail-controls {
+.mail-heading p { grid-column: 1; }
+.mail-tabs {
   grid-column: 2;
+  grid-row: 1 / 3;
+  --j-seg-radius: .6875rem;
+  align-self: center;
+}
+.mail-tabs .j-seg-btn {
+  min-height: max(36px, var(--juice-target-min));
+  min-width: 6.25rem;
+  padding-inline: .875rem;
+  font-size: .875rem;
+}
+.mail-tabs .j-seg-label { gap: 7px; }
+.mail-tabs svg { transition: color var(--juice-fade), scale var(--juice-rebound); }
+.mail-tabs [aria-selected="true"] svg { color: var(--juice-signal-ink); }
+.mail-tabs [aria-selected="false"] svg { scale: .94; }
+.mail-controls {
+  grid-column: 3;
   grid-row: 1 / 3;
   display: flex;
   align-items: center;
@@ -68,7 +85,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 }
 .mail-stage {
   --mail-inset: clamp(20px, 2.76cqi, 32px);
-  --mail-gap: clamp(14px, 2.07cqi, 24px);
+  --mail-phone-width: 390px;
   --mail-float: 0 1px 2px #43180230, 0 10px 24px -8px #35120045, 0 24px 52px -16px #40160028;
   isolation: isolate;
   border-radius: 40px;
@@ -83,16 +100,65 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 }
 .mail-stage .juice-root[data-theme="dark"] { color-scheme: dark; }
 .mail-devices {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(19rem, 29.1cqi, 21.125rem);
-  gap: var(--mail-gap);
-  height: clamp(30rem, 100svh - 17.25rem, 35.75rem);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  height: clamp(30rem, 100svh - 19rem, 39rem);
 }
-.mail-devices > div, .mail-devices > div > .juice-root { min-width: 0; min-height: 0; height: 100%; }
-.mail-devices > :is(.mail-loading, .site-loading) {
-  grid-column: 1 / -1;
+/* The frame opens around two independently laid-out views. Text never
+   stretches or rewraps while the edges are moving. */
+.mail-frame {
+  --mail-round: calc(10px + var(--mail-radius));
+  --mail-shift: var(--juice-expand);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center;
+  width: 100%;
+  overflow: clip;
+  border-radius: var(--mail-round);
+  background-color: var(--juice-card);
+  box-shadow: var(--mail-float);
+  transition: width var(--mail-shift), border-radius var(--mail-shift), background-color var(--juice-fade);
+}
+.mail-frame[data-preview="phone"] {
+  --mail-round: calc(22px + var(--mail-radius));
+  --mail-shift: var(--juice-collapse);
+  width: min(100%, var(--mail-phone-width));
+}
+.mail-frame > [role="tabpanel"] {
+  grid-area: 1 / 1;
+  width: 100cqi;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  border-radius: inherit;
+  transition: translate var(--mail-shift), opacity var(--mail-shift);
+}
+/* Keep both layout boxes, even when Tabs.Panel sets inline display:none.
+   Removing a box resets scroll on iOS and cuts off the exit in Firefox.
+   The inactive panel is already inert and hidden from assistive technology. */
+.mail-frame > [role="tabpanel"][hidden] {
+  display: block !important;
+  visibility: hidden;
+  transition: translate var(--mail-shift), opacity var(--mail-shift), visibility var(--mail-shift);
+}
+/* Slide an opaque surface over the list so two sets of text never blend.
+   The exiting tab becomes inert immediately, even during a reversal. */
+.mail-frame > .mail-phone {
+  width: min(100cqi, var(--mail-phone-width));
+  overflow: clip;
+  z-index: 1;
+  box-shadow: var(--mail-float);
+}
+.mail-frame > .mail-phone[hidden] { translate: calc(50% + 50cqi) 0; }
+.mail-frame > .mail-desktop[hidden] { translate: -6% 0; opacity: .48; }
+.mail-frame > [role="tabpanel"]:focus-visible { outline: 2px solid var(--juice-ring); outline-offset: -3px; }
+.mail-frame > div > .juice-root { height: 100%; }
+.mail-frame :is(.mail-loading, .site-loading) {
   display: grid;
   place-content: center;
+  height: 100%;
   border-radius: var(--juice-r-outer);
   background-color: var(--juice-card);
   font: var(--juice-type-label);
@@ -101,7 +167,6 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 .mail-window {
   --juice-r-control: var(--mail-radius);
   --juice-r-inner: var(--mail-radius);
-  --mail-round: calc(var(--mail-radius) + 10px);
   --mail-fine: .75rem;
   --mail-row-text: .8125rem;
   --mail-gutter: 20px;
@@ -115,9 +180,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   height: 100%;
   width: 100%;
   overflow: clip;
-  border-radius: var(--mail-round);
   background-color: var(--juice-card);
-  box-shadow: var(--mail-float);
   font: 450 .875rem/1.42 var(--mail-family);
   color: var(--juice-ink);
   letter-spacing: -.012em;
@@ -125,16 +188,15 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 }
 .mail-window, .mail-dock { font-variant-numeric: tabular-nums; }
 .mail-phone .mail-window {
-  --mail-round: calc(22px + var(--mail-radius));
   --mail-row-text: .9375rem;
   --mail-fine: .8125rem;
   --mail-top: 54px;
   --mail-gutter: 18px;
 }
 .mail-window :where(button, input, textarea, .j-field-label-row) { font-family: var(--mail-family); }
-.mail-window .j-btn.j-icon-btn { width: var(--mail-action); min-width: var(--mail-action); height: var(--mail-action); }
-.mail-window .j-btn { border-radius: var(--mail-radius); transition: var(--mail-paint); }
-.mail-window :is(button, input, textarea):focus-visible { outline-offset: 1px; }
+.mail-window .j-btn.j-icon-btn:not(.j-input-box > *) { width: var(--mail-action); min-width: var(--mail-action); height: var(--mail-action); }
+.mail-window .j-btn:not(.j-input-box > *) { border-radius: var(--mail-radius); transition: var(--mail-paint); }
+.mail-window :is(button, input, textarea):not(.j-input-box > *):focus-visible { outline-offset: 1px; }
 .mail-window .j-input-box:has(.j-input-el:focus-visible) { outline-offset: 1px; }
 .mail-window .j-input-box .j-input-el:focus { outline: none; }
 .mail-layout {
@@ -143,7 +205,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   flex: 1;
   min-height: 0;
   min-width: 0;
-  grid-template-columns: 20.7% 33.3% minmax(0, 1fr);
+  grid-template-columns: clamp(10rem, 19%, 13rem) 32% minmax(0, 1fr);
 }
 .mail-scroll {
   min-width: 0;
@@ -152,9 +214,9 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   scrollbar-width: thin;
   scroll-padding: 6px;
 }
-.mail-desktop { container: mail-app / inline-size; }
-.mail-phone { container: mail-phone / inline-size; }
-.mail-phone .mail-layout { grid-template-columns: minmax(0, 1fr); }
+.mail-desktop { container: mail-app mail-inner / inline-size; }
+.mail-phone { container: mail-inner / inline-size; }
+.mail-window[data-single] .mail-layout { grid-template-columns: minmax(0, 1fr); }
 .mail-status, .mail-line, .mail-toolbar, .mail-logo, .mail-account,
 .mail-list-head, .mail-send, .mail-sender, .mail-subject, .mail-byline {
   display: flex;
@@ -259,8 +321,6 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 .mail-list .mail-filter[aria-pressed="true"] { color: var(--juice-signal-ink); background-color: var(--juice-signal-tint); }
 .mail-search { margin: 0 13px 11px; }
 .mail-search .j-input-box {
-  min-height: var(--mail-action);
-  padding-inline: 10px 5px;
   background-color: var(--juice-canvas);
   transition: var(--mail-paint);
   border-radius: var(--mail-radius);
@@ -268,7 +328,6 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 }
 .mail-search .j-input-box:not(:focus-within) { box-shadow: none; }
 .mail-search .j-input-el { font-size: .84375rem; min-height: 0; font-weight: 420; }
-.mail-search .j-icon-btn { margin-block: -1px; }
 .mail-list-head .mail-menu {
   font-size: 1.625rem;
   font-weight: 660;
@@ -287,6 +346,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   scroll-padding-block-end: 22px;
   mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
 }
+.mail-collection { animation: mail-read var(--juice-travel); }
 .mail-entry { overflow: clip; min-width: 0; }
 .mail-row {
   --mail-contact: var(--juice-w6);
@@ -359,12 +419,12 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 .mail-row :is(strong, .mail-subject) { transition: font-weight var(--juice-swap), color var(--juice-fade); }
 .mail-excerpt { display: block; font-size: var(--mail-fine); color: var(--juice-mute); font-weight: 425; }
 .mail-row[aria-current] :is(.mail-sender > span, .mail-excerpt) { color: var(--juice-soft); }
-.mail-phone .mail-list { border-inline: none; }
-.mail-phone .mail-list[data-open="true"] { translate: -12% 0; opacity: 0; }
-.mail-phone .mail-list-head { padding-inline: 19px 15px; gap: 3px; margin-bottom: 5px; }
-.mail-phone .mail-filter { margin-inline-start: auto; }
+.mail-window[data-single] .mail-list { border-inline: none; }
+.mail-list[data-open="true"] { translate: -12% 0; opacity: 0; }
+.mail-window[data-single] .mail-list-head { padding-inline: 19px 15px; gap: 3px; margin-bottom: 5px; }
+.mail-window[data-single] .mail-filter { margin-inline-start: auto; }
 .mail-phone .mail-search { margin: 0 16px 8px; }
-.mail-phone .mail-search .j-input-el { font-size: 1rem; }
+.mail-window[data-single] .mail-search .j-input-el { font-size: 1rem; }
 .mail-phone .mail-rows { padding-inline: 7px; }
 .mail-phone .mail-row { gap: 11px; padding: 12px 10px 12px 14px; }
 .mail-phone .mail-excerpt { font-size: .875rem; }
@@ -401,8 +461,8 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 
 /* Reading and composing share a pane so the list keeps its scroll position. */
 .mail-detail { min-height: 0; min-width: 0; position: relative; overflow: clip; }
-.mail-phone .mail-detail { position: absolute; inset: 0; pointer-events: none; }
-.mail-phone .mail-detail[data-active="true"] { pointer-events: auto; z-index: 3; }
+.mail-window[data-single] .mail-detail { position: absolute; inset: 0; pointer-events: none; }
+.mail-window[data-single] .mail-detail[data-active="true"] { pointer-events: auto; z-index: 3; }
 .mail-pane { position: absolute; inset: 0; background-color: var(--juice-card); transition: background-color var(--juice-fade); }
 .mail-reader, .mail-editor {
   display: flex;
@@ -414,6 +474,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 .mail-toolbar .mail-prev, .mail-editor .mail-toolbar button:last-child { margin-inline-start: auto; }
 .mail-toolbar .mail-back { margin-inline-end: auto; }
 .mail-star.j-btn[aria-pressed="true"] { color: var(--juice-signal-ink); background-color: transparent; box-shadow: none; }
+.mail-star .j-btn-content { min-inline-size: 26px; }
 .mail-star .j-btn-content > span { display: flex; }
 .mail-star svg { fill: transparent; transition: fill var(--juice-fade); }
 .mail-star[aria-pressed="true"] svg { fill: var(--juice-signal); }
@@ -448,6 +509,7 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   object-fit: cover;
   transition: scale var(--juice-travel);
 }
+.mail-desktop .mail-proof img { max-height: 11rem; }
 .mail-proof svg {
   position: absolute;
   bottom: 10px;
@@ -552,20 +614,23 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
 @container mail (width < 64rem) {
   .mail-heading :is(h2, p) > span:first-child { display: none; }
   .mail-heading :is(h2, p) > span:last-child { display: inline; }
-  .mail-devices { grid-template-columns: minmax(0, 1fr); }
-  .mail-phone { display: none; }
   .mail-stage { border-radius: 32px; }
+}
+@container mail (width < 52rem) {
+  .mail-controls .j-btn:first-child { padding-inline: 0; min-width: 44px; }
+  .mail-controls .j-btn:first-child .j-btn-content > span:last-child { display: none; }
+  .mail-tabs .j-seg-btn { min-width: 5.5rem; padding-inline: 10px; }
 }
 @container mail (width < 41.75rem) {
   .mail-stage { --mail-inset: 12px; }
   .mail-stage > .juice-root { gap: 14px; padding-bottom: 14px; }
-  .mail-desktop { display: none; }
-  .mail-phone { display: block; }
-  .mail-phone .mail-window { --mail-round: calc(10px + var(--mail-radius)); }
+  .mail-frame[data-preview="phone"] { --mail-round: calc(10px + var(--mail-radius)); }
   .mail-devices { height: clamp(22rem, min(69svh, 100svh - 13rem), 38rem); }
-  .mail-heading { row-gap: 4px; margin-bottom: 18px; }
-  .mail-heading p { grid-column: 1 / -1; }
-  .mail-controls { grid-row: 1; gap: 2px; }
+  .mail-heading { grid-template-columns: minmax(0, 1fr) auto; row-gap: 12px; margin-bottom: 16px; }
+  .mail-heading p { display: none; }
+  .mail-tabs { grid-column: 1 / -1; grid-row: 2; }
+  .mail-tabs .j-seg-btn { min-height: 44px; flex: 1; }
+  .mail-controls { grid-column: 2; grid-row: 1; gap: 2px; }
   .mail-controls .j-btn { padding: 0; min-width: 42px; min-height: 42px; }
   .mail-controls .j-btn:first-child { padding: 0; }
   .mail-controls .j-btn-content > span:last-child {
@@ -616,14 +681,38 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   .mail-dock .mail-divider { display: none; }
   .mail-heading { column-gap: 4px; }
 }
-@container mail-app (width < 45rem) {
-  .mail-window { --mail-gutter: 16px; }
-  .mail-layout { grid-template-columns: 9rem minmax(12rem, 34%) 1fr; }
-  .mail-sidebar { padding-inline: 7px; }
-  .mail-sidebar nav button { padding-inline: 7px; }
-  .mail-sidebar .mail-compose { font-size: .8125rem; }
+@container mail-app (width >= 54rem) {
+  .mail-window { --mail-gutter: 28px; --mail-row-text: .875rem; --mail-fine: .8125rem; }
+  .mail-sidebar { padding-inline: 14px; }
+  .mail-sidebar nav button { font-size: .875rem; gap: 12px; }
+  .mail-account { padding-inline: 8px; }
+  .mail-list-head { padding-inline: 20px 12px; }
+  .mail-search { margin-inline: 16px; }
+  .mail-rows { padding-inline: 10px; }
+  .mail-row { padding: .8125rem 12px .8125rem 15px; gap: 11px; }
+  .mail-row-copy { gap: 2px; }
 }
-@container mail-phone (width < 19rem) {
+@container mail-app (width < 48rem) {
+  .mail-window { --mail-gutter: 16px; }
+  .mail-window:not([data-single]) .mail-layout { grid-template-columns: 4rem 38% minmax(0, 1fr); }
+  .mail-sidebar { padding-inline: 8px; }
+  .mail-sidebar nav button, .mail-logo, .mail-account { justify-content: center; padding-inline: 0; }
+  .mail-logo { font-size: 0; gap: 0; }
+  .mail-sidebar .mail-account > span:last-child,
+  .mail-sidebar .mail-compose-label,
+  .mail-sidebar nav button > span, .mail-sidebar nav p {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .mail-sidebar nav div:has(p) { margin-top: 10px; border-top: 1px solid var(--juice-edge); padding-top: 10px; }
+  .mail-sidebar .mail-compose { min-height: var(--mail-action); padding-inline: 0; }
+  .mail-sidebar .mail-compose .j-btn-content { gap: 0; }
+  .mail-list-head .mail-menu { font-size: 1.25rem; letter-spacing: -.025em; }
+}
+@container mail-inner (width < 19rem) {
   .mail-window .mail-swipe { --mail-indent: 38px; }
   .mail-window { --mail-gutter: 14px; }
   .mail-window .mail-row { gap: 8px; padding-inline: 12px 6px; }
@@ -635,6 +724,5 @@ html:has(.site-shell[data-section="home"]) { scroll-padding-block-start: 0; }
   .mail-notice > div > div { padding-inline: 10px; gap: 3px; }
   .mail-send { padding-inline: 13px; }
 }
-.mail-stage [data-animate="off"] :is(.mail-window *, .mail-dock *),
-.mail-stage [data-animate="off"] :is(.mail-window, .mail-dock),
-.mail-stage [data-animate="off"] .mail-row-image::before { animation: none; transition: none; }
+.mail-showcase[data-animate="off"] :is(.mail-frame, .mail-frame *, .mail-dock, .mail-dock *, .mail-tabs svg),
+.mail-showcase[data-animate="off"] .mail-row-image::before { animation: none; transition: none; }

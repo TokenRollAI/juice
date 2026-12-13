@@ -1596,7 +1596,7 @@ export const MaskedSecretField = forwardRef<HTMLInputElement, MaskedSecretFieldP
       )}
       <div
         className="j-input-box"
-        style={{ minWidth: 0, gap: 'var(--juice-space-4)', paddingInlineEnd: 2, opacity: disabled ? 0.55 : undefined }}
+        style={{ gap: 'var(--juice-space-4)', opacity: disabled ? 0.55 : undefined }}
         data-invalid={invalid && invalid !== 'false' ? true : undefined}
       >
         <KeyRound size={14} aria-hidden="true" style={{ color: 'var(--juice-mute)', flexShrink: 0 }} />

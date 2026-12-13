@@ -1,10 +1,11 @@
 import { lazy, Suspense, useContext, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
-import { Check, ChevronDown, Moon, Radius, RotateCcw, Sun, Type } from 'lucide-react';
+import { Check, ChevronDown, Monitor, Moon, Radius, RotateCcw, Smartphone, Sun, Type } from 'lucide-react';
 import {
   Button,
   DropdownMenu,
   IconButton,
   JuiceProvider,
+  Tabs,
   useJuice,
   useJuiceAgentNode,
   useRovingFocus,
@@ -17,7 +18,7 @@ import { projectSetup } from '../ui/install-mode.ts';
 import { CopyAction } from '../ui/feedback.tsx';
 import { Boundary } from '../ui/boundary.tsx';
 import { PatternCache } from '../ui/pattern-cache.tsx';
-import { initialMailbox, mailbox, notices, owner, type Look } from './mailbox.ts';
+import { initialMailbox, mailbox, notices, owner, type Device, type Look } from './mailbox.ts';
 import './mail.css';
 
 // Keep the embedded product and its photographs out of component and docs visits.
@@ -141,23 +142,51 @@ function appPrompt(look: Required<Look>, tuning: Tuning) {
     instructions(look.theme, look.accent === 'juice' ? 'citrus orange' : getAccentSpec(look.accent).label, tuning),
     projectSetup(reactInstallCommand()),
     'Build Juice Mail, a responsive local inbox for a travel magazine, in React 18 or 19. Use fictional data only. Never send a real email.',
-    'Build a desktop mailbox with sidebar, searchable list and reader. Show a phone inbox beside it on wide screens. On phones, open a message in place with a back button.',
+    'Use Juice Tabs to switch between Web and Mobile previews. Give the Web mailbox the full stage with a sidebar, searchable list and reader. Center the phone preview. Start with Mobile on small screens and open messages in place with a back button.',
     'Share stars, unread counts, archives, replies and drafts. Keep each device’s search and navigation independent. Include an undo action.',
     'Use JuiceProvider with Button, IconButton, Avatar, TextField, Textarea, DropdownMenu and Dialog. On mobile, swipe a SwipeRow to reveal Archive, then tap to confirm. Keep the same action in the reader. Include keyboard controls, named actions and focus return.',
     'Set the interface font to ' +
       fonts[look.font] +
       ' and control corner radius to ' +
       radii[look.corners] +
-      'px. Use an orange slice photo behind the two windows.',
+      'px. Use an orange slice photo behind the active preview.',
     'Offer live accent, typeface, corner radius and light/dark controls scoped to this inbox.',
     accentStyles(look.accent),
   ].join('\n\n');
+}
+
+function useMailPreview() {
+  const cache = useContext(PatternCache);
+  const stage = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const [preference, prefer] = useState<Device | undefined>(cache?.mailPreview);
+  const preview = preference ?? (compact ? 'phone' : 'desktop');
+
+  // Measure the available stage, not the animated device inside it. Choosing a
+  // tab pins that preview, even when rotating a phone or resizing an embed.
+  useLayoutEffect(() => {
+    const el = stage.current!;
+    const measure = () => {
+      setCompact(el.clientWidth < 36 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  function select(device: Device) {
+    if (cache) cache.mailPreview = device;
+    prefer(device);
+  }
+  return { stage, preview, compact, select };
 }
 
 export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accent }) {
   const { theme } = useJuice();
   const spring = springFor(tuning);
   const cache = useContext(PatternCache);
+  const { stage, preview, compact, select } = useMailPreview();
   const [state, dispatch] = useReducer(mailbox, accent, () => cache?.mail ?? initialMailbox(accent));
   // A trip to the component docs should not throw away a half-written reply.
   useLayoutEffect(() => {
@@ -188,11 +217,17 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
     'MailShowcase',
     {
       ...look,
+      preview: preview === 'phone' ? 'mobile' : 'web',
       inbox: received.filter((m) => m.folder === 'Inbox').map((m) => m.id),
       starred: received.filter((m) => m.starred).map((m) => m.id),
       unread: received.filter((m) => m.unread).map((m) => m.id),
     },
     {
+      setPreview(value: unknown) {
+        if (value !== 'web' && value !== 'mobile') return false;
+        select(value === 'mobile' ? 'phone' : 'desktop');
+        return true;
+      },
       toggleStar(id: unknown) {
         const message = target(id);
         if (!message) return false;
@@ -220,7 +255,16 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
   );
 
   return (
-    <section id="mail" aria-labelledby="mail-title" className="mail-showcase" tabIndex={-1}>
+    <Tabs.Root
+      id="mail"
+      role="region"
+      aria-labelledby="mail-title"
+      className="mail-showcase"
+      tabIndex={-1}
+      keepMounted
+      value={preview}
+      onValueChange={(value) => select(value === 'phone' ? 'phone' : 'desktop')}
+    >
       <div className="mail-heading">
         <h2 id="mail-title">
           <span>
@@ -229,9 +273,13 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
           <span>Juice Mail</span>
         </h2>
         <p>
-          <span>Star a message on one device and watch it update on the other.</span>
-          <span>Try the inbox or write a reply.</span>
+          <span>Star a message on Web, then switch to Mobile to find it.</span>
+          <span>Your messages stay in sync.</span>
         </p>
+        <Tabs.List className="mail-tabs" aria-label="Mail preview">
+          <Tabs.Trigger value="desktop"><Monitor size={17} aria-hidden="true" /> Web</Tabs.Trigger>
+          <Tabs.Trigger value="phone"><Smartphone size={17} aria-hidden="true" /> Mobile</Tabs.Trigger>
+        </Tabs.List>
         <div className="mail-controls">
           <Button
             variant="ghost"
@@ -287,28 +335,36 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
       </span>
       <div className="mail-stage" style={style}>
         <JuiceProvider theme={look.theme}>
-          <div className="mail-devices">
-            <Boundary>
-              <Suspense
-                fallback={
-                  <div className="mail-loading" role="status">
-                    Opening Juice Mail…
-                  </div>
-                }
-              >
-                {(['desktop', 'phone'] as const).map((device) => (
-                  <div key={device} className={'mail-' + device}>
-                    <JuiceProvider device={device === 'phone' ? 'mobile' : 'web'}>
-                      <MailWindow device={device} state={state} dispatch={dispatch} spring={spring} />
-                    </JuiceProvider>
-                  </div>
-                ))}
-              </Suspense>
-            </Boundary>
+          <div className="mail-devices" ref={stage}>
+            <div className="mail-frame" data-preview={preview}>
+              {(['desktop', 'phone'] as const).map((device) => (
+                <Tabs.Panel
+                  key={device}
+                  value={device}
+                  className={'mail-' + device}
+                  inert={device !== preview}
+                  aria-hidden={device !== preview || undefined}
+                >
+                  <Boundary>
+                    <Suspense fallback={<div className="mail-loading" role="status">Opening Juice Mail…</div>}>
+                      <JuiceProvider device={device === 'phone' ? 'mobile' : 'web'}>
+                        <MailWindow
+                          device={device}
+                          compact={compact}
+                          state={state}
+                          dispatch={dispatch}
+                          spring={spring}
+                        />
+                      </JuiceProvider>
+                    </Suspense>
+                  </Boundary>
+                </Tabs.Panel>
+              ))}
+            </div>
           </div>
           <Appearance look={look} change={(patch) => dispatch({ type: 'look', patch })} />
         </JuiceProvider>
       </div>
-    </section>
+    </Tabs.Root>
   );
 }

@@ -41,6 +41,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
+      - name: Exercise the production mail demo in Chrome
+        run: pnpm check:mail
+
       - name: Verify the examples users can copy
         run: pnpm check:examples
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, Search as SearchIcon, X } from 'lucide-react';
-import { useJuice } from '@tokenroll/juice';
+import { ChevronRight, Search as SearchIcon } from 'lucide-react';
+import { TextField, useJuice } from '@tokenroll/juice';
 import { COMPONENT_COUNT, componentHref, matchesVueExample, searchComponents } from '../component-meta.ts';
 import { patternHref, searchPatterns } from '../pattern-data.ts';
 import { DOC_NAV_ITEMS, docHref } from '../guides.ts';
@@ -53,48 +53,36 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
   }
   return (
     <div className="finder">
-      <div className="filter row">
-        <SearchIcon size={18} />
-        <input
-          ref={input}
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="choices"
-          aria-autocomplete="list"
-          aria-activedescendant={results.length ? 'choice-' + index : undefined}
-          autoComplete="off"
-          aria-label="Search components, patterns and docs"
-          placeholder={'Search ' + COMPONENT_COUNT + ' components, patterns and docs'}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            select(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || !results.length) return;
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-              e.preventDefault();
-              select((index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length);
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              follow(results[index]!);
-            }
-          }}
-        />
-        {query && (
-          <button
-            className="icon"
-            aria-label="Clear search"
-            onClick={() => {
-              setQuery('');
-              select(0);
-              input.current?.focus();
-            }}
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
+      <TextField
+        ref={input}
+        wrapperClassName="filter"
+        prefix={<SearchIcon size={18} aria-hidden="true" />}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="choices"
+        aria-autocomplete="list"
+        aria-activedescendant={results.length ? 'choice-' + index : undefined}
+        autoComplete="off"
+        aria-label="Search components, patterns and docs"
+        placeholder={'Search ' + COMPONENT_COUNT + ' components, patterns and docs'}
+        value={query}
+        clearable
+        clearLabel="Clear search"
+        onChange={(text) => {
+          setQuery(text);
+          select(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || !results.length) return;
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            select((index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            follow(results[index]!);
+          }
+        }}
+      />
       <div role="listbox" id="choices" ref={list} aria-label="Components, patterns and docs">
         {results.map((item, i) => (
           <div

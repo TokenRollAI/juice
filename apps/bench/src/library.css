@@ -201,63 +201,21 @@
 
 .site-comp-filter-box {
   flex: 1;
-  height: 36px;
-  padding: 0 8px 0 10px;
+  color: var(--site-faint);
+}
+.site-comp-filter-box .j-input-box {
   border-radius: 9px;
-  border: 1px solid var(--site-hairline);
-  background: var(--site-subtle);
-  display: flex;
-  align-items: center;
   gap: 7px;
-  min-width: 0;
-  transition: var(--surface-transition);
 }
-
-.site-comp-filter-box:focus-within {
-  border-color: var(--site-hairline-strong);
-  background: var(--site-bg);
+.site-comp-filter-box .j-input-box:not(:focus-within) {
+  background: var(--site-subtle);
+  box-shadow: inset 0 0 0 1px var(--site-hairline);
 }
-
-.site-comp-filter-icon {
-  color: var(--site-faint);
+.site-comp-filter-box svg {
   flex-shrink: 0;
-  transition: var(--surface-transition);
 }
-
-.site-comp-filter-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--site-ink);
-  font: inherit;
-  font-size: 0.875rem;
-  transition: var(--surface-transition);
-}
-
-.site-comp-filter-input::placeholder {
-  color: var(--site-faint);
-}
-
-.site-comp-filter-clear {
-  width: 18px;
-  height: 18px;
-  border: 0;
-  border-radius: 5px;
-  padding: 0;
-  background: transparent;
-  color: var(--site-faint);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: var(--surface-transition);
-}
-
-.site-comp-filter-clear:hover {
-  color: var(--site-ink);
-  background: var(--site-subtle-hover);
+@media (min-width: 961px) and (pointer: fine) {
+  .site-comp-filter-box .j-input-el { font-size: .875rem; }
 }
 
 .site-comp-sidebar-scroll {
@@ -1773,7 +1731,6 @@
 .site-category-pill:focus-visible,
 .site-comp-nav-link:focus-visible,
 .site-comp-pager-card:focus-visible,
-.site-comp-filter-clear:focus-visible,
 .site-comp-sidebar-reset:focus-visible,
 .site-comp-mobile-trigger:focus-visible,
 .site-comp-mobile-step-btn:focus-visible,
@@ -1788,10 +1745,6 @@
 .site-comp-breadcrumb a:focus-visible {
   outline: 2px solid var(--juice-signal);
   outline-offset: 2px;
-}
-
-.site-comp-filter-box:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--juice-signal) 36%, transparent);
 }
 
 @media (pointer: coarse) {

@@ -222,6 +222,8 @@
   border-radius: 9px;
   background: var(--juice-w6);
 }
+.j-zoom-bar .j-btn:focus-visible,
+.j-transport-bar .j-btn:focus-visible { outline-offset: -2px; }
 
 @media (pointer: coarse) {
   .j-transport-bar .j-btn, .j-zoom-bar .j-btn {
@@ -945,6 +947,7 @@
   touch-action: manipulation;
 }
 
+.j-cmd-clear:focus-visible,
 .j-step-row-trigger:focus-visible,
 .j-reasoning-trigger:focus-visible,
 .j-cmd-list .j-cmd-item:focus-visible {

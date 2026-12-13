@@ -1553,7 +1553,7 @@ export function MultiSelect({
                       inputRef.current?.focus();
                     }}
                   >
-                    <X size={11} aria-hidden="true" />
+                    <X size={14} aria-hidden="true" />
                   </button>
                 </TagSpan>
               );

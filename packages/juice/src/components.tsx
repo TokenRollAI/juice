@@ -202,7 +202,7 @@ export function Tag({
           disabled={disabled}
           onClick={handleRemove}
         >
-          <X size={11} aria-hidden="true" />
+          <X size={14} aria-hidden="true" />
         </button>
       )}
     </span>

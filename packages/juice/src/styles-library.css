@@ -386,17 +386,11 @@
   min-height: max(42px, var(--juice-control-height));
   border-radius: var(--juice-r-inner-card);
   color: var(--juice-mute);
-  padding-inline: var(--juice-space-12) var(--juice-space-4);
+  padding-inline-start: var(--juice-space-12);
 }
 .j-library-search .j-input-el {
   font-size: var(--juice-field-size);
   letter-spacing: var(--juice-tracking-body);
-}
-.j-library-search .j-input-el::-webkit-search-cancel-button {
-  appearance: none;
-}
-.j-library-search .j-icon-btn {
-  --j-icon-size: var(--juice-target-min);
 }
 .j-library-filters .j-seg-btn {
   padding-inline: var(--juice-space-16);

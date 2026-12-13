@@ -1168,12 +1168,13 @@
 }
 
 .j-msel-tag-remove {
-  width: 16px;
-  height: 16px;
-  border: 0;
+  box-sizing: border-box;
+  width: var(--juice-compact-height);
+  height: var(--juice-compact-height);
+  border: var(--juice-space-4) solid transparent;
   padding: 0;
-  border-radius: 5px;
-  background: transparent;
+  border-radius: inherit;
+  background: transparent padding-box;
   color: currentColor;
   opacity: 0.68;
   display: inline-flex;
@@ -1187,13 +1188,17 @@
 @media (hover: hover) {
   .j-msel-tag-remove:hover {
     opacity: 1;
-    background: var(--juice-w12);
+    background-color: var(--juice-w12);
   }
 }
 
 .j-msel-tag-remove:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 1px;
+  opacity: 1;
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: calc(-1 * (var(--juice-space-4) + var(--juice-focus-width)));
+}
+@media (forced-colors: active) {
+  .j-msel-tag-remove { border: 0; padding: var(--juice-space-4); background-clip: content-box; }
 }
 
 .j-msel-input {
@@ -1250,7 +1255,7 @@
 
 .j-msel-icon-btn:focus-visible {
   outline: 2px solid var(--juice-ring);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .j-msel-list {
@@ -1962,7 +1967,7 @@
 /* Embedded previews inherit the host's targets independently of the pointer. */
 .j-hdr-drawer-item, .j-wiz-option-card, .j-wiz-check-row { min-height: var(--juice-target-min); }
 .j-hdr-link, .j-ftr-link, .j-cal-preset-btn, .j-cal-nav-btn,
-.j-msel-tag, .j-msel-tag-remove, .j-car-dot-btn { min-height: var(--juice-compact-height); }
-.j-cal-nav-btn, .j-msel-tag-remove, .j-car-dot-btn { min-width: var(--juice-compact-height); }
+.j-msel-tag, .j-car-dot-btn { min-height: var(--juice-compact-height); }
+.j-cal-nav-btn, .j-car-dot-btn { min-width: var(--juice-compact-height); }
 .j-msel-tag { padding-inline-end: 0; }
 .j-msel-tag-remove { margin-inline-start: -3px; }

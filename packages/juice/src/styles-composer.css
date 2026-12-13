@@ -55,7 +55,6 @@
   font: var(--juice-type-caption);
   font-variant-numeric: tabular-nums;
   background-color: var(--juice-w6);
-  padding-inline: 0 3px;
   min-height: var(--juice-target-min);
   transition: var(--juice-paint);
 }
@@ -70,7 +69,15 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.j-composer-file-info { min-height: var(--juice-target-min); padding: 4px 6px 4px 8px; font-weight: 500; }
+.j-composer-file-info {
+  box-sizing: border-box;
+  min-height: var(--juice-target-min);
+  border: var(--juice-space-4) solid transparent;
+  border-radius: inherit;
+  background-clip: padding-box;
+  padding: 0 2px 0 4px;
+  font-weight: 500;
+}
 .j-composer-file-info > svg { color: var(--juice-mute); }
 .j-composer-file-info[aria-expanded="true"] { color: var(--fill-on); }
 .j-composer-file-info[aria-expanded="true"] > svg { color: var(--juice-signal-ink); }
@@ -97,8 +104,12 @@
 .j-composer-file-info:focus-visible,
 .j-composer-excerpt:focus-visible,
 .j-composer-full:focus-visible { outline: 2px solid var(--juice-ring); outline-offset: 0; }
-.j-composer-box .j-composer-file .j-btn.j-icon-btn { --j-icon-size: 36px; border-radius: var(--juice-r-sm); }
-.j-composer-file .j-btn:focus-visible { outline-offset: 0; }
+.j-composer-file-info:focus-visible {
+  outline-offset: calc(-1 * (var(--juice-space-4) + var(--juice-focus-width)));
+}
+@media (forced-colors: active) {
+  .j-composer-file-info { border: 0; padding: 4px 6px 4px 8px; background-clip: content-box; }
+}
 
 /* An inert mirror gives the textarea its intrinsic height before hydration, including trailing newlines. */
 .j-composer-field {
