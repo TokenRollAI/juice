@@ -54,7 +54,7 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--juice-tracking-heading);
 }
-.j-brief-recap .j-btn, .j-brief-reminder .j-btn { min-height: max(38px, var(--juice-control-height)); }
+.j-brief .j-brief-recap .j-btn, .j-brief .j-brief-reminder .j-btn { min-height: max(38px, var(--juice-control-height)); }
 .j-brief-replay.j-btn { min-width: 5.125rem; }
 .j-brief-message {
   display: grid;

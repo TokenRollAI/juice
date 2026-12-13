@@ -38,6 +38,7 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   useJuicePress,
 } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
@@ -81,7 +82,7 @@ export const ChatContainerRoot = forwardRef<HTMLDivElement, ChatContainerRootPro
   forwardedRef,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const [isAtBottom, setIsAtBottom] = useState(true);
   const isAtBottomRef = useRef(true);
   const stickRef = useRef(stickToBottom);
@@ -656,7 +657,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
   ) {
     const ctx = useContext(ChainOfThoughtStepContext);
     const { playSound } = useJuice();
-    const jm = useJuiceMotion();
+    const motionEnabled = useJuiceMotionEnabled();
     const status = ctx?.status ?? 'done';
     const isOpen = ctx?.open ?? false;
 
@@ -664,7 +665,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
       leftIcon != null ? (
         leftIcon
       ) : status === 'running' ? (
-        <span className={clsx('j-status-dot', jm.active && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
+        <span className={clsx('j-status-dot', motionEnabled && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
       ) : status === 'done' ? (
         <Check size={12} className="j-cot-icon-ok" aria-hidden="true" />
       ) : status === 'error' ? (
@@ -694,13 +695,13 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
         <span aria-hidden="true"><StateIcon state={status} className="j-cot-node">
           {statusNode}
         </StateIcon></span>
-        <span className={clsx('j-cot-label', jm.active && status === 'running' && 'j-text-shimmer')}>
+        <span className={clsx('j-cot-label', motionEnabled && status === 'running' && 'j-text-shimmer')}>
           {children}
         </span>
         {meta != null && <span className="j-cot-meta">{meta}</span>}
         {collapsible && (
           <ChevronDown
-            style={{ transition: jm.active ? undefined : 'none' }}
+            style={{ transition: motionEnabled ? undefined : 'none' }}
             size={13}
             className="j-cot-chevron"
             data-open={isOpen ? 'true' : undefined}
@@ -915,16 +916,16 @@ export const ThinkingBar = forwardRef<HTMLDivElement, ThinkingBarProps>(function
   ref,
 ) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
 
   const innerContent = (
     <>
       <span
-        className={clsx('j-status-dot', jm.active && active && 'j-status-dot-pulse')}
+        className={clsx('j-status-dot', motionEnabled && active && 'j-status-dot-pulse')}
         data-tone={active ? 'signal' : 'ok'}
         aria-hidden="true"
       />
-      <span className={clsx('j-thinking-bar-label', jm.active && active && 'j-text-shimmer')}>{label}</span>
+      <span className={clsx('j-thinking-bar-label', motionEnabled && active && 'j-text-shimmer')}>{label}</span>
       {detail != null && <span className="j-thinking-bar-detail">{detail}</span>}
       {onExpand && <ChevronRight size={13} className="j-thinking-bar-chevron" aria-hidden="true" />}
     </>
@@ -1228,7 +1229,7 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
   const resolvedRel = rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined);
 
   const node = useRef<HTMLAnchorElement>(null);
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const { contact, pressProps } = useJuicePress();
   const spring = useJuiceSpring(active && contact ? 0.93 : 1, 'bouncy');
   useIsomorphicLayoutEffect(() => {

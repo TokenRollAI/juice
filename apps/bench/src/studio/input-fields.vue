@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/examples.css';
 import { ref } from 'vue';
 import { useJuiceAgentNode, JTextField } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const address = ref('my-studio');
 

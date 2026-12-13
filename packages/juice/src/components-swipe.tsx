@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent as ReactKeyEvent, type ReactNode }
 import { Archive, ArrowLeft, ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button } from './button.tsx';
-import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, resolveJuiceSpring, useJuiceMotionEnabled } from './behaviors.tsx';
 import { demoRows, attachSwipe, nextSide, updateRows, publicRows, type SwipeSide, type SwipeCommand, type SwipeTone, type Outcome, type SwipeItem, type SwipeOpen, type SwipeLabels, type SwipeConfig, type SwipeResult } from './swipe.ts';
 
 export type { SwipeSide, SwipeStatus, SwipeCommand, SwipeTone, SwipeItem, SwipeOpen, SwipeLabels, SwipeResult } from './swipe.ts';
@@ -38,7 +38,7 @@ export function SwipeRow({
   label, children, className, startAction, endAction, open: controlled, defaultOpen = null,
   onOpenChange, disabled = false, result, labels = {},
 }: SwipeRowProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const { playSound } = useJuice();
   const [stored, setOpen] = useControllableState<SwipeSide | null>({
     value: controlled, defaultValue: defaultOpen, onChange: onOpenChange,
@@ -54,7 +54,7 @@ export function SwipeRow({
   const start = enabled && !!startAction && !startAction.disabled;
   const end = enabled && !!endAction && !endAction.disabled;
   const open = (stored === 'start' ? start : end) ? stored : null;
-  const spring = jm.spring('bouncy', { bounded: true });
+  const spring = resolveJuiceSpring(motionEnabled ? 'bouncy' : 'instant', { bounded: true });
   function reveal(side: SwipeSide | null) {
     if (working || open === side || side === 'start' && !start || side === 'end' && !end) return;
     setFailed(false);
@@ -62,7 +62,7 @@ export function SwipeRow({
     setOpen(side);
   }
   const config: SwipeConfig = {
-    open, start: start && !working, end: end && !working, reveal, animate: jm.active,
+    open, start: start && !working, end: end && !working, reveal, animate: motionEnabled,
     rate: 'stiffness' in spring ? Math.sqrt(spring.stiffness / spring.mass) : 0,
   };
   const latest = useRef(config);
@@ -169,7 +169,7 @@ export function SwipeRow({
     <div ref={root} role="group" tabIndex={-1} aria-label={label} aria-busy={working !== null}
       data-wide={wideLabels || undefined} data-long={label.length > 24 || undefined}
       data-open={open ?? undefined} data-result={result ? result.tone ?? 'neutral' : undefined}
-      data-animate={jm.active ? undefined : 'off'} data-disabled={disabled || undefined}
+      data-animate={motionEnabled ? undefined : 'off'} data-disabled={disabled || undefined}
       className={clsx('j-swipe-row', className)} onKeyDown={navigate}>
       <div className="j-swipe-stage">
         <span className="j-swipe-measure" aria-hidden="true" />

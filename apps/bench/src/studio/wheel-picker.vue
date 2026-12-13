@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { JWheelPicker } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const value = ref(24);
 </script>

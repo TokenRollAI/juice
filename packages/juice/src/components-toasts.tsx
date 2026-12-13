@@ -4,7 +4,7 @@ import { useReducer, useRef, useState } from 'react';
 import { Archive, Check, ChevronDown, CircleAlert, Info, Layers, Plus, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button, IconButton } from './button.tsx';
-import { useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotionEnabled } from './behaviors.tsx';
 import { createToastState, followToastHeight, swipeToast, type ToastStackItem, type ToastStackProps } from './toast-queue.ts';
 
 export type { ToastStackItem, ToastDismissReason, ToastActionResult, ToastStackLabels, ToastStackProps } from './toast-queue.ts';
@@ -18,7 +18,7 @@ function ToastSymbol({ tone }: { tone: ToastStackItem['tone'] }) {
 
 export function ToastStack(props: ToastStackProps = {}) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -38,8 +38,8 @@ export function ToastStack(props: ToastStackProps = {}) {
   });
   useIsomorphicLayoutEffect(() => () => { swipe.current?.(); queue.dispose(); }, [queue]);
   useIsomorphicLayoutEffect(() => {
-    if (jm.active && frame.current && list.current) return followToastHeight(frame.current, list.current);
-  }, [jm.active]);
+    if (motionEnabled && frame.current && list.current) return followToastHeight(frame.current, list.current);
+  }, [motionEnabled]);
   useJuiceAgentNode(id, 'ToastStack', snapshot, demo
     ? { pushToast: queue.pushToast, undoTop: queue.undoTop, setExpanded: queue.setExpanded }
     : { setExpanded: queue.setExpanded });
@@ -49,7 +49,7 @@ export function ToastStack(props: ToastStackProps = {}) {
   return (
     <div ref={root} id={id} className={clsx('j-toast-stage j-toasts', props.className)}
       role="region" aria-label={labels.region} tabIndex={-1} data-expanded={open}
-      data-animate={jm.active ? undefined : 'off'} data-depth={open ? 0 : Math.max(0, Math.min(2, count - 1))}
+      data-animate={motionEnabled ? undefined : 'off'} data-depth={open ? 0 : Math.max(0, Math.min(2, count - 1))}
       onKeyDown={event => {
         if (open && event.key === 'Escape') {
           event.preventDefault();

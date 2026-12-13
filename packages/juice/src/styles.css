@@ -476,6 +476,52 @@
   font: var(--juice-type-item);
   letter-spacing: -0.015em;
 }
+/* Unified 320px Card Width Rhythm across all Bench blocks (fluid on narrow viewports) */
+.j-state-card,
+.j-scrub-panel,
+.j-slide-wrap,
+.j-island-stage,
+.j-morph-card,
+.j-metric-card,
+.j-composer,
+.j-thinking-card,
+.j-cmd,
+.j-toast-stage,
+.j-split-card,
+.j-otp-card,
+.j-pass-card,
+.j-slot-card,
+.j-dial-card,
+.j-swipe-card,
+.j-sel-card,
+.j-grid-card,
+.j-tree-card,
+.j-resize-card,
+.j-filter-card,
+.j-drawer-card,
+.j-tabs-card,
+.j-trim-card,
+.j-diff-card,
+.j-skel-card,
+.j-transfer-card,
+.j-ai-card,
+.j-fnd-card {
+  width: min(320px, 100%);
+  max-width: 100%;
+}
+
+.j-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .j-kbd {
   display: inline-flex;
   align-items: center;
@@ -735,17 +781,20 @@
   }
 }
 
-.j-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+.j-tag[data-interactive="true"],
+.j-tag:has(.j-tag-remove),
+.j-tag-main, .j-tag-remove {
+  min-height: var(--juice-compact-height);
 }
+.j-tag-remove {
+  min-width: var(--juice-compact-height);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  .j-tag:has(.j-tag-remove) { padding-inline-end: 2px; }
+  .j-tag-remove { margin-inline-end: 0; }
+}
+
 .j-toggle-wrap {
   position: relative;
   display: inline-flex;
@@ -862,6 +911,14 @@
   inset: 0 auto auto 0;
   border-radius: var(--j-seg-radius);
 }
+.j-tab-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: var(--j-seg-radius);
+}
+.j-tabs-list[data-variant="line"] > .j-seg-indicator { bottom: -1px; }
+.j-tabs-list[data-variant="line"][data-orientation="vertical"] > .j-seg-indicator { bottom: 0; right: -1px; }
 .j-tabs-list[data-variant="line"] {
   padding: 0;
   gap: 4px;
@@ -918,6 +975,10 @@
   width: 2px;
   height: auto;
 }
+@media (pointer: coarse), (max-width: 600px) {
+  .j-seg-btn { min-width: min(3.5em, 16%); }
+}
+
 /* Animate only local progress. A reflow above the control cannot displace its thumb. */
 .j-switch {
   --j-switch-w: 40px;
@@ -966,8 +1027,8 @@
     0 3px 6px -2px rgb(26 26 24 / 0.2);
   transition: var(--juice-paint);
 }
-.j-switch:not([data-motion="true"]) .j-switch-thumb {
-  transition: inset-inline-start var(--juice-travel), var(--juice-paint);
+.j-switch > i.j-switch-thumb {
+  transition: inset-inline-start var(--j-thumb-duration, var(--juice-duration-shift)) var(--juice-out), var(--juice-paint);
 }
 .j-switch .j-switch-thumb {
   position: relative;
@@ -1072,6 +1133,12 @@
     background-position: -100% 0;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .j-text-shimmer {
+    background: none;
+    color: var(--fill-on);
+  }
+}
 .j-status-dot {
   width: 7px;
   height: 7px;
@@ -1106,7 +1173,6 @@
 /* ── 1. StateButton (ConfirmSend / Multi-state Morph Button) ──────── */
 
 .j-state-card {
-  width: 300px;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -1205,7 +1271,6 @@
 /* ── 2. ScrubPanel (Bencho PathPanel Concentric Scrub Rows) ──────── */
 
 .j-scrub-panel {
-  width: 304px;
   container: scrub / inline-size;
   --j-scrub-shift: var(--juice-swap);
   border-radius: calc(var(--j-scrub-radius, var(--juice-r-inner)) + var(--juice-pad-outer));
@@ -1442,7 +1507,6 @@
 
 .j-island-stage {
   container: island / inline-size;
-  width: 316px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1587,7 +1651,6 @@
 /* ── 5. MorphCard (In-Place Expansion without Modal Interruption) ── */
 
 .j-morph-card {
-  width: 304px;
   container: budget / inline-size;
 }
 .j-morph-summary {
@@ -1705,7 +1768,6 @@
 }
 
 .j-metric-card {
-  width: 312px;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -1765,28 +1827,12 @@
 /* ── 8. Composer (AI Multi-Modal Prompt Input + Context Meter) ───── */
 
 .j-composer {
-  width: 328px;
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.j-composer-textarea {
-  width: 100%;
-  min-height: 46px;
-  border: 0;
-  resize: none;
-  background: transparent;
-  color: var(--fill-on);
-  font: inherit;
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  padding: 2px 4px;
-  outline: none;
-}
-.j-composer-textarea::placeholder {
-  color: var(--juice-faint);
-}
+.j-composer-textarea { min-height: 46px; }
 .j-composer-footer {
   display: flex;
   align-items: center;
@@ -1820,7 +1866,6 @@
 /* ── 9. ThinkingMorph (Concentric 20px - 8px = 12px on top & bottom pills) ─── */
 
 .j-thinking-card {
-  width: 320px;
   padding: var(--juice-space-8);
   container: trace / inline-size;
 }
@@ -1904,7 +1949,6 @@
 /* ── 10. CommandPalette (Concentric 20px - 6px = 14px input track) ──────── */
 
 .j-cmd {
-  width: 320px;
   padding: 6px;
 }
 .j-cmd .j-cmd-input-row {
@@ -1997,7 +2041,6 @@
 /* ── 12. SplitCompare (Before / After Drag & Keyboard Handle) ─────── */
 
 .j-split-card {
-  width: 312px;
   padding: 6px;
 }
 .j-split-viewport {
@@ -2045,7 +2088,6 @@
 /* ── 13. OtpField (Concentric 20px - 10px = 10px Verification Slots) ─── */
 
 .j-otp-card {
-  width: 312px;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -2184,7 +2226,6 @@
 /* ── 15. TimeSlotPicker (Concentric 20px - 10px = 10px Day & Slot Matrix) */
 
 .j-slot-card {
-  width: 316px;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -2478,7 +2519,6 @@
 /* ── 19. DataGrid (High-Density Operator Table w/ Crisp Signal Selection) */
 
 .j-grid-card {
-  width: 332px;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -2631,7 +2671,6 @@
 /* ── 21. ResizableSplit (Dual-Pane Workspace Splitter) ──────────── */
 
 .j-resize-card {
-  width: 320px;
   padding: 6px;
 }
 .j-resize-box {
@@ -2707,7 +2746,6 @@
 /* ── 22. FilterBar (Faceted Token Filter & Operator Cycler) ─────── */
 
 .j-filter-card {
-  width: 324px;
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -2751,7 +2789,6 @@
 /* ── 23. DrawerSheet (Vaul-Style Scaled Backdrop — Zero Closed Shadow Bleed!) */
 
 .j-drawer-card {
-  width: 312px;
   padding: 6px;
 }
 .j-drawer-viewport {
@@ -2806,7 +2843,6 @@
 /* ── 24. TabsMorph (Concentric 20px - 8px = 12px Workspace Tabs) ──── */
 
 .j-tabs-card {
-  width: 316px;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -2852,7 +2888,6 @@
 /* ── 25. AudioWaveTrim (Concentric 20px - 8px = 12px + Machined Handles) */
 
 .j-trim-card {
-  width: 320px;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -2956,7 +2991,6 @@
 /* ── 26. CodeDiffReveal (Concentric 20px - 8px = 12px Code Block) ─── */
 
 .j-diff-card {
-  width: 328px;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -3002,7 +3036,6 @@
 /* ── 27. SkeletonMorph (Concentric Shimmer -> Live Card) ────────── */
 
 .j-skel-card {
-  width: 312px;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -3028,44 +3061,9 @@
   }
 }
 
-/* Unified 320px Card Width Rhythm across all Bench blocks (fluid on narrow viewports) */
-.j-state-card,
-.j-scrub-panel,
-.j-slide-wrap,
-.j-island-stage,
-.j-morph-card,
-.j-metric-card,
-.j-composer,
-.j-thinking-card,
-.j-cmd,
-.j-toast-stage,
-.j-split-card,
-.j-otp-card,
-.j-pass-card,
-.j-slot-card,
-.j-dial-card,
-.j-swipe-card,
-.j-sel-card,
-.j-grid-card,
-.j-tree-card,
-.j-resize-card,
-.j-filter-card,
-.j-drawer-card,
-.j-tabs-card,
-.j-trim-card,
-.j-diff-card,
-.j-skel-card,
-.j-transfer-card,
-.j-ai-card,
-.j-fnd-card {
-  width: min(320px, 100%);
-  max-width: 100%;
-}
-
 /* ── 28. TransferList (Concentric 20px - 8px = 12px Dual Buckets) ─── */
 
 .j-transfer-card {
-  width: 320px;
   max-width: 100%;
   padding: 8px;
   display: flex;
@@ -3170,17 +3168,7 @@
   align-items: center;
   min-height: var(--juice-compact-height);
 }
-.j-tag[data-interactive="true"],
-.j-tag:has(.j-tag-remove),
-.j-tag-main, .j-tag-remove {
-  min-height: var(--juice-compact-height);
-}
-.j-tag-remove {
-  min-width: var(--juice-compact-height);
-}
-
 @media (pointer: coarse), (max-width: 600px) {
-  .j-seg-btn { min-width: min(3.5em, 16%); }
   .j-sel-tool, .j-send-circle {
     min-height: 36px;
   }
@@ -3195,15 +3183,6 @@
     & > [role="none"] { display: none; }
     & > :is([role="group"], [role="radiogroup"]) { gap: 0 !important; }
   }
-  .j-tag:has(.j-tag-remove) { padding-inline-end: 2px; }
-  .j-tag-remove { margin-inline-end: 0; }
   .j-sel-bar { flex-wrap: wrap; }
   .j-transport-bar .j-seg-btn { min-width: 36px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .j-text-shimmer {
-    background: none;
-    color: var(--fill-on);
-  }
 }

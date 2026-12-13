@@ -22,7 +22,9 @@ import { pressEvents, useJuice, useJuiceMotion, useJuiceAgentNode, useModel } fr
 export { JProvider, useJuice, useJuiceMotion, useJuiceAgentNode, type JuiceConfig } from './runtime.ts';
 export { JSwitch, JCheckbox, JButton, JIconButton, JTextField, type JButtonVariant, type JButtonSize } from './forms.ts';
 import { JBadge, JRollingNumber, JSegmentedControl, type BadgeTone } from './primitives.ts';
-export { JBadge, JRollingNumber, JSegmentedControl, JKbd, type SegmentedOption } from './primitives.ts';
+export { JBadge, JRollingNumber, JSegmentedControl, JKbd, type SegmentedOption, type BadgeTone, type BadgeSize, type BadgeVariant } from './primitives.ts';
+export { JAccordion, JTabs } from './disclosure.ts';
+export { JBreadcrumbs, JPagination, type BreadcrumbItem, type PaginationLabels } from './navigation.ts';
 
 export type ActionButtonStage = 'idle' | 'confirming' | 'pending' | 'success' | 'error';
 export type IslandMode = 'compact' | 'active' | 'expanded';
@@ -53,7 +55,7 @@ const stateLabels: Record<ActionButtonStage, [string, BadgeTone]> = {
   error: ['Failed', 'danger'],
 };
 
-export const JStateButton = defineComponent({
+export const JStateButton = /* @__PURE__ */ defineComponent({
   name: 'JStateButton',
   props: {
     id: String,
@@ -224,7 +226,7 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
   ]);
 }
 
-export const JScrubPanel = defineComponent({
+export const JScrubPanel = /* @__PURE__ */ defineComponent({
   name: 'JScrubPanel',
   props: {
     id: String,
@@ -325,7 +327,7 @@ export const JScrubPanel = defineComponent({
   },
 });
 
-export const JSlideConfirm = defineComponent({
+export const JSlideConfirm = /* @__PURE__ */ defineComponent({
   name: 'JSlideConfirm',
   props: {
     id: String,
@@ -454,7 +456,7 @@ function restoreDisclosureFocus(button: HTMLButtonElement | null) {
   if (button?.nextElementSibling?.contains(button.ownerDocument.activeElement)) button.focus({ preventScroll: true });
 }
 
-export const JDynamicIsland = defineComponent({
+export const JDynamicIsland = /* @__PURE__ */ defineComponent({
   name: 'JDynamicIsland',
   props: { id: String, mode: String as PropType<IslandMode> },
   emits: ['update:mode'],
@@ -538,7 +540,7 @@ export const JDynamicIsland = defineComponent({
   },
 });
 
-export const JMorphCard = defineComponent({
+export const JMorphCard = /* @__PURE__ */ defineComponent({
   name: 'JMorphCard',
   props: {
     id: String,
@@ -624,7 +626,7 @@ export * from './composer.ts';
 const thinkingLabels = ['Checking contrast…', 'Applying spacing…', 'Checks complete'];
 const thinkingSteps = ['Check contrast', 'Apply spacing'];
 
-export const JThinkingMorph = defineComponent({
+export const JThinkingMorph = /* @__PURE__ */ defineComponent({
   name: 'JThinkingMorph',
   props: { id: String, step: Number },
   emits: ['update:step'],
@@ -686,7 +688,7 @@ const approvalLabels: Record<ApprovalStatus, [string, BadgeTone]> = {
   pending: ['Pending', 'warn'], approved: ['Approved', 'ok'], denied: ['Denied', 'danger'],
 };
 
-export const JToolApprovalGate = defineComponent({
+export const JToolApprovalGate = /* @__PURE__ */ defineComponent({
   name: 'JToolApprovalGate',
   props: {
     id: String,
@@ -749,7 +751,7 @@ const citations = [
   { id: 3, source: 'aisdkagents.com/patterns', excerpt: 'Inline citations keep the source close to the answer.' },
 ];
 
-export const JGroundedAnswer = defineComponent({
+export const JGroundedAnswer = /* @__PURE__ */ defineComponent({
   name: 'JGroundedAnswer',
   props: { id: String, activeCitation: Number },
   emits: ['update:activeCitation'],
@@ -803,7 +805,7 @@ const budgetSegments = [
 ];
 const tokenBudget = 128;
 
-export const JContextBudgetMeter = defineComponent({
+export const JContextBudgetMeter = /* @__PURE__ */ defineComponent({
   name: 'JContextBudgetMeter',
   props: { id: String, compacted: { type: Boolean, default: undefined } },
   emits: ['update:compacted'],
@@ -853,7 +855,7 @@ const workers = [
   { name: 'Sol-2', task: 'Agent components', progress: 38 },
 ];
 
-export const JSubagentSwarmBoard = defineComponent({
+export const JSubagentSwarmBoard = /* @__PURE__ */ defineComponent({
   name: 'JSubagentSwarmBoard',
   props: { id: String, allDone: { type: Boolean, default: undefined } },
   emits: ['update:allDone'],

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ProgressButton, useJuiceAgentNode, type ProgressButtonStatus } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const lines = ['# Release notes', '## Review', 'Compare drafts.', '## Export', 'Save notes as Markdown.'];
 

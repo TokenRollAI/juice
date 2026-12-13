@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Archive, Search, Undo2 } from 'lucide-react';
 import { Button, ResourceTable, SegmentedControl, TextField, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { articleTable, createLibrary, describeLibrary, type LibrarySession } from './library-model.ts';
 
 const table = articleTable((date, label) => <time dateTime={date}>{label}</time>);

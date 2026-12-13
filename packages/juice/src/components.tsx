@@ -1,6 +1,7 @@
 "use client";
 import {
   forwardRef,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -12,7 +13,8 @@ import {
   type ReactNode,
 } from 'react';
 import { clsx } from 'clsx';
-import { attachSegmentIndicator, startSlideGesture } from './track.ts';
+import { checkboxMark, startSlideGesture } from './track.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import {
@@ -43,11 +45,15 @@ import {
 } from 'lucide-react';
 import {
   composeRefs,
+  JUICE_SPRINGS,
+  JuiceMotionAdapterContext,
   useControllableState,
   useJuice,
   useJuiceAgentNode,
   useIsomorphicLayoutEffect,
   useJuiceMotion,
+  useJuiceMotionEnabled,
+  resolveJuiceSpring,
   useRovingFocus,
   useScrubDrag,
   type JuiceSpring,
@@ -223,7 +229,7 @@ export function SegmentedControl<T extends string = string>({
   className,
   style,
   role = 'tablist',
-  spring = 'tactile',
+  spring = 'bouncy',
   'aria-label': ariaLabel,
 }: {
   id?: string;
@@ -238,11 +244,6 @@ export function SegmentedControl<T extends string = string>({
   'aria-label'?: string;
 }) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
-  const rail = useRef<HTMLSpanElement>(null);
-  const pill = useRef<HTMLSpanElement>(null);
-  const [ready, setReady] = useState(false);
-  const track = useRef<ReturnType<typeof attachSegmentIndicator> | undefined>(undefined);
   const enabled = useMemo(() => options.filter((opt) => !opt.disabled).map((opt) => opt.value), [options]);
   const [selection, setValue] = useControllableState<T | null>({
     value: controlledValue,
@@ -251,24 +252,16 @@ export function SegmentedControl<T extends string = string>({
   });
   const value = controlledValue === undefined && selection !== null && !enabled.includes(selection)
     ? enabled[0] ?? null : selection;
-  const buttons = useRef(new Map<T, HTMLButtonElement>());
+  const [buttons] = useState(() => new Map<T, HTMLButtonElement>());
+  const { animate, rail, pill, ready } = useSegmentedIndicator(buttons, value, spring);
   const currentSelection = useRef(value);
   useIsomorphicLayoutEffect(() => {
-    if (!rail.current || !pill.current || !rail.current.ownerDocument.defaultView) return;
-    const indicator = attachSegmentIndicator(rail.current, pill.current, buttons.current, setReady);
-    track.current = indicator;
-    return () => { indicator.dispose(); track.current = undefined; };
-  }, []);
-  useIsomorphicLayoutEffect(() => {
     currentSelection.current = value;
-    const config = jm.spring(spring, { bounded: true });
-    if ('stiffness' in config) track.current?.sync(value, true, config.stiffness, config.mass);
-    else track.current?.sync(value, false);
   });
   const [focused, setFocused] = useState<T>();
   const tabStop = value !== null && enabled.includes(value) ? value : enabled[0];
   const select = (next: T) => {
-    if (next === currentSelection.current || !enabled.includes(next) || buttons.current.get(next)?.matches(':disabled')) return false;
+    if (next === currentSelection.current || !enabled.includes(next) || buttons.get(next)?.matches(':disabled')) return false;
     if (controlledValue === undefined) currentSelection.current = next;
     playSound('tap');
     setValue(next);
@@ -278,7 +271,7 @@ export function SegmentedControl<T extends string = string>({
     items: enabled,
     active: focused ?? tabStop ?? ('' as T),
     onSelect: (next) => {
-      buttons.current.get(next)?.focus();
+      buttons.get(next)?.focus();
       select(next);
     },
     orientation: 'horizontal',
@@ -288,7 +281,7 @@ export function SegmentedControl<T extends string = string>({
 
   return (
     <div {...pressEvents} id={id} role={role} aria-label={ariaLabel} data-juice-segmented="true"
-      data-animate={jm.active ? undefined : 'off'}
+      data-animate={animate ? undefined : 'off'}
       className={clsx('j-seg', className)} style={style} onKeyDown={onKeyDown}>
       <span ref={rail} className="j-seg-indicator" aria-hidden="true" style={{visibility:ready ? undefined : 'hidden'}}>
         <span ref={pill} className="j-morph-pill" />
@@ -300,8 +293,8 @@ export function SegmentedControl<T extends string = string>({
           <button
             key={opt.value}
             ref={(button) => {
-              if (button) buttons.current.set(opt.value, button);
-              else buttons.current.delete(opt.value);
+              if (button) buttons.set(opt.value, button);
+              else buttons.delete(opt.value);
             }}
             type="button"
             role={isTab ? 'tab' : undefined}
@@ -344,11 +337,12 @@ type CheckboxProps = ToggleProps & {
 
 function ToggleButton({
   kind, buttonRef, id, checked: controlledChecked, defaultChecked = false, onChange,
-  className, disabled, onClick, children, label = children, spring = 'tactile',
+  className, disabled, onClick, children, label = children, spring,
   name, value, required, indeterminate = false, ...rest
 }: CheckboxProps & { kind: 'Switch' | 'Checkbox'; buttonRef: Ref<HTMLButtonElement> }) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const animate = useJuiceMotionEnabled();
+  const adapter = useContext(JuiceMotionAdapterContext);
   const [checked, setChecked] = useControllableState({ value: controlledChecked, defaultValue: defaultChecked, onChange });
   const input = useRef<HTMLInputElement>(null);
   const control = useRef<HTMLButtonElement>(null);
@@ -393,10 +387,19 @@ function ToggleButton({
   }, [name, rest.form, checked, controlledChecked, defaultChecked, setChecked]);
 
   const isSwitch = kind === 'Switch';
-  const Path = jm.adapter.path ?? 'path';
-  const pathState = (visible: boolean, duration: number) => jm.adapter.path
-    ? { initial: false, animate: { pathLength: Number(visible), opacity: Number(visible) }, transition: { duration: jm.active ? duration : 0, ease: [0.22, 1, 0.36, 1] as const } }
-    : { opacity: Number(visible) };
+  const Path = adapter?.path ?? 'path';
+  const pathState = (visible: boolean, duration: number) => adapter?.path
+    ? { initial: false, animate: { pathLength: Number(visible), opacity: Number(visible) }, transition: { duration: animate ? duration : 0, ease: [0.22, 1, 0.36, 1] as const } }
+    : { pathLength: 1, style: checkboxMark(visible) };
+  const config = resolveJuiceSpring(animate ? spring ?? 'tactile' : 'instant', { bounded: true });
+  // The default switch uses the shared CSS track. Preserve custom timing by
+  // scaling the duration with the natural period, without overshooting the rail.
+  const tactile = JUICE_SPRINGS.tactile;
+  const period = 'stiffness' in config
+    ? Math.sqrt(config.mass * tactile.stiffness / (config.stiffness * tactile.mass))
+    : 0;
+  const timing = period === 1 || !Number.isFinite(period) ? undefined
+    : { '--j-thumb-duration': `calc(var(--juice-duration-shift) * ${period})` } as CSSProperties;
   const isIndeterminate = !isSwitch && indeterminate;
   const hiddenInput = name ? (
     <input
@@ -433,23 +436,23 @@ function ToggleButton({
       aria-checked={isIndeterminate ? 'mixed' : checked}
       data-checked={isIndeterminate ? 'indeterminate' : checked}
       data-indeterminate={isIndeterminate ? 'true' : undefined}
-      data-motion={jm.enabled || undefined}
-      data-animate={jm.active ? undefined : 'off'}
+      data-motion="true"
+      data-animate={animate ? undefined : 'off'}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) toggle();
       }}
     >
       {isSwitch ? (
-        jm.adapter ? (
-          <jm.adapter.span
+        adapter ? (
+          <adapter.span
             animate={{ '--j-switch-progress': Number(checked) }}
             initial={false}
-            transition={jm.spring(spring, { bounded: true })}
+            transition={config}
             className="j-switch-thumb"
           />
         ) : (
-          <i className="j-switch-thumb" />
+          <i className="j-switch-thumb" aria-hidden="true" style={timing} />
         )
       ) : (
         <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -464,11 +467,11 @@ function ToggleButton({
   return hiddenInput ? <span className="j-toggle-wrap">{visible}{hiddenInput}</span> : visible;
 }
 
-export const Switch = forwardRef<HTMLButtonElement, ToggleProps>(function Switch(props, ref) {
+export const Switch = /* @__PURE__ */ forwardRef<HTMLButtonElement, ToggleProps>(function Switch(props, ref) {
   return <ToggleButton {...props} kind="Switch" buttonRef={ref} />;
 });
 
-export const Checkbox = forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(props, ref) {
+export const Checkbox = /* @__PURE__ */ forwardRef<HTMLButtonElement, CheckboxProps>(function Checkbox(props, ref) {
   return <ToggleButton {...props} kind="Checkbox" buttonRef={ref} />;
 });
 
@@ -493,7 +496,7 @@ export function RollingNumber({
   className?: string;
   style?: CSSProperties;
 }) {
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const formatted = useMemo(() => {
     if (format) return format(value);
     const precision = Number.isFinite(decimals) ? Math.max(0, Math.min(100, Math.trunc(decimals))) : 0;
@@ -1021,9 +1024,9 @@ export function SlideConfirm({
     reset: resetConfirm,
   });
 
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   return (
-    <div id={id} className="j-slab j-slide-wrap" data-animate={jm.active ? undefined : 'off'}>
+    <div id={id} className="j-slab j-slide-wrap" data-animate={motionEnabled ? undefined : 'off'}>
       <div
         dir="ltr"
         className="j-slide-track"

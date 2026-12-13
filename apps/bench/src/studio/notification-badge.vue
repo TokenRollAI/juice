@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useJuiceAgentNode, JButton, JNotificationBadge } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const count = ref(98);
 

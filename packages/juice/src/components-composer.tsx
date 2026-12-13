@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowUp, Check, ChevronDown, FileText, Paperclip, Pencil, RotateCcw, Undo2, Upload, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button, IconButton } from './button.tsx';
-import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotionEnabled } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
 
@@ -126,8 +126,8 @@ export function Composer({
   const focusRequested = useRef(false);
   const knownText = useRef<string | null>(null);
   const live = useRef<ComposerMessage>({ text, model: activeModel, attachments: files });
-  const jm = useJuiceMotion();
-  const menuKind = tray ?? (jm.active ? lastTray : null);
+  const motionEnabled = useJuiceMotionEnabled();
+  const menuKind = tray ?? (motionEnabled ? lastTray : null);
   const isEditing = editing !== null && last !== null;
   const shown = candidate ?? (isEditing ? editing : text);
   const currentFiles = isEditing ? last.attachments : files;
@@ -182,7 +182,7 @@ export function Composer({
         menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:enabled') ?? items[0];
     initialItem.current = null;
     if (target) menu.scrollTop = Math.max(0, target.offsetTop + target.offsetHeight - menu.clientHeight);
-    target?.focus({ preventScroll: jm.active });
+    target?.focus({ preventScroll: motionEnabled });
     function dismiss(e: Event) {
       const node = e.target as Node;
       // WebKit may focus a host ancestor between a tap on a menu button and its click.
@@ -197,7 +197,7 @@ export function Composer({
       doc.removeEventListener('pointerdown', dismiss, true);
       doc.removeEventListener('focusin', dismiss, true);
     };
-  }, [tray, jm.active]);
+  }, [tray, motionEnabled]);
 
   function closeMenu() {
     (tray === 'model' ? modelButton : contextButton).current?.focus();
@@ -400,7 +400,7 @@ export function Composer({
 
   return (
     <div ref={root} id={id} className={clsx('j-slab j-composer j-composer-box', className)}
-      data-animate={jm.active ? undefined : 'off'} data-busy={!!pending} data-disabled={disabled || undefined}>
+      data-animate={motionEnabled ? undefined : 'off'} data-busy={!!pending} data-disabled={disabled || undefined}>
       {isEditing && (
         <div className="j-composer-edit">
           <span><Pencil size={14} aria-hidden="true" />Editing last message</span>

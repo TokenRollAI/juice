@@ -10,6 +10,9 @@ const sourceAliases: Record<string, string> = {
   '@tokenroll/juice/fonts.css': local('juice/assets/fonts.css'),
   '@tokenroll/juice/styles.css': local('juice/src/styles.css'),
   '@tokenroll/juice-vue/styles.css': local('juice/src/styles.css'),
+  '@tokenroll/juice-vue/styles/examples.css': local('juice/src/styles.css'),
+  '@tokenroll/juice-vue/styles/briefing.css': local('juice/src/styles.css'),
+  '@tokenroll/juice/styles/briefing.css': local('juice/src/styles.css'),
   '@tokenroll/juice/core': local('juice/src/core.ts'),
   '@tokenroll/juice/motion': local('juice/src/motion.tsx'),
   '@tokenroll/juice/sound': local('juice/src/sound.ts'),
@@ -28,6 +31,14 @@ export default defineConfig(({ command }) => ({
       // The packages are standalone. This site builds both from one checkout,
       // so a Vue example can reuse the core the React playground already loaded.
       resolveId(source, importer) {
+        // main.tsx already imports the full sheet for this catalog. Skip the
+        // individual browser slices only in this full-library demo.
+        if (source === '@tokenroll/juice') return local('juice/dist/index.js');
+        if (source === '@tokenroll/juice-vue') return local('vue/dist/index.js');
+        if (source === '@tokenroll/juice/motion') return local('juice/dist/motion.js');
+        if (/^@tokenroll\/juice(?:-vue)?\/styles\/(briefing|examples)\.css$/.test(source)) {
+          return local('juice/dist/styles.css');
+        }
         if (source === './internal/core.js' && importer?.startsWith(local('vue/dist/'))) {
           return local('juice/dist/core.js');
         }

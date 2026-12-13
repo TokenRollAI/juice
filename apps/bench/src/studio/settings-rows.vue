@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/examples.css';
 import { ref } from 'vue';
 import { JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const settings = ref([
   { id: 'preview-comments', title: 'Preview comments', enabled: true },

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { AudioLines, FileText, Headphones, Mic, Pause, Play, Search } from 'lucide-react';
-import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { pressEvents } from './press.ts';
 import { SegmentedControl, Switch } from './components.tsx';
 import type { JuiceSoundName } from './sound.ts';
@@ -42,10 +42,10 @@ export type BeamProps = Styled & {
 
 /** Mount inside a positioned host. The mask uses its exact corner radii. */
 export function Beam({ active = true, paint = 'signal', thickness = 1.5, durationMs = 2500, className }: BeamProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   return (
     <span aria-hidden="true" className={clsx('j-amb-beam', className)} data-active={active} data-amb-paint={paint}
-      style={{ animationName: jm.active && active ? undefined : 'none', transition: jm.active ? undefined : 'none',
+      style={{ animationName: motionEnabled && active ? undefined : 'none', transition: motionEnabled ? undefined : 'none',
         padding: dimension(thickness, 1.5), animationDuration: `${Math.max(1, dimension(durationMs, 2500))}ms` }} />
   );
 }
@@ -67,21 +67,21 @@ function phaseFor(state: 'reading' | 'writing' | 'working', x: number, y: number
 export type ThinkingOrbProps = Styled & { state?: ThinkingOrbState; size?: number };
 
 export function ThinkingOrb({ state = 'working', size = 24, className }: ThinkingOrbProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const live = state === 'reading' || state === 'writing' || state === 'working';
   const cycle = state === 'working' ? 1450 : state === 'reading' ? 1750 : 1200;
   const extent = dimension(size, 24);
   return (
     <svg aria-hidden="true" focusable="false" width={extent} height={extent} viewBox="-4.6 -4.6 9.2 9.2"
       className={clsx('j-amb-orb', className)} fill="currentColor" data-state={state}
-      style={{ width: extent, height: extent, transition: jm.active ? 'width var(--juice-travel), height var(--juice-travel)' : 'none' }}>
+      style={{ width: extent, height: extent, transition: motionEnabled ? 'width var(--juice-travel), height var(--juice-travel)' : 'none' }}>
       {matrix.map(({ x, y }) => {
         const key = `${x},${y}`;
         if (!live) return marks[state].includes(key) ? <circle key={key} cx={x} cy={y} r=".46" /> : null;
         const phase = (phaseFor(state, x, y) % 1 + 1) % 1;
         const rest = 0.18 + 0.82 * Math.max(0, Math.cos(2 * Math.PI * phase)) ** 2;
         return <circle key={key} cx={x} cy={y} r=".36" className="j-amb-orb-dot"
-          opacity={rest} style={{ animationName: jm.active ? undefined : 'none', animationDelay: `${(phase - 1) * cycle}ms`, animationDuration: `${cycle}ms` }} />;
+          opacity={rest} style={{ animationName: motionEnabled ? undefined : 'none', animationDelay: `${(phase - 1) * cycle}ms`, animationDuration: `${cycle}ms` }} />;
       })}
     </svg>
   );
@@ -90,11 +90,11 @@ export function ThinkingOrb({ state = 'working', size = 24, className }: Thinkin
 export type VoiceGlowProps = Styled & { state?: VoiceGlowState; level?: number; paint?: AmbientPaint };
 
 export function VoiceGlow({ state = 'idle', level = 0.5, paint = 'signal', className }: VoiceGlowProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const input = unit(level);
   // Keep one paint layer. Changing the voice state retargets the existing glow.
   return <span aria-hidden="true" className={clsx('j-amb-glow', className)}
-    data-animate={jm.active ? undefined : 'off'} data-state={state} data-amb-paint={paint}
+    data-animate={motionEnabled ? undefined : 'off'} data-state={state} data-amb-paint={paint}
     style={{
       opacity: state === 'speaking' || state === 'thinking' ? 0.3 + input * 0.7 : 1,
       '--j-amb-rise': `${12 + input * 86}%`,
@@ -115,7 +115,7 @@ export type VoiceWordsProps = Styled & {
 };
 
 export function VoiceWords({ text, mode = 'said', progress = 1, paint = 'signal', className }: VoiceWordsProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   // Keep original separators and punctuation so layout matches ordinary inline text.
   const words = text.match(/\S+\s*/gu) ?? [];
   const count = wordCountAt(progress, words.length);
@@ -132,7 +132,7 @@ export function VoiceWords({ text, mode = 'said', progress = 1, paint = 'signal'
     return i < count ? 'full' : 'soft';
   }
 
-  return <span className={clsx('j-amb-words', className)} data-animate={jm.active ? undefined : 'off'} data-amb-paint={paint}>
+  return <span className={clsx('j-amb-words', className)} data-animate={motionEnabled ? undefined : 'off'} data-amb-paint={paint}>
     <span className="j-sr-only">{mode === 'said' ? text : leadingSpace + words.slice(0, count).join('')}</span>
     <span aria-hidden="true">{leadingSpace}{words.map((word, i) =>
       <span key={i} data-ink={inkAt(i)} style={{ visibility: mode === 'heard' && i >= count ? 'hidden' : undefined }}>{word}</span>)}</span>
@@ -155,13 +155,13 @@ const arcSegments = Array.from({ length: 28 }, (_, i) => {
 });
 
 export function WorkingArc({ active = true, size = 32, strokeWidth = 1.5, className }: WorkingArcProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const stroke = dimension(strokeWidth, 1.5);
   const radius = dimension(size, 32) / 2 + 3 + stroke / 2;
   const extent = radius * 2 + stroke;
-  return <svg aria-hidden="true" focusable="false" className={clsx('j-amb-arc', className)} data-active={active} style={{ transition: jm.active ? undefined : 'none' }}
+  return <svg aria-hidden="true" focusable="false" className={clsx('j-amb-arc', className)} data-active={active} style={{ transition: motionEnabled ? undefined : 'none' }}
     width={extent} height={extent} viewBox={`0 0 ${extent} ${extent}`} fill="none" stroke="currentColor">
-    <g className="j-amb-arc-rotor" style={{ animationName: jm.active && active ? undefined : 'none' }}><g transform={`translate(${extent / 2} ${extent / 2}) scale(${radius})`}>
+    <g className="j-amb-arc-rotor" style={{ animationName: motionEnabled && active ? undefined : 'none' }}><g transform={`translate(${extent / 2} ${extent / 2}) scale(${radius})`}>
       {arcSegments.map((d, i) => <path key={i} d={d} strokeWidth={stroke / radius} strokeLinecap="round" opacity={i / 27} />)}
     </g></g>
   </svg>;
@@ -235,8 +235,8 @@ function Scrubber({ label, value, max, readout, onChange }: {
 }
 
 function Panel({ id, className, label, preview, children }: BlockProps & { label: string; preview: ReactNode; children: ReactNode }) {
-  const jm = useJuiceMotion();
-  return <section id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-amb-panel', className)}>
+  const motionEnabled = useJuiceMotionEnabled();
+  return <section id={id} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-amb-panel', className)}>
     <div className="j-amb-stage">{preview}</div>
     <div className="j-amb-controls">{children}</div>
   </section>;

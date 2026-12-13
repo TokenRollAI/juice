@@ -29,14 +29,16 @@ function withFeatures<T, P extends object>(Element: ComponentType<P & RefAttribu
   });
 }
 
-export const BUILT_IN_MOTION_ADAPTER: Required<JuiceMotionAdapter> = {
+// Keep every access to the m proxy behind one pure construction. Consumers
+// that only read the host's reduced-motion context can drop the whole adapter.
+export const BUILT_IN_MOTION_ADAPTER: Required<JuiceMotionAdapter> = /* @__PURE__ */ (() => ({
   div: withFeatures(m.div),
   span: withFeatures(m.span),
   button: withFeatures(m.button),
   path: withFeatures(m.path),
   AnimatePresence,
   LayoutGroup,
-};
+}))();
 
 export function useHostMotionReduced() {
   return useContext(MotionConfigContext).reducedMotion;

@@ -1,6 +1,5 @@
 'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { NotificationCenter, type InboxNotification } from '@tokenroll/juice';
 

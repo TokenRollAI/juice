@@ -802,7 +802,7 @@
 }
 
 .j-cal-preset-btn {
-  min-height: 28px;
+  min-height: var(--juice-compact-height);
   max-width: 100%;
   padding: 5px 8px;
   overflow-wrap: anywhere;
@@ -896,7 +896,7 @@
 
 .j-cal-nav-btn {
   height: 26px;
-  min-width: 26px;
+  min-width: var(--juice-compact-height);
   padding: 0 6px;
   border: 0;
   border-radius: var(--juice-r-sm);

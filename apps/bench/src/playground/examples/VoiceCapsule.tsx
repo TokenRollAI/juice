@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Mic, Square } from 'lucide-react';
 import { useJuiceMotion, useJuiceAgentNode, useJuicePress, type JuiceSpring } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import './VoiceCapsule.css';
 
 export function VoiceCapsule({ spring }: { spring: JuiceSpring }) {

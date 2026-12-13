@@ -16,7 +16,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion, useRovingFocus } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotionEnabled, useRovingFocus } from './behaviors.tsx';
+import { breadcrumbTrail, movePageFocus, paginationState, type BreadcrumbItem as NavigationItem, type PaginationLabels } from './navigation.ts';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
 import { Badge, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
@@ -114,7 +115,7 @@ const MENU_ITEMS = ['guides', ...MENU_COMMANDS.map((item) => item.id)] as const;
 type MenuItem = (typeof MENU_ITEMS)[number];
 
 function InlinePanel({ open, children }: { open: boolean; children: ReactNode }) {
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   return (
     <div className="j-reveal j-inline-panel" data-open={open} data-animate={active ? undefined : 'off'}
       aria-hidden={!open} inert={open ? undefined : inertValue}>
@@ -493,14 +494,7 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
   );
 }
 
-export type BreadcrumbItem = {
-  label: ReactNode;
-  href?: string;
-  onClick?: () => void;
-  current?: boolean;
-  title?: string;
-  icon?: ReactNode;
-};
+export type BreadcrumbItem = NavigationItem<ReactNode>;
 
 export type BreadcrumbsProps = {
   items?: readonly BreadcrumbItem[];
@@ -525,32 +519,11 @@ export function Breadcrumbs({
   className,
   style,
 }: BreadcrumbsProps) {
-  const normalizedSegments = (segments ?? []).filter((segment, index, arr) => {
-    if (segment === '') return false;
-    if (segment.trim() === '/' && index > 0 && arr[index - 1]?.trim() === '/') return false;
-    return true;
-  });
-
-  const resolvedItems: readonly BreadcrumbItem[] = items ?? normalizedSegments.map((segment, index) => ({
-    label: segment,
-    title: segment,
-    current: index === current,
-    onClick: onNavigate ? () => onNavigate(index) : undefined,
-  }));
-
-  const isSlashSeparator = typeof separator === 'string' && separator.trim() === '/';
-
+  const trail = breadcrumbTrail({ items, segments, current, onNavigate, separator });
   return (
-    <nav aria-label={ariaLabel} className={clsx('j-breadcrumbs', className)} style={style}>
+    <nav {...pressEvents} aria-label={ariaLabel} className={clsx('j-breadcrumbs', className)} style={style}>
       <ol className="j-breadcrumbs-list">
-        {resolvedItems.map((item, index) => {
-          const isCurrent = item.current ?? (current !== undefined ? index === current : index === resolvedItems.length - 1);
-          const itemTitle = item.title ?? (typeof item.label === 'string' ? item.label : undefined);
-          const prevItem = index > 0 ? resolvedItems[index - 1] : undefined;
-          const prevIsRootSlash = typeof prevItem?.label === 'string' && prevItem.label.trim() === '/';
-          const currIsRootSlash = typeof item.label === 'string' && item.label.trim() === '/';
-          const hideDuplicateSlash = isSlashSeparator && (prevIsRootSlash || currIsRootSlash);
-          const showSep = index > 0 && !hideDuplicateSlash;
+        {trail.map(({ item, index, isCurrent, itemTitle, showSep }) => {
           const customRendered = renderItem ? renderItem(item, index, { isCurrent }) : undefined;
 
           return (
@@ -595,6 +568,7 @@ export function Breadcrumbs({
               ) : (
                 <span
                   className="j-breadcrumbs-text"
+                  style={{ minWidth: 0, overflowWrap: 'anywhere' }}
                   data-current={isCurrent ? 'true' : undefined}
                   title={itemTitle}
                   aria-current={isCurrent ? 'page' : undefined}
@@ -611,39 +585,7 @@ export function Breadcrumbs({
   );
 }
 
-export type PaginationLabels = {
-  nav?: string;
-  previous?: string;
-  next?: string;
-  page?: (n: number) => string;
-  ellipsis?: string;
-};
-
-function buildPaginationRange(page: number, pageCount: number, siblingCount = 1): Array<number | 'ellipsis'> {
-  if (pageCount <= 0) return [];
-  const totalSlots = siblingCount * 2 + 5;
-  if (pageCount <= totalSlots) {
-    return Array.from({ length: pageCount }, (_, i) => i + 1);
-  }
-  const leftSibling = Math.max(page - siblingCount, 1);
-  const rightSibling = Math.min(page + siblingCount, pageCount);
-  const showLeftEllipsis = leftSibling > 2;
-  const showRightEllipsis = rightSibling < pageCount - 1;
-
-  if (!showLeftEllipsis && showRightEllipsis) {
-    const leftCount = 3 + siblingCount * 2;
-    const leftRange = Array.from({ length: leftCount }, (_, i) => i + 1);
-    return [...leftRange, 'ellipsis', pageCount];
-  }
-  if (showLeftEllipsis && !showRightEllipsis) {
-    const rightCount = 3 + siblingCount * 2;
-    const start = pageCount - rightCount + 1;
-    const rightRange = Array.from({ length: rightCount }, (_, i) => start + i);
-    return [1, 'ellipsis', ...rightRange];
-  }
-  const middleRange = Array.from({ length: rightSibling - leftSibling + 1 }, (_, i) => leftSibling + i);
-  return [1, 'ellipsis', ...middleRange, 'ellipsis', pageCount];
-}
+export type { PaginationLabels } from './navigation.ts';
 
 export function Pagination({
   page,
@@ -662,21 +604,15 @@ export function Pagination({
   className?: string;
   style?: CSSProperties;
 }) {
-  const nav = useRef<HTMLElement>(null);
-  const items = buildPaginationRange(page, pageCount, siblingCount);
-  const navLabel = labels?.nav ?? 'Pagination';
-  const prevLabel = labels?.previous ?? 'Previous page';
-  const nextLabel = labels?.next ?? 'Next page';
-  const pageLabel = labels?.page ?? ((n: number) => `Page ${n}`);
-  const ellipsisText = labels?.ellipsis ?? '…';
-
+  const { current, previous, next, items, navLabel, prevLabel, nextLabel, pageLabel, ellipsisText } =
+    paginationState(page, pageCount, siblingCount, labels);
   return (
-    <nav ref={nav} aria-label={navLabel} className={clsx('j-pagination', className)} style={style}>
+    <nav aria-label={navLabel} className={clsx('j-pagination', className)} style={style}>
       <IconButton
         variant="ghost"
         label={prevLabel}
-        disabled={page <= 1 || pageCount < 1}
-        onClick={() => onChange(page - 1)}
+        disabled={previous === undefined}
+        onClick={() => { if (previous !== undefined) onChange(previous); }}
       >
         <ChevronLeft size={14} aria-hidden="true" />
       </IconButton>
@@ -693,24 +629,11 @@ export function Pagination({
             key={item}
             size="sm"
             className="j-pagination-btn"
-            variant={item === page ? 'primary' : 'ghost'}
+            variant={item === current ? 'primary' : 'ghost'}
             aria-label={pageLabel(item)}
-            aria-current={item === page ? 'page' : undefined}
+            aria-current={item === current ? 'page' : undefined}
             data-page={item}
-            onKeyDown={(event) => {
-              const buttons = Array.from(nav.current?.querySelectorAll<HTMLButtonElement>('[data-page]') ?? []);
-              const currentIdx = buttons.indexOf(event.currentTarget);
-              if (currentIdx < 0) return;
-              let target: HTMLButtonElement | undefined;
-              const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
-              if (event.key === 'ArrowRight') target = buttons[currentIdx + direction];
-              else if (event.key === 'ArrowLeft') target = buttons[currentIdx - direction];
-              else if (event.key === 'Home') target = buttons[0];
-              else if (event.key === 'End') target = buttons.at(-1);
-              else return;
-              event.preventDefault();
-              target?.focus();
-            }}
+            onKeyDown={event => { if (!event.nativeEvent.isComposing) movePageFocus(event); }}
             onClick={() => onChange(item)}
           >
             {item}
@@ -720,8 +643,8 @@ export function Pagination({
       <IconButton
         variant="ghost"
         label={nextLabel}
-        disabled={page >= pageCount}
-        onClick={() => onChange(page + 1)}
+        disabled={next === undefined}
+        onClick={() => { if (next !== undefined) onChange(next); }}
       >
         <ChevronRight size={14} aria-hidden="true" />
       </IconButton>
@@ -972,7 +895,7 @@ const VISIBLE_MEMBERS = 4;
 
 export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
   const { playSound } = useJuice();
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const extraId = useId();
   const expandButton = useRef<HTMLButtonElement>(null);
   const [member, setMember] = useState<Member>(MEMBERS[0]);

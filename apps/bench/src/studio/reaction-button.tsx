@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { ReactionButton, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'reaction-button' }: { id?: string } = {}) {
   const [pressed, setPressed] = useState(false);

@@ -2,7 +2,7 @@
 import { forwardRef, useId, useMemo, useRef, type HTMLAttributes } from 'react';
 import { clsx } from 'clsx';
 import { Check, Save } from 'lucide-react';
-import { composeRefs, useIsomorphicLayoutEffect, useJuiceMotion } from './behaviors.tsx';
+import { composeRefs, useIsomorphicLayoutEffect, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { Button } from './button.tsx';
 
 export type ErrorSummaryItem = {
@@ -20,12 +20,12 @@ export type ErrorSummaryProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'>
   focusKey?: string | number;
 };
 
-export const ErrorSummary = forwardRef<HTMLDivElement, ErrorSummaryProps>(function ErrorSummary(
+export const ErrorSummary = /* @__PURE__ */ forwardRef<HTMLDivElement, ErrorSummaryProps>(function ErrorSummary(
   { errors, heading = 'There is a problem', autoFocus = true, focusKey, className, ...rest },
   forwardedRef,
 ) {
   const id = useId();
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const summary = useRef<HTMLDivElement>(null);
   const ref = useMemo(() => composeRefs(summary, forwardedRef), [forwardedRef]);
   const visible = errors.length > 0;
@@ -91,7 +91,7 @@ const defaultLabels: SaveBarLabels = {
 };
 
 /** Controlled feedback and native form actions. Handle save and retry in the form's onSubmit. */
-export const SaveBar = forwardRef<HTMLDivElement, SaveBarProps>(function SaveBar(
+export const SaveBar = /* @__PURE__ */ forwardRef<HTMLDivElement, SaveBarProps>(function SaveBar(
   { status, form, disabled, onDiscard, onUndo, labels, className, ...rest },
   ref,
 ) {

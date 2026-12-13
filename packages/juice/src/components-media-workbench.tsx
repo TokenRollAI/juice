@@ -43,7 +43,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { composeRefs, useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { composeRefs, useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { Button } from './button.tsx';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
@@ -131,7 +131,7 @@ function IconButton({
 }
 
 export function ProgressRing({ value, size = 16, decorative = false }: { value: number; size?: number; decorative?: boolean }) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const percent = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   return (
     <svg className="j-ring-svg" width={size} height={size} viewBox="0 0 32 32"
@@ -141,7 +141,7 @@ export function ProgressRing({ value, size = 16, decorative = false }: { value: 
       <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" strokeWidth="2.5"
         transform="rotate(-90 16 16)" pathLength="100" strokeDasharray="100 100"
         strokeLinecap={percent === 0 ? 'butt' : 'round'}
-        style={{ strokeDashoffset: 100 - percent, transition: jm.active ? 'stroke-dashoffset var(--juice-travel)' : 'none' }} />
+        style={{ strokeDashoffset: 100 - percent, transition: motionEnabled ? 'stroke-dashoffset var(--juice-travel)' : 'none' }} />
       {!decorative && <text x="16" y="16" textAnchor="middle" dominantBaseline="central" fill="currentColor"
         aria-hidden="true" style={{ ...mono, fontSize: 10, fontWeight: 600 }}>{Math.round(percent)}</text>}
     </svg>
@@ -1708,7 +1708,7 @@ function isProvider(value: string): value is Provider {
 
 export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: string } = {}) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const [entries, setEntries] = useState<Record<Provider, SecretEntry>>({
     OpenAI: { suffix: '8f2a' },
     ElevenLabs: { suffix: '4c91' },
@@ -1758,7 +1758,7 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card} {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
+    <div id={id} className="j-slab j-fnd-card" style={card} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'}>
       <div style={header}>
         <strong style={heading}>API keys</strong>
         <span style={{ ...row, ...muted }}><KeyRound size={12} /> {providers.filter((provider) => entries[provider].suffix).length} saved</span>

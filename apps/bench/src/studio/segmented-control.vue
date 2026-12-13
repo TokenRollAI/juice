@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { JSegmentedControl } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const period = ref('day');
 const periods = [

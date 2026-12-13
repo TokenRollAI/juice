@@ -32,7 +32,7 @@ export type BlockSpec = {
   /** A short task for the gallery. Keep full instructions in the detail view. */
   caption: string;
   summary: string;
-  agentActions: Array<{ label: string; action: string; payload?: unknown }>;
+  agentActions: Array<{ label: string; action: string; payload?: unknown; matches?: Record<string, unknown> }>;
   /** JSX fragment (literal props only) or a complete self-contained module starting with 'use client' / import. */
   reactCode: string;
   vueCode?: string;
@@ -283,7 +283,6 @@ export const BLOCK_CATALOG: BlockSpec[] = [
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button } from '@tokenroll/juice';
 
@@ -319,7 +318,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { TextField } from '@tokenroll/juice';
 
@@ -356,7 +354,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Select } from '@tokenroll/juice';
 
@@ -395,7 +392,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Checkbox, RadioCard } from '@tokenroll/juice';
 
@@ -440,7 +436,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { NumberField, Slider } from '@tokenroll/juice';
 
@@ -471,7 +466,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Tag, TextField } from '@tokenroll/juice';
 
@@ -515,13 +509,12 @@ export default function Example() {
     caption: 'Switch between day, week and month.',
     summary:'Choose one time range. Reverse direction mid-slide or use the arrow keys to move between options.',
     agentActions:[
-      {label:'View month',action:'select',payload:'month'},
-      {label:'View week',action:'select',payload:'week'},
-      {label:'View day',action:'select',payload:'day'},
+      { label: 'View month', action: 'select', payload: 'month', matches: { value: 'month' } },
+      { label: 'View week', action: 'select', payload: 'week', matches: { value: 'week' } },
+      { label: 'View day', action: 'select', payload: 'day', matches: { value: 'day' } },
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SegmentedControl } from '@tokenroll/juice';
 
@@ -560,7 +553,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Switch } from '@tokenroll/juice';
 
@@ -616,7 +608,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, Dialog } from '@tokenroll/juice';
 
@@ -670,7 +661,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, DropdownMenu } from '@tokenroll/juice';
 
@@ -721,7 +711,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, Popover, Switch, Tooltip } from '@tokenroll/juice';
 
@@ -759,12 +748,11 @@ export default function Example() {
     caption: 'Open one section or expand them all.',
     summary: 'Disclosure accordion with single or multiple open items and an expand/collapse-all action.',
     agentActions: [
-      { label: 'Open second item', action: 'openItem', payload: 'audio' },
-      { label: 'Open third item', action: 'openItem', payload: 'bridge' },
-      { label: 'Toggle All Items', action: 'toggleAll' },
+      { label: 'Open second item', action: 'openItem', payload: 'audio', matches: { openItems: ['tokens', 'audio'] } },
+      { label: 'Open third item', action: 'openItem', payload: 'bridge', matches: { openItems: ['tokens', 'audio', 'bridge'] } },
+      { label: 'Toggle All Items', action: 'toggleAll', matches: { openItems: [] } },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Accordion } from '@tokenroll/juice';
+    reactCode: `import { Accordion } from '@tokenroll/juice';
 
 const faqs = [
   { id: 'billing', question: 'How does billing work?', answer: 'You are billed monthly for active seats.' },
@@ -796,13 +784,12 @@ export default function Example() {
     caption: 'Follow a path and step through results.',
     summary: 'Clickable breadcrumb trail paired with a pagination bar and an item range readout.',
     agentActions: [
-      { label: 'Next Page →', action: 'nextPage' },
-      { label: '← Prev Page', action: 'prevPage' },
-      { label: 'Jump to Page 4', action: 'setPage', payload: 4 },
+      { label: 'Next Page →', action: 'nextPage', matches: { page: 2, first: 21, last: 40 } },
+      { label: '← Prev Page', action: 'prevPage', matches: { page: 1, first: 1, last: 20 } },
+      { label: 'Jump to Page 4', action: 'setPage', payload: 4, matches: { page: 4, first: 61, last: 80 } },
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Breadcrumbs, Pagination } from '@tokenroll/juice';
 
@@ -830,8 +817,7 @@ export default function Example() {
       { label: 'Warning Quota (84%)', action: 'setUsage', payload: 84 },
       { label: 'Critical Quota (95%)', action: 'setUsage', payload: 95 },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Alert, Progress } from '@tokenroll/juice';
+    reactCode: `import { Alert, Progress } from '@tokenroll/juice';
 
 const usage = 84;
 
@@ -859,8 +845,7 @@ export default function Example() {
       { label: 'Select EK', action: 'selectMember', payload: 'EK' },
       { label: 'Toggle Reviewer', action: 'toggleReviewer' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Avatar } from '@tokenroll/juice';
+    reactCode: `import { Avatar } from '@tokenroll/juice';
 
 const team = [
   { initials: 'AL', name: 'Ana Lima' },
@@ -893,8 +878,7 @@ export default function Example() {
       { label: '+ Populate Webhook', action: 'populate' },
       { label: 'Reset to Empty', action: 'resetEmpty' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Button, EmptyState } from '@tokenroll/juice';
+    reactCode: `import { Button, EmptyState } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -926,7 +910,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SlashMentionComposer } from '@tokenroll/juice';
 
@@ -1071,7 +1054,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ToolApprovalGate, type ToolApprovalDecision } from '@tokenroll/juice';
 
@@ -1355,7 +1337,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { CommandPalette } from '@tokenroll/juice';
 
 const commands = [
@@ -1421,7 +1402,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, RollingNumber } from '@tokenroll/juice';
 
@@ -1612,9 +1592,9 @@ export default function Example() {
     caption: 'Switch panels without a jump in height.',
     summary: 'Tabs with arrow-key navigation and height-stable panels.',
     agentActions: [
-      { label: 'Tab: Overview', action: 'setTab', payload: 'overview' },
-      { label: 'Tab: Bindings', action: 'setTab', payload: 'bindings' },
-      { label: 'Tab: Logs', action: 'setTab', payload: 'logs' },
+      { label: 'Tab: Overview', action: 'setTab', payload: 'overview', matches: { tab: 'overview' } },
+      { label: 'Tab: Bindings', action: 'setTab', payload: 'bindings', matches: { tab: 'bindings' } },
+      { label: 'Tab: Logs', action: 'setTab', payload: 'logs', matches: { tab: 'logs' } },
     ],
     reactCode: `<TabsMorph />`,
   },
@@ -1692,7 +1672,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ContextMenu } from '@tokenroll/juice';
 
@@ -1738,8 +1717,7 @@ export default function Example() {
       { label: 'Toggle Rulers', action: 'runCommand', payload: 'toggle-rulers' },
       { label: 'New Window (⌘N)', action: 'runCommand', payload: 'new-window' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Menubar } from '@tokenroll/juice';
+    reactCode: `import { Menubar } from '@tokenroll/juice';
 
 const menus = [
   {
@@ -1779,8 +1757,7 @@ export default function Example() {
       { label: 'Open Patterns', action: 'selectSection', payload: 'Patterns' },
       { label: 'Collapse Viewport', action: 'selectSection', payload: null },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { NavigationMenu } from '@tokenroll/juice';
+    reactCode: `import { NavigationMenu } from '@tokenroll/juice';
 
 const sections = [
   {
@@ -1824,7 +1801,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Toggle, ToggleGroup, ToggleGroupItem, Toolbar } from '@tokenroll/juice';
 
@@ -1859,8 +1835,7 @@ export default function Example() {
       { label: 'Jump to 50%', action: 'scrollToPos', payload: 'mid' },
       { label: 'Jump to Bottom', action: 'scrollToPos', payload: 'bottom' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { ScrollArea } from '@tokenroll/juice';
+    reactCode: `import { ScrollArea } from '@tokenroll/juice';
 
 const releases = Array.from({ length: 20 }, (_, i) => 'Release v2.' + (20 - i) + '.0');
 
@@ -1889,8 +1864,7 @@ export default function Example() {
       { label: '1:1 Square', action: 'setRatio', payload: '1:1' },
       { label: '9:16 Vertical', action: 'setRatio', payload: '9:16' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { AspectRatio } from '@tokenroll/juice';
+    reactCode: `import { AspectRatio } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -1922,7 +1896,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { AlertDialog } from '@tokenroll/juice';
 
 export default function Example() {
@@ -1951,7 +1924,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Collapsible, DualRangeSlider } from '@tokenroll/juice';
 
@@ -1990,7 +1962,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, Field, Fieldset, Form } from '@tokenroll/juice';
 
@@ -2034,7 +2005,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Autocomplete } from '@tokenroll/juice';
 
@@ -2074,7 +2044,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CheckboxGroup } from '@tokenroll/juice';
 
@@ -2113,7 +2082,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ScrubNumberField } from '@tokenroll/juice';
 
@@ -2142,8 +2110,7 @@ export default function Example() {
       { label: 'Indeterminate Progress', action: 'setProgressVal', payload: 'indeterminate' },
       { label: 'Complete Progress 100%', action: 'setProgressVal', payload: 100 },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Meter, Progress } from '@tokenroll/juice';
+    reactCode: `import { Meter, Progress } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -2168,8 +2135,7 @@ export default function Example() {
       { label: 'Preview @juice-ui/vue', action: 'previewTarget', payload: '@juice-ui/vue' },
       { label: 'Preview joplo-core', action: 'previewTarget', payload: 'joplo-core' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { PreviewCard } from '@tokenroll/juice';
+    reactCode: `import { PreviewCard } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -2200,7 +2166,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, FloatingPopover } from '@tokenroll/juice';
 
@@ -2248,7 +2213,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { BreadcrumbSelect } from '@tokenroll/juice';
 
@@ -2282,8 +2246,7 @@ export default function Example() {
       { label: 'Compact Width (190px)', action: 'setToolbarWidth', payload: 190 },
       { label: 'Full Width (288px)', action: 'setToolbarWidth', payload: 288 },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { AdaptiveToolbar } from '@tokenroll/juice';
+    reactCode: `import { AdaptiveToolbar } from '@tokenroll/juice';
 
 const actions = [
   { id: 'share', label: 'Share', priority: 3, onPress: () => console.log('share') },
@@ -2310,7 +2273,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SwatchGridPicker } from '@tokenroll/juice';
 
@@ -2349,8 +2311,7 @@ export default function Example() {
       { label: 'Toggle Rule Filter', action: 'toggleRuleMode' },
       { label: 'Copy Source Path', action: 'copySource' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { InspectorSheet } from '@tokenroll/juice';
+    reactCode: `import { InspectorSheet } from '@tokenroll/juice';
 
 const rules = [
   { id: 'contrast', label: 'Text contrast', detail: '7.2:1 on card', status: 'verified' },
@@ -2386,7 +2347,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { MediaTransport } from '@tokenroll/juice';
 
@@ -2421,7 +2381,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Button, IdleAutoHideBar } from '@tokenroll/juice';
 
@@ -2452,7 +2411,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CornerSnapOrb } from '@tokenroll/juice';
 
@@ -2486,8 +2444,7 @@ export default function Example() {
       { label: 'Advance +25% Frame', action: 'advanceJob' },
       { label: 'Cancel Export', action: 'cancelJob' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { ProgressRing, TaskProgressCard } from '@tokenroll/juice';
+    reactCode: `import { ProgressRing, TaskProgressCard } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -2514,8 +2471,7 @@ export default function Example() {
       { label: 'Copy CLI Command', action: 'copyCommand' },
       { label: 'Copy Share URL', action: 'copyShareUrl' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { CopySnippet } from '@tokenroll/juice';
+    reactCode: `import { CopySnippet } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -2540,8 +2496,7 @@ export default function Example() {
       { label: 'Rotate Anthropic Key', action: 'saveKey', payload: { provider: 'Anthropic', rawKey: 'sk-ant-api03-7742' } },
       { label: 'Remove Cloudflare Key', action: 'removeKey', payload: 'Cloudflare' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { MaskedSecretInput } from '@tokenroll/juice';
+    reactCode: `import { MaskedSecretInput } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -2571,7 +2526,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { SiteHeader } from '@tokenroll/juice';
 
 const links = [
@@ -2609,7 +2563,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { SiteFooter } from '@tokenroll/juice';
 
 const columns = [
@@ -2656,7 +2609,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CalendarRangePicker, type DateRange } from '@tokenroll/juice';
 
@@ -2681,7 +2633,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { MultiSelect } from '@tokenroll/juice';
 
@@ -2721,7 +2672,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { StepWizard, type StepWizardData } from '@tokenroll/juice';
 
 async function createWorkspace(data: StepWizardData) {
@@ -2753,7 +2703,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Carousel, type CarouselSlide } from '@tokenroll/juice';
 
@@ -2804,7 +2753,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { RichTextEditor } from '@tokenroll/juice';
 
@@ -2838,7 +2786,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { CommentThread, type ThreadComment } from '@tokenroll/juice';
 
@@ -2890,7 +2837,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ActivityTimeline, type TimelineEvent } from '@tokenroll/juice';
 
@@ -2929,7 +2875,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { AreaChart, type ChartPeriod } from '@tokenroll/juice';
 
@@ -2978,8 +2923,7 @@ export default function Example() {
       { label: 'Paint: cobalt', action: 'setPaint', payload: 'cobalt' },
       { label: 'Shape: input', action: 'setShape', payload: 'input' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Beam } from '@tokenroll/juice';
+    reactCode: `import { Beam } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3005,7 +2949,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { ThinkingOrb, type ThinkingOrbState } from '@tokenroll/juice';
 
@@ -3032,8 +2975,7 @@ export default function Example() {
       { label: 'State: speaking', action: 'setState', payload: 'speaking' },
       { label: 'Level 90%', action: 'setLevel', payload: 0.9 },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { VoiceGlow } from '@tokenroll/juice';
+    reactCode: `import { VoiceGlow } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3056,8 +2998,7 @@ export default function Example() {
       { label: 'Pause', action: 'pause' },
       { label: 'Mode: heard', action: 'setMode', payload: 'heard' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { VoiceWords } from '@tokenroll/juice';
+    reactCode: `import { VoiceWords } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3081,8 +3022,7 @@ export default function Example() {
       { label: 'Toggle arc', action: 'toggleActive' },
       { label: 'Tone: emerald', action: 'setTone', payload: 'emerald' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { WorkingArc } from '@tokenroll/juice';
+    reactCode: `import { WorkingArc } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3115,7 +3055,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Rating } from '@tokenroll/juice';
 
@@ -3147,7 +3086,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { SortableList, type PriorityTask } from '@tokenroll/juice';
 
@@ -3175,8 +3113,7 @@ export default function Example() {
       { label: 'Go to Projects', action: 'navigate', payload: 'projects' },
       { label: 'Collapse', action: 'toggleCollapsed' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { AppSidebar } from '@tokenroll/juice';
+    reactCode: `import { AppSidebar } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3202,7 +3139,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { Questionnaire, type QuestionnaireState } from '@tokenroll/juice';
 
@@ -3230,8 +3166,7 @@ export default function Example() {
       { label: 'Environment: Live', action: 'setEnvironment', payload: 'Live' },
       { label: 'Format: TOML', action: 'setFormat', payload: 'TOML' },
     ],
-    reactCode: `import '@tokenroll/juice/styles.css';
-import { Button, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput } from '@tokenroll/juice';
+    reactCode: `import { Button, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput } from '@tokenroll/juice';
 
 export default function Example() {
   return (
@@ -3263,7 +3198,6 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { useState } from 'react';
 import { AgentTrace } from '@tokenroll/juice';
 

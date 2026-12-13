@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { JStateButton } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 </script>
 
 <template>

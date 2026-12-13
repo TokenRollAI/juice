@@ -914,7 +914,7 @@ export function TooltipRoot({
 export type TooltipTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> &
   SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }>;
 
-export const TooltipTrigger = forwardRef<HTMLButtonElement, TooltipTriggerProps>(function TooltipTrigger(
+export const TooltipTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TooltipTriggerProps>(function TooltipTrigger(
   { asChild, render, children, onPointerEnter, onPointerLeave, onPointerDown, onFocus, onBlur, onKeyDown, ...rest },
   forwardedRef,
 ) {
@@ -985,7 +985,7 @@ export type TooltipContentProps = HTMLAttributes<HTMLDivElement> & {
   kbd?: string;
 };
 
-export const TooltipContent = forwardRef<HTMLDivElement, TooltipContentProps>(function TooltipContent(
+export const TooltipContent = /* @__PURE__ */ forwardRef<HTMLDivElement, TooltipContentProps>(function TooltipContent(
   { side = 'top', align = 'center', sideOffset = 6, kbd, className, style, children, ...rest },
   forwardedRef,
 ) {
@@ -1043,7 +1043,7 @@ function TooltipComponent(props: LegacyTooltipProps | TooltipRootProps) {
   return <TooltipRoot {...(props as TooltipRootProps)} />;
 }
 
-export const Tooltip = Object.assign(TooltipComponent, {
+export const Tooltip = /* @__PURE__ */ Object.assign(TooltipComponent, {
   Provider: TooltipProvider,
   Root: TooltipRoot,
   Trigger: TooltipTrigger,

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue';
 import { JQuickActions, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const tools = [
   { id: 'pin', key: 'pinned', label: 'Pin', status: 'Pinned', path: 'M8 3h8m-7 0v6l-4 5v1h14v-1l-4-5V3m-3 12v6' },

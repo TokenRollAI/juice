@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useJuiceAgentNode, JRunCheckpoint } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const period = ref('week');
 const options = [

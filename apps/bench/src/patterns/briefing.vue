@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/briefing.css';
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type PropType } from 'vue';
 import {
   JButton,
@@ -8,7 +9,6 @@ import {
   JStreamingText,
   useJuiceAgentNode,
 } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import {
   createBriefing,
   describeBrief,

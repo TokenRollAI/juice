@@ -12,6 +12,8 @@ import {
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import { ACCENTS, accentStyles, getAccentSpec, type Accent } from '../palette.ts';
 import { instructions, springFor, type Tuning } from '../playground/recipes.ts';
+import { reactInstallCommand } from '../example-source.ts';
+import { projectSetup } from '../ui/install-mode.ts';
 import { CopyAction } from '../ui/feedback.tsx';
 import { Boundary } from '../ui/boundary.tsx';
 import { PatternCache } from '../ui/pattern-cache.tsx';
@@ -137,7 +139,8 @@ function Appearance({ look, change }: { look: Required<Look>; change: (patch: Pa
 function appPrompt(look: Required<Look>, tuning: Tuning) {
   return [
     instructions(look.theme, look.accent === 'juice' ? 'citrus orange' : getAccentSpec(look.accent).label, tuning),
-    'Make Juice Mail, a responsive local inbox for a travel magazine. Use fictional data only. Never send a real email.',
+    projectSetup(reactInstallCommand()),
+    'Build Juice Mail, a responsive local inbox for a travel magazine, in React 18 or 19. Use fictional data only. Never send a real email.',
     'Build a desktop mailbox with sidebar, searchable list and reader. Show a phone inbox beside it on wide screens. On phones, open a message in place with a back button.',
     'Share stars, unread counts, archives, replies and drafts. Keep each device’s search and navigation independent. Include an undo action.',
     'Use JuiceProvider with Button, IconButton, Avatar, TextField, Textarea, DropdownMenu and Dialog. On mobile, swipe a SwipeRow to reveal Archive, then tap to confirm. Keep the same action in the reader. Include keyboard controls, named actions and focus return.',

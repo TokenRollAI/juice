@@ -1,21 +1,30 @@
 import { computed, defineComponent, h, ref, type PropType, type SlotsType } from 'vue';
 import { pressEvents, useJuice, useJuiceAgentNode, useJuiceMotion, useModel } from './runtime.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
+import { rovingIndex } from './internal/core.ts';
 
-export const JKbd = defineComponent({
+export const JKbd = /* @__PURE__ */ defineComponent({
   name: 'JKbd',
   setup(_, { slots }) {
     return () => h('kbd', { class: 'j-kbd' }, slots.default?.());
   },
 });
 
-export type BadgeTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal';
+export type BadgeTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'signal' | 'info';
+export type BadgeVariant = 'soft' | 'solid' | 'outline';
+export type BadgeSize = 'xs' | 'sm' | 'md';
 
-export const JBadge = defineComponent({
+export const JBadge = /* @__PURE__ */ defineComponent({
   name: 'JBadge',
-  props: { tone: { type: String as PropType<BadgeTone>, default: 'neutral' } },
+  props: {
+    tone: { type: String as PropType<BadgeTone>, default: 'neutral' },
+    variant: { type: String as PropType<BadgeVariant>, default: 'soft' },
+    size: { type: String as PropType<BadgeSize>, default: 'sm' },
+  },
   setup(props, { slots }) {
-    return () => h('span', { class: 'j-badge', 'data-tone': props.tone }, slots.default?.());
+    return () => h('span', {
+      class: 'j-badge', 'data-tone': props.tone, 'data-variant': props.variant, 'data-size': props.size,
+    }, slots.default?.());
   },
 });
 
@@ -28,7 +37,7 @@ export type SegmentedOption = {
   title?: string;
 };
 
-export const JSegmentedControl = defineComponent({
+export const JSegmentedControl = /* @__PURE__ */ defineComponent({
   name: 'JSegmentedControl',
   props: {
     id: String,
@@ -70,24 +79,15 @@ export const JSegmentedControl = defineComponent({
 
     function onKeyDown(event: KeyboardEvent, value: string) {
       const options = enabled.value;
-      if (props.disabled || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (props.disabled || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
       const current = options.findIndex(option => option.value === value);
       if (current < 0) return;
 
-      let next = current;
-      switch (event.key) {
-        case 'ArrowLeft':
-        case 'ArrowRight': {
-          const button = buttons.get(value);
-          const rtl = button?.ownerDocument?.defaultView?.getComputedStyle(button).direction === 'rtl';
-          const step = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
-          next = (current + step + options.length) % options.length;
-          break;
-        }
-        case 'Home': next = 0; break;
-        case 'End': next = options.length - 1; break;
-        default: return;
-      }
+      const button = buttons.get(value);
+      const rtl = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+        button?.ownerDocument.defaultView?.getComputedStyle(button).direction === 'rtl';
+      const next = rovingIndex(event.key, current, options.length, 'horizontal', rtl);
+      if (next === undefined) return;
       const option = options[next];
       if (!option) return;
       event.preventDefault();
@@ -104,6 +104,7 @@ export const JSegmentedControl = defineComponent({
       ...pressEvents,
       'aria-disabled': props.disabled || undefined,
       'data-juice-segmented': 'true',
+      'data-animate': animate.value ? undefined : 'off',
     }, [
       h('span', {
         ref: rail,
@@ -143,7 +144,7 @@ export const JSegmentedControl = defineComponent({
 
 const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-export const JRollingNumber = defineComponent({
+export const JRollingNumber = /* @__PURE__ */ defineComponent({
   name: 'JRollingNumber',
   props: {
     value: { type: Number, required: true },

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { AgentRun, Button, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'agent-run' }: { id?: string } = {}) {
   const [running, setRunning] = useState(false);

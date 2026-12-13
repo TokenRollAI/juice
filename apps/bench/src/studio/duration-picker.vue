@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { JDurationPicker } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const value = ref(90);
 </script>

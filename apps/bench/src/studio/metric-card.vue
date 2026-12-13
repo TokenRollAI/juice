@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { JMetricCard } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const reads = [1265, 1734, 1591, 1820, 2530, 1818, 2048];
 const total = reads.reduce((sum, n) => sum + n, 0);

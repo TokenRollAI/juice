@@ -10,7 +10,6 @@ import {
   useJuiceMotion,
   type TrendRange,
 } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import {
   createWorkspace,
   difference,

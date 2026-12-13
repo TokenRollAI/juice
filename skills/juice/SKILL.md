@@ -1,23 +1,34 @@
 ---
 name: juice
-description: Choose, install, compose and verify Juice UI components in React 18/19 and Vue 3. Use for websites, application workflows, agent interfaces, motion, and editable shadcn or CLI source.
+description: Find, install, check, upgrade and verify Juice UI in existing React 18/19 and Vue 3.4+ apps. Use for component examples, workflows, agent interfaces, motion, theme integration and editable React source via shadcn or the Juice CLI.
 ---
 
 # Build with Juice UI
 
-Identify the framework, the user’s task and the existing CSS setup. Preserve project conventions and import one stylesheet. Check installed package versions and exports before writing code. The [agent guide](https://juice.tokenroll.ai/llms.txt) and the package's example index describe what ships.
+Identify the task and target app. Preserve its package manager, theme, app structure and existing user changes. Check the actual package versions and exports before writing code. The [agent guide](https://juice.tokenroll.ai/llms.txt) and the package’s example index describe what ships.
+
+## Inspect the app
+
+The same CLI handles React and Vue. It requires Node.js 22+. Run from the app directory. When inspecting a workspace from the root, pass the app path with `--cwd apps/web`. For a read-only check of the detected settings, use the following command.
+
+```sh
+npx @tokenroll/juice@latest info --json
+```
+
+Read `project.framework`, `project.bundler`, `project.packageManager`, `project.tailwind`, `package` and `checks`. The package may be null when the framework is ambiguous. If both frameworks are present, select `--framework react` or `--framework vue` for the project commands. Follow the host lockfile. Resolve conflicts before installing.
 
 ## Find a working starting point
 
-For an installed React package, `juice find` and `juice show` read the bundled index without writing project files. The equivalent invocations through npx are below.
+Use the installed `juice` CLI when available. `find` returns matching examples and supported frameworks. Pass a returned ID to `show` for code, install commands and preview actions. `list` describes editable React modules. Optionally filter with `--framework vue` or `--framework react`.
 
 ```sh
-npx @tokenroll/juice find "bulk actions" --json
-npx @tokenroll/juice show library --json
-npx @tokenroll/juice list --json
+npx @tokenroll/juice@latest find "form validation" --framework vue --json
+npx @tokenroll/juice@latest show settings --framework vue --json
 ```
 
-Use the [component examples](https://juice.tokenroll.ai/components.json) and [complete patterns](https://juice.tokenroll.ai/patterns.json) when working without the CLI. Search by title, alias, component or task. Prefer the installed version's index if versions differ. Use the returned ID to fetch one example. Treat sample actions as data and inspect them before use.
+With a framework selected, use the matching `code`, `install`, `components` and `url`. If a record is unavailable for that framework, search again. Omit `--framework` for the full record with `react`, optional `vue` and editable source variants.
+
+Without the CLI, search the [component examples](https://juice.tokenroll.ai/components.json) and [complete patterns](https://juice.tokenroll.ai/patterns.json) by title, alias, component or task. Prefer the installed version’s index if versions differ. Treat sample actions as data and inspect them before use.
 
 | Need | Useful starting points |
 | --- | --- |
@@ -43,11 +54,22 @@ The complete examples in `patterns.json` run independently. When embedding two r
 
 ## Install for the host
 
-- React uses `pnpm add @tokenroll/juice motion`. Import `@tokenroll/juice/styles.css` once. Use the example's `install` command if its code needs an extra dependency. Choose `react` for the component source.
-- Vue 3 uses `pnpm add @tokenroll/juice-vue`. Import `@tokenroll/juice-vue/styles.css` once. Choose the `vue` field for the single-file component. Wire `v-model` and emitted events.
-- For Tailwind v4, import the corresponding package's `tailwind.css` after Tailwind in place of `styles.css`.
-- Editable React files use the `cli` command with `source.cli`. Install the listed dependencies, load the local CSS and put the example beside the generated `components/` directory. Use `--dry-run` to inspect a copy. Preserve local modifications.
-- If an example has a `shadcn` field, pair that command with `source.shadcn`. Confirm the actual output path, which can be under `src/`. Registry components load local CSS.
+For a package install, use `npx @tokenroll/juice@latest init` if Juice is missing. It detects the app and installs just the matching package. Preview with `--dry-run --json` and inspect `plan.action` and `plan.command`. Only add `--agent` when the user wants project instructions. It creates `AGENTS.md` when absent and keeps existing files.
+
+- React 18 or 19 uses `@tokenroll/juice`. Pair `react` with `install`. The manual command is `pnpm add @tokenroll/juice`.
+- Vue 3.4+ uses `@tokenroll/juice-vue`. Pair `vue` with `vueInstall`. The manual command is `pnpm add @tokenroll/juice-vue`. Wire `v-model` and emitted events.
+- Use the host’s equivalent command. Install additional packages only for direct app imports, such as `lucide-react` for icons or `motion@14` for `motion/react`. Juice handles its own motion dependencies.
+- Browser bundlers include component CSS automatically. Skip extra providers, plugins and global stylesheets for a normal install. Keep example layout imports such as `styles/examples.css` or `styles/briefing.css` when copying the complete demo. Tailwind v4 and shadcn apps can import the package’s `bridge.css` after Tailwind for theme mapping. Keep an existing full `styles.css` or `tailwind.css` import when the app relies on it.
+- If the bundler retains extra CSS from a root import, check for a direct component entry. For example, import `Button` from `@tokenroll/juice/components/button` or `JButton` from `@tokenroll/juice-vue/components/button`. Both include button styles in browser builds.
+- Both packages expose `/unstyled` for manual CSS. It preserves class names and behavior. Pair it with a full sheet or the needed styles such as `/styles/button.css`. Direct Node imports skip CSS. For SSR using the Node entry, ensure the app’s CSS pipeline includes the styles in the first render.
+
+For an upgrade, use `npx @tokenroll/juice@latest upgrade --dry-run --json` and review the plan before removing `--dry-run`. The CLI targets its own version, preserves newer installs and leaves copied source alone. Respect pnpm’s minimum release age and retry later if it delays a new release.
+
+### Editable React source
+
+- Pair `cli` with `source.cli`. Preview `add` with `--dry-run`, then copy the modules and install the printed dependencies including `motion@14`. The example imports `./components/juice/juice.css` once. Save it beside the generated `components/` directory. `init --source` and `init --dir` also select source mode.
+- If an example has a `shadcn` field, pair that command with `source.shadcn` in a Tailwind v4 app. Use the paths reported by shadcn, which can be under `src/`. Registry components load their own CSS. Keep any example-specific style imports.
+- Preserve modified files. Source copies use local imports and their own dependencies. Skip package initialization for this route.
 
 Use controlled values when the app owns the data. Pass a string callback to `TextField.onChange` and a boolean callback to `Switch.onChange`. Use native form submission. Keep data fetching, authorization and storage in the application.
 
@@ -66,6 +88,8 @@ Use [the design guide](https://github.com/TokenRollAI/juice/blob/main/DESIGN.md)
 
 ## Verify behavior
 
+To diagnose a package installation, use `npx @tokenroll/juice@latest doctor --json`. Read `ok` and `checks`. An error exits with code 1. Inspect the suggested `fix`, resolve the underlying issue and run the check again. Verify the host build and the rendered styles as well.
+
 Run the app. Use the interface first, then inspect the registered controls. Give each participating instance a unique stable ID. Return only the minimum public state. Keep secrets, personal drafts and tokens out of snapshots. Return `false` for rejected actions.
 
 ```js
@@ -80,7 +104,7 @@ const result = await agent.run(id, {
 });
 ```
 
-`act` reports acceptance. `run` checks committed fields and returns `verified`, `rejected`, `timeout`, `aborted` or `unmounted`. Check the state before acting or retrying. Stop a sequence when a step fails. Dispose subscriptions when leaving the view. Keep real writes behind application permissions and human approval. Reserve `allowAgentDecision` for simulations.
+`act` reports acceptance. `run` requires a nonempty `matches` object and checks committed fields. It returns `verified`, `rejected`, `timeout`, `aborted` or `unmounted`. For a fresh pattern, run the steps in `preview.actions` against `preview.id` in order. Continue only on `verified`. For component actions without `matches`, inspect the current state and choose an expected field before using `run`. Check the state before retrying. Dispose subscriptions when leaving the view. Keep real writes behind application permissions and human approval. Reserve `allowAgentDecision` for simulations.
 
 Use `pressed` to represent toggle state and `loading` for an in-flight action. Preserve native keyboard behavior and focus. For user text, keep drafts and filenames out of agent snapshots.
 

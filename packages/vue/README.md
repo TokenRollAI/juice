@@ -4,23 +4,22 @@ Native Vue 3.4+ controls and agent blocks with Juice UI's shared tokens and moti
 
 ## Install
 
+From a Vue 3.4+ app, run this with Node.js 22 or later.
+
 ```bash
-pnpm add @tokenroll/juice-vue
+npx @tokenroll/juice@latest init
 ```
 
-The package includes the shared gesture and state logic. Vue projects only need Vue 3.4+ as a peer dependency.
+The shared CLI detects your framework and package manager. It adds only `@tokenroll/juice-vue` to a Vue app. In a workspace, run from the app directory or add `--cwd apps/web` with its path. If the app also uses React, add `--framework vue`.
 
-Import `@tokenroll/juice-vue/styles.css` once, or use `@tokenroll/juice-vue/tailwind.css` after Tailwind v4. Add `@tokenroll/juice-vue/fonts.css` if you want the locally served Inter and JetBrains Mono fonts.
-
-The default layout follows the viewport and pointer. Use `<JProvider device="h5">` in an embedded web view for smaller gutters and 44px primary actions. Inspect the [live type scale](https://juice.tokenroll.ai/#/docs/theming-tokens) or read `@tokenroll/juice-vue/tokens.json` for the design variables and aliases.
+For a manual install, use `pnpm add @tokenroll/juice-vue` or the equivalent in your package manager. Vue is the only peer dependency. Your bundler includes the styles, gestures and motion used by the components you import. No provider or plugin is required.
 
 ## Quickstart
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import '@tokenroll/juice-vue/styles.css';
-import { JProvider, JRollingNumber, JSegmentedControl, JSwitch } from '@tokenroll/juice-vue';
+import { JRollingNumber, JSegmentedControl, JSwitch } from '@tokenroll/juice-vue';
 
 const periods = [
   { value: 'day', label: 'Day' },
@@ -33,29 +32,49 @@ const amounts = { day: 124.5, week: 872.9, month: 3820.7 };
 </script>
 
 <template>
-  <JProvider default-theme="light">
-    <JSegmentedControl
-      id="report-period"
-      v-model="period"
-      :options="periods"
-      role="group"
-      aria-label="Report period"
-    />
-    <JSwitch v-model="comparisons" label="Show comparison" />
-    <JRollingNumber
-      :value="amounts[period as keyof typeof amounts]"
-      prefix="$"
-      :decimals="2"
-    />
-  </JProvider>
+  <JSegmentedControl
+    id="report-period"
+    v-model="period"
+    :options="periods"
+    role="group"
+    aria-label="Report period"
+  />
+  <JSwitch v-model="comparisons" label="Show comparison" />
+  <JRollingNumber
+    :value="amounts[period as keyof typeof amounts]"
+    prefix="$"
+    :decimals="2"
+  />
 </template>
 ```
+
+## Styles and SSR
+
+If your bundler keeps extra CSS from the root, import the component directly. This entry includes the button styles in browser builds.
+
+```ts
+import { JButton } from '@tokenroll/juice-vue/components/button';
+```
+
+- For Tailwind v4 or shadcn theme colors, import `@tokenroll/juice-vue/bridge.css` after Tailwind. Component CSS stays on demand.
+- Existing apps can keep `@tokenroll/juice-vue/styles.css` or the full `@tokenroll/juice-vue/tailwind.css` bundle with theme mapping. Add `@tokenroll/juice-vue/fonts.css` for locally served Inter and JetBrains Mono.
+- To manage CSS yourself, import from `@tokenroll/juice-vue/unstyled` and load a full sheet or individual files such as `@tokenroll/juice-vue/styles/button.css` for `JButton`. Components keep their class names and behavior.
+- Direct Node imports are CSS-free. If an SSR build resolves the Node entry, include the styles in the initial HTML through the app’s CSS pipeline.
+
+The default layout follows the viewport and pointer. Use `<JProvider device="h5">` in an embedded web view for smaller gutters and 44px primary actions. Inspect the [live type scale](https://juice.tokenroll.ai/#/docs/theming-tokens) or read `@tokenroll/juice-vue/tokens.json` for the design variables and aliases.
 
 `JProvider` is optional. Use it to set `theme` (`light` or `dark`), `fill` (`slab` or `solid`), or `:animate="false"` for a static scope. Nested providers inherit the theme and fill unless explicitly set, and an ancestor can turn motion off for the entire subtree. The components honor the system reduced-motion preference. Use `useJuice()` for reactive theme settings and `useJuiceMotion().active` to gate motion in custom components.
 
 ## Components for websites and apps
 
 All [interactive patterns](https://juice.tokenroll.ai/#/patterns/reading?framework=vue) run native Vue components. Open Code for the complete single-file component, or Agent to exercise its local actions.
+
+To search from the terminal, use the optional Vue filter. The filtered `show` result pairs the single-file component in `code` with its `install` command. Keep the layout CSS import if the example includes one.
+
+```sh
+npx @tokenroll/juice@latest find "form validation" --framework vue --json
+npx @tokenroll/juice@latest show settings --framework vue --json
+```
 
 | Task | Components | API |
 | --- | --- | --- |
@@ -75,12 +94,20 @@ All [interactive patterns](https://juice.tokenroll.ai/#/patterns/reading?framewo
 - **`JButton`** defaults to a regular button. Set `type="submit"` inside forms. Bind `:loading="saving"` so the label stays in place while the request completes. The `#leading` and `#trailing` slots accept icons. A busy button reuses the leading slot for its spinner. Use `JIconButton` with a meaningful `label` for a square control.
 - **`JTextField`** uses a string `v-model`. Pass a stable `id` for server-rendered label, hint and error associations. Use its exposed `focus()` method to return to editing.
 - **`JCheckbox`** supports boolean `v-model`, `default-checked` and `indeterminate`. Named checkboxes and switches follow native form reset for uncontrolled input. Reset controlled data in the parent.
-
+- **[`JTabs`](https://juice.tokenroll.ai/#/components/tabs-morph?framework=vue)** binds the current value with `v-model` on `JTabs.Root`. Label the list and give each trigger and panel the same value.
+- **[`JAccordion`](https://juice.tokenroll.ai/#/components/accordion-kit?framework=vue)** supports multiple open items. Set `type="multiple"` on `JAccordion.Root` and bind an array of item values with `v-model`.
+- **[`JPagination` and `JBreadcrumbs`](https://juice.tokenroll.ai/#/components/nav-pagination?framework=vue)** work together in the package directory example. Bind the page with `v-model`, supply `page-count` and reset to page one when the breadcrumb path changes.
 - **`JSegmentedControl`** accepts `v-model` or `default-value`, per-option `disabled`, and group-wide `disabled`. Use `role="group"` for value selectors such as date filters. The default `tablist` role supports roving focus and allows option `id` and `controls` to link real tab panels. Arrow keys and Home/End skip disabled options. Add icons through the `#option="{ option, active }"` slot.
 - **`JSwitch`** accepts `v-model` or `default-checked`. Supply a visible `label` or an `aria-label`. Use `name` and optionally `value`, `required`, or `form` to participate in native forms.
 - **`JRollingNumber`** accepts `value`, `decimals`, `prefix`, and `suffix`. Set `format` to return your own display text. Use the same formatter on the server and client when hydrating.
 
+## Check or upgrade
+
+Use `npx @tokenroll/juice@latest info --json` to inspect the app and `npx @tokenroll/juice@latest doctor --json` to check compatibility. Preview an upgrade with `npx @tokenroll/juice@latest upgrade --dry-run` and remove `--dry-run` to apply it. If pnpm delays a new release, retry after the project’s minimum release age has passed.
+
 ## Agent actions
+
+Use the [agent guide](https://juice.tokenroll.ai/llms.txt), [component index](https://juice.tokenroll.ai/components.json) and [pattern index](https://juice.tokenroll.ai/patterns.json). Pair `vue` with `vueInstall` and check `vueComponents` for export names. To create project instructions only when the app has no `AGENTS.md`, add `--agent` to `init`.
 
 Import `ensureJuiceAgentBridge` and the bridge types directly from `@tokenroll/juice-vue`. React and Vue use the same browser bridge when mounted on one page. Only enable `allow-agent-decision` on `JToolApprovalGate` for simulations. The default leaves the approval decision to the user. Authorize real changes on the server.
 

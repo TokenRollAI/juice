@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { RunCheckpoint, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const options = [
   { value: 'week', label: 'This week' },

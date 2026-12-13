@@ -1,7 +1,6 @@
 'use client';
 
 import { TrendChart } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const saves = [
   { label: 'Monday', tick: 'Mon', value: 19, previous: 27 },

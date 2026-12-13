@@ -20,6 +20,7 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceMotion,
+  useJuiceMotionEnabled,
 } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
@@ -97,7 +98,7 @@ export function CommandDialog({
   children,
   className,
 }: CommandDialogProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -236,7 +237,7 @@ export function CommandDialog({
               }}
               onKeyDown={handleInputKeyDown}
             />
-            {loading && <Loader2 size={14} className={clsx('j-cmd-spinner', jm.active && 'j-btn-spinner-spin')} aria-hidden="true" />}
+            {loading && <Loader2 size={14} className={clsx('j-cmd-spinner', motionEnabled && 'j-btn-spinner-spin')} aria-hidden="true" />}
             {query.length > 0 && (
               <button
                 type="button"
@@ -436,7 +437,7 @@ export function AgentStepRow({
   className,
   ...rest
 }: AgentStepRowProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const bodyId = useId();
   const isCollapsible = collapsible ?? detail != null;
   const [expanded, setExpanded] = useControllableState({
@@ -447,7 +448,7 @@ export function AgentStepRow({
 
   const statusIndicator = icon ?? (
     status === 'running' ? (
-      <span className={clsx('j-status-dot', jm.active && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
+      <span className={clsx('j-status-dot', motionEnabled && 'j-status-dot-pulse')} data-tone="signal" aria-hidden="true" />
     ) : status === 'done' ? (
       <Check size={13} className="j-step-icon-ok" aria-hidden="true" />
     ) : status === 'error' ? (
@@ -458,7 +459,7 @@ export function AgentStepRow({
   );
 
   const labelContent = (
-    <span className={clsx('j-step-label', jm.active && status === 'running' && 'j-text-shimmer')}>
+    <span className={clsx('j-step-label', motionEnabled && status === 'running' && 'j-text-shimmer')}>
       {label}
     </span>
   );
@@ -468,7 +469,7 @@ export function AgentStepRow({
       <div
         {...rest}
         data-state={expanded ? 'open' : 'closed'}
-        data-animate={jm.active ? undefined : 'off'}
+        data-animate={motionEnabled ? undefined : 'off'}
         data-status={status}
         className={clsx('j-collapsible j-step-row', className)}
       >
@@ -527,7 +528,7 @@ export function AgentReasoningBlock({
   className,
   ...rest
 }: AgentReasoningBlockProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const bodyId = useId();
   const [expanded, setExpanded] = useControllableState({
     value: controlledOpen,
@@ -539,7 +540,7 @@ export function AgentReasoningBlock({
     <div
       {...rest}
       data-state={expanded ? 'open' : 'closed'}
-      data-animate={jm.active ? undefined : 'off'}
+      data-animate={motionEnabled ? undefined : 'off'}
       data-active={active ? 'true' : undefined}
       className={clsx('j-collapsible j-reasoning-block', className)}
     >
@@ -550,12 +551,12 @@ export function AgentReasoningBlock({
             <span className="j-reasoning-icon" aria-hidden="true">{icon}</span>
           ) : (
             <span
-              className={clsx('j-status-dot', active && jm.active && 'j-status-dot-pulse')}
+              className={clsx('j-status-dot', active && motionEnabled && 'j-status-dot-pulse')}
               data-tone={active ? 'signal' : undefined}
               aria-hidden="true"
             />
           )}
-          <span className={clsx('j-reasoning-title', active && jm.active && 'j-text-shimmer')}>{title}</span>
+          <span className={clsx('j-reasoning-title', active && motionEnabled && 'j-text-shimmer')}>{title}</span>
         </span>
         <span className="j-reasoning-trail">
           {duration != null && <span className="j-reasoning-duration">{duration}</span>}
@@ -749,7 +750,7 @@ export const DiffBlock = forwardRef<HTMLDivElement, DiffBlockProps>(function Dif
 ) {
   const [open, setOpen] = useState(true);
   const bodyId = useId();
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const hasHeader = title != null || meta != null || actions != null || copyable || collapsible;
   const headerLead = <span className="j-diff-header-lead">
     {title != null && <span className="j-diff-title">{title}</span>}

@@ -6,7 +6,7 @@ import BlockView from './block-view.tsx';
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
 import { CopySnippet, JuiceProvider, SegmentedControl, Tabs, usePrefersReducedMotion } from '@tokenroll/juice';
-import { ORDERED_COMPONENTS, buildVueExampleCode, type EnrichedComponentEntry } from './component-meta.ts';
+import { ORDERED_COMPONENTS, componentHref, type EnrichedComponentEntry } from './component-meta.ts';
 import { ExampleCode } from './code-highlight.tsx';
 import { useCopyField } from './ui/feedback.tsx';
 import { Boundary } from './ui/boundary.tsx';
@@ -63,22 +63,12 @@ export function ComponentDetail({
   const index = ORDERED_COMPONENTS.indexOf(entry);
   const prev = ORDERED_COMPONENTS[index - 1],
     next = ORDERED_COMPONENTS[index + 1];
-  const { mode, example, filename, install, hint, agentId, context, supportsVue } = componentSource(
+  const { mode, example, filename, importLine, install, hint, agentId, context, supportsVue } = componentSource(
     entry,
     prompt,
     usingVue,
     preference,
   );
-  const importLine =
-    !usingVue && mode === 'npm'
-      ? entry.importLine
-      : (
-          example.match(
-            /import\s*\{[^}]+\}\s*from ['"](?:@tokenroll\/juice-vue|\.\/components\/juice\/[^'"]+)['"];/g,
-          ) ?? []
-        )
-          .map((line) => line.replace(/\s+/g, ' '))
-          .join('\n');
   const { copyButton, manualCopy } = useCopyField(context);
   const imports = useCopyField(importLine, 'Copy import statement');
   const controls = !!block.agentActions.length && (
@@ -90,8 +80,6 @@ export function ComponentDetail({
       reset={() => reset((value) => value + 1)}
     />
   );
-  const componentLink = (next: EnrichedComponentEntry) =>
-    '#/components/' + next.block.id + (usingVue && buildVueExampleCode(next).supported ? '?framework=vue' : '');
   return (
     <article className="site-comp-article">
       <header className="site-comp-header">
@@ -229,7 +217,7 @@ export function ComponentDetail({
       {view === 'code' && controls}
       <nav className="site-comp-pager" aria-label="Component pagination">
         {prev ? (
-          <a className="site-comp-pager-card" href={componentLink(prev)}>
+          <a className="site-comp-pager-card" href={componentHref(prev, '', usingVue)}>
             <span className="site-comp-pager-dir">
               <ArrowLeft size={14} />
               Previous
@@ -240,7 +228,7 @@ export function ComponentDetail({
           <span />
         )}
         {next ? (
-          <a className="site-comp-pager-card site-comp-pager-card-next" href={componentLink(next)}>
+          <a className="site-comp-pager-card site-comp-pager-card-next" href={componentHref(next, '', usingVue)}>
             <span className="site-comp-pager-dir">
               Next
               <ArrowRight size={14} />

@@ -1,6 +1,5 @@
 'use client';
 import { SegmentedControl, type JuiceSpring } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import './SlidingTabs.css';
 
 export function SlidingTabs({ spring }: { spring: JuiceSpring }) {

@@ -14,16 +14,21 @@ import {
   assignRef,
   chainEvent,
   composeRefs,
+  JuiceMotionAdapterContext,
   renderSlottedElement,
+  resolveJuiceSpring,
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   type SlottableProps,
 } from './behaviors.tsx';
+import { accordionState, itemId, moveAccordionFocus, moveFocus, restorePanelFocus, tabsState } from './disclosure.ts';
 import { inertValue } from './react-compat.ts';
 import { juiceTiming } from './motion-tokens.ts';
 import { pressEvents } from './press.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
 import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
 
 type DivProps = HTMLAttributes<HTMLDivElement>;
@@ -47,32 +52,6 @@ function useSlot<T>(context: Context<T | null>, name: string): T {
 function itemsIn(root: HTMLElement, group: string, selector: string) {
   return Array.from(root.querySelectorAll<HTMLElement>(selector))
     .filter(item => item.closest(group) === root && !item.matches(':disabled,[aria-disabled="true"]'));
-}
-
-function moveFocus(event: KeyboardEvent, items: HTMLElement[], orientation: Orientation, loop = true) {
-  const index = items.indexOf(event.target as HTMLElement);
-  if (index < 0 || event.defaultPrevented || items.length === 0) return;
-  const previous = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
-  const next = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
-  let target: HTMLElement | undefined;
-  switch (event.key) {
-    case 'Home': target = items[0]; break;
-    case 'End': target = items.at(-1); break;
-    case previous:
-      target = loop
-        ? items[(index + items.length - 1) % items.length]
-        : items[Math.max(0, index - 1)];
-      break;
-    case next:
-      target = loop
-        ? items[(index + 1) % items.length]
-        : items[Math.min(items.length - 1, index + 1)];
-      break;
-    default: return;
-  }
-  event.preventDefault();
-  target?.focus();
-  return target;
 }
 
 function createCancelableEvent(type: string): Event {
@@ -144,7 +123,7 @@ export function JuicePortal({
   const scope = useRef<HTMLDivElement>(null);
   const [host, setHost] = useState<Element | null>(null);
   const { theme, fill } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
 
   useIsomorphicLayoutEffect(() => {
     const doc = marker.current?.ownerDocument;
@@ -199,7 +178,7 @@ export function JuicePortal({
           data-theme={theme}
           data-tone={fill}
           data-fill={fill === 'solid' ? 'dark' : theme}
-          data-animate={jm.active ? 'on' : 'off'}
+          data-animate={motionEnabled ? 'on' : 'off'}
         >
           {children}
         </div>,
@@ -300,7 +279,7 @@ function triggerElement({ asChild, render, children, ...props }: TriggerProps, r
   return renderSlottedElement(element as ReactElement, props, ref, { asChild, children });
 }
 
-const LayerTrigger = forwardRef<HTMLButtonElement, TriggerProps>(function LayerTrigger(
+const LayerTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TriggerProps>(function LayerTrigger(
   { onClick, onKeyDown, disabled, ...props }, forwardedRef,
 ) {
   const layer = useSlot(LayerContext, 'Trigger');
@@ -507,7 +486,7 @@ type ModalContentProps = DivProps & LayerCallbacks & {
   side?: Side;
 };
 
-const ModalContent = presentSurface<ModalContentProps>(forwardRef<HTMLDivElement, ModalContentProps>(function ModalContent(
+const ModalContent = /* @__PURE__ */ presentSurface<ModalContentProps>(/* @__PURE__ */ forwardRef<HTMLDivElement, ModalContentProps>(function ModalContent(
   { className, style, side, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props },
   forwardedRef,
 ) {
@@ -578,7 +557,7 @@ function ModalFooter({ className, ...props }: DivProps) {
   return <div {...props} className={clsx('j-dialog-footer', className)} />;
 }
 
-const ModalClose = forwardRef<HTMLButtonElement, TriggerProps>(function ModalClose(
+const ModalClose = /* @__PURE__ */ forwardRef<HTMLButtonElement, TriggerProps>(function ModalClose(
   { disabled, onClick, className, asChild, render, children, ...props },
   forwardedRef,
 ) {
@@ -673,19 +652,19 @@ export const Dialog = {
   Close: ModalClose,
 };
 
-export const Sheet = {
+export const Sheet = /* @__PURE__ */ (() => ({
   ...Dialog,
   Root: SheetRoot,
   Body: SheetBody,
   Handle: SheetHandle,
-};
+}))();
 
 // Composable Popover (Issue #20)
 function PopoverRoot(props: OpenProps) {
   return <LayerRoot kind="popover" {...props} />;
 }
 
-const PopoverAnchor = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & SlottableProps<HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> }>>(
+const PopoverAnchor = /* @__PURE__ */ forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & SlottableProps<HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> }>>(
   function PopoverAnchor({ asChild, render, children, ...props }, forwardedRef) {
     const layer = useSlot(LayerContext, 'Popover.Anchor');
     const mergedRef = composeRefs<HTMLElement>((node) => { layer.anchor.current = node; }, forwardedRef);
@@ -705,7 +684,7 @@ export type PopoverContentProps = DivProps & LayerCallbacks & {
   placement?: FloatingPlacement;
 };
 
-const PopoverContent = presentSurface<PopoverContentProps>(forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
+const PopoverContent = /* @__PURE__ */ presentSurface<PopoverContentProps>(/* @__PURE__ */ forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
   { side = 'bottom', align = 'center', sideOffset = 8, placement, className, style,
     onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props },
   forwardedRef,
@@ -780,7 +759,7 @@ type MenuContentProps = DivProps & LayerCallbacks & {
   loop?: boolean;
 };
 
-const MenuContent = presentSurface<MenuContentProps>(forwardRef<HTMLDivElement, MenuContentProps>(function MenuContent(
+const MenuContent = /* @__PURE__ */ presentSurface<MenuContentProps>(/* @__PURE__ */ forwardRef<HTMLDivElement, MenuContentProps>(function MenuContent(
   { placement, sideOffset = 6, loop = true, onKeyDown, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown,
     className, style, ...props },
   forwardedRef,
@@ -867,7 +846,7 @@ type MenuItemProps = Omit<ButtonProps, 'onSelect'> &
     onSelect?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   };
 
-const MenuItem = forwardRef<HTMLButtonElement, MenuItemProps>(function MenuItem(
+const MenuItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, MenuItemProps>(function MenuItem(
   { tone, disabled, onSelect, onClick, className, asChild, render, children, ...props },
   forwardedRef,
 ) {
@@ -892,7 +871,7 @@ type MenuCheckboxItemProps = Omit<MenuItemProps, 'checked'> & {
   onCheckedChange?: (checked: boolean) => void;
 };
 
-const MenuCheckboxItem = forwardRef<HTMLButtonElement, MenuCheckboxItemProps>(function MenuCheckboxItem(
+const MenuCheckboxItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, MenuCheckboxItemProps>(function MenuCheckboxItem(
   { checked = false, onCheckedChange, disabled, onSelect, onClick, className, asChild, render, children, ...props },
   forwardedRef,
 ) {
@@ -944,7 +923,7 @@ function MenuRadioGroup({
 
 type MenuRadioItemProps = MenuItemProps & { value: string };
 
-const MenuRadioItem = forwardRef<HTMLButtonElement, MenuRadioItemProps>(function MenuRadioItem(
+const MenuRadioItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, MenuRadioItemProps>(function MenuRadioItem(
   { value, disabled, onSelect, onClick, className, asChild, render, children, ...props },
   forwardedRef,
 ) {
@@ -1154,7 +1133,7 @@ export type RadioGroupItemProps = Omit<ButtonProps, 'value'> & {
   variant?: RadioGroupVariant;
 };
 
-export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>(function RadioGroupItem(
+export const RadioGroupItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, RadioGroupItemProps>(function RadioGroupItem(
   { value, disabled = false, variant, className, children, onClick, ...props },
   forwardedRef,
 ) {
@@ -1199,7 +1178,7 @@ export const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>
   );
 });
 
-export const RadioGroup = Object.assign(RadioGroupRoot, {
+export const RadioGroup = /* @__PURE__ */ Object.assign(RadioGroupRoot, {
   Root: RadioGroupRoot,
   Item: RadioGroupItem,
 });
@@ -1216,7 +1195,7 @@ export type SurfaceProps = HTMLAttributes<HTMLElement> & {
   as?: SurfaceElement;
 };
 
-export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(
+export const Surface = /* @__PURE__ */ forwardRef<HTMLElement, SurfaceProps>(function Surface(
   { variant = 'slab', padding = 'md', interactive = false, as = 'div', className, ...props },
   ref,
 ) {
@@ -1230,7 +1209,7 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(
   });
 });
 
-const CardRoot = forwardRef<HTMLElement, SurfaceProps>(function CardRoot(
+const CardRoot = /* @__PURE__ */ forwardRef<HTMLElement, SurfaceProps>(function CardRoot(
   { variant = 'slab', padding = 'md', className, ...props },
   ref,
 ) {
@@ -1257,7 +1236,7 @@ function CardFooter({ className, ...props }: DivProps) {
   return <div {...props} className={clsx('j-card-footer', className)} />;
 }
 
-export const Card = Object.assign(CardRoot, {
+export const Card = /* @__PURE__ */ Object.assign(CardRoot, {
   Root: CardRoot,
   Header: CardHeader,
   Title: CardTitle,
@@ -1268,8 +1247,8 @@ export const Card = Object.assign(CardRoot, {
 
 // Tabs
 export type TabsVariant = 'pill' | 'line';
-const TabsContext = createContext<{
-  id: string; value: string | undefined; select: (value: string) => void; orientation: Orientation; keepMounted: boolean; variant: TabsVariant;
+const TabsContext = createContext<ReturnType<typeof tabsState> & {
+  id: string; keepMounted: boolean; variant: TabsVariant;
 } | null>(null);
 type TabsRootProps = DivProps & {
   value?: string; defaultValue?: string; onValueChange?: (value: string) => void;
@@ -1277,31 +1256,36 @@ type TabsRootProps = DivProps & {
 };
 function TabsRoot({ value, defaultValue, onValueChange, keepMounted = false, orientation = 'horizontal', variant = 'pill', id, ...props }: TabsRootProps) {
   const generated = useId();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const [current, setCurrent] = useControllableState<string | undefined>({
     value,
     defaultValue,
     onChange: next => { if (next !== undefined) onValueChange?.(next); },
   });
+  const tabs = tabsState({ value: current, controlled: value !== undefined, orientation }, setCurrent);
   return (
-    <TabsContext.Provider value={{ id: id ?? generated, value: current, select: setCurrent, keepMounted, orientation, variant }}>
-      <div {...props} data-variant={variant} data-motion={jm.active || undefined} id={id ?? generated} />
+    <TabsContext.Provider value={{ ...tabs, id: id ?? generated, keepMounted, variant }}>
+      <div {...pressEvents} {...props} data-variant={variant} data-motion={motionEnabled || undefined}
+        data-animate={motionEnabled ? undefined : 'off'} id={id ?? generated} />
     </TabsContext.Provider>
   );
 }
 type TabListProps = DivProps & {
   variant?: TabsVariant;
 };
-function TabList({ variant, className, style, onKeyDown, ...props }: TabListProps) {
+const TabIndicatorContext = createContext(false);
+function TabList({ variant, className, style, onKeyDown, children, ...props }: TabListProps) {
   const tabs = useSlot(TabsContext, 'Tabs.List');
+  const adapter = useContext(JuiceMotionAdapterContext);
   const resolvedVariant = variant ?? tabs.variant;
   const ref = useRef<HTMLDivElement>(null);
+  const [buttons] = useState(() => new Map<string, HTMLElement>());
   useIsomorphicLayoutEffect(() => {
-    if (tabs.value === undefined && ref.current) {
-      const first = itemsIn(ref.current, '[role="tablist"]', '[role="tab"]')[0]?.dataset.value;
-      if (first !== undefined) tabs.select(first);
-    }
-  }, [tabs]);
+    if (!ref.current) return;
+    buttons.clear();
+    for (const item of tabs.sync(ref.current)) buttons.set(item.dataset.value!, item);
+  });
+  const { rail, pill, ready } = useSegmentedIndicator(buttons, adapter ? undefined : tabs.value);
   return (
     <div
       {...props}
@@ -1313,49 +1297,57 @@ function TabList({ variant, className, style, onKeyDown, ...props }: TabListProp
       className={clsx('j-seg', 'j-tabs-list', className)}
       style={tabs.orientation === 'vertical' ? { flexDirection: 'column', ...style } : style}
       onKeyDown={chainEvent(onKeyDown, event => {
-        const target = moveFocus(event, itemsIn(event.currentTarget, '[role="tablist"]', '[role="tab"]'), tabs.orientation);
-        const next = target?.dataset.value;
-        if (next !== undefined && next !== tabs.value) tabs.select(next);
+        if (!event.nativeEvent.isComposing) tabs.navigate(event.currentTarget, event);
       })}
-    />
+    >
+      <span ref={rail} className="j-seg-indicator" aria-hidden="true" hidden={!!adapter}
+        style={{ visibility: ready && !adapter ? undefined : 'hidden' }}>
+        <span ref={pill} className="j-tab-frame"><span className="j-morph-pill" /></span>
+      </span>
+      <TabIndicatorContext.Provider value={ready}>{children}</TabIndicatorContext.Provider>
+    </div>
   );
 }
 
 type TabTriggerProps = ButtonProps &
   SlottableProps<ButtonProps & { ref?: Ref<HTMLButtonElement> }> & { value: string };
 
-const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTrigger(
+const TabTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTrigger(
   { value, onClick, className, asChild, render, children, ...props },
   forwardedRef,
 ) {
   const tabs = useSlot(TabsContext, 'Tabs.Trigger');
-  const jm = useJuiceMotion();
-  const id = tabs.id + '-' + encodeURIComponent(value);
+  const adapter = useContext(JuiceMotionAdapterContext);
+  const measured = useContext(TabIndicatorContext);
+  const animate = useJuiceMotionEnabled();
+  const id = itemId(tabs.id, value);
   const active = tabs.value === value;
-  const useMotionPill = Boolean(jm.adapter && !asChild && !render);
+  const slotted = Boolean(asChild || render);
   const triggerProps: ButtonProps & Record<string, unknown> = {
     ...props,
     role: 'tab',
     id: id + '-tab',
     'aria-controls': id + '-panel',
     'aria-selected': active,
-    tabIndex: active ? 0 : -1,
+    tabIndex: active && !props.disabled ? 0 : -1,
     'data-value': value,
     'data-active': active,
-    'data-motion': useMotionPill ? 'true' : undefined,
+    'data-motion': (adapter ? !slotted : measured) || undefined,
     className: clsx('j-seg-btn', className),
-    onClick: chainEvent(onClick, () => { if (!active) tabs.select(value); }),
+    onClick: chainEvent(onClick, event => {
+      if (!event.defaultPrevented && !event.currentTarget.matches(':disabled, [disabled], [aria-disabled="true"]')) tabs.select(value);
+    }),
   };
-  if (useMotionPill && jm.adapter) {
-    const MotionSpan = jm.adapter.span;
+  if (!slotted) {
+    const MotionSpan = adapter?.span;
     return (
       <button type="button" {...triggerProps} ref={forwardedRef}>
-        {active && (
+        {active && MotionSpan && (
           <MotionSpan
             aria-hidden="true"
             initial={false}
-            layoutId={jm.active ? `j-tabs-${tabs.id}` : undefined}
-            transition={jm.spring('tactile', { bounded: true })}
+            layoutId={animate ? `j-tabs-${tabs.id}` : undefined}
+            transition={resolveJuiceSpring(animate ? 'tactile' : 'instant', { bounded: true })}
             className="j-morph-pill"
           />
         )}
@@ -1368,10 +1360,11 @@ const TabTrigger = forwardRef<HTMLButtonElement, TabTriggerProps>(function TabTr
 
 function TabPanel({ value, keepMounted, children, ...props }: DivProps & { value: string; keepMounted?: boolean }) {
   const tabs = useSlot(TabsContext, 'Tabs.Panel');
-  const id = tabs.id + '-' + encodeURIComponent(value);
+  const id = itemId(tabs.id, value);
   const active = value === tabs.value;
   return (
-    <div {...props} role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab'} tabIndex={0} hidden={!active}>
+    <div {...props} role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab'} tabIndex={0} hidden={!active}
+      style={active ? props.style : { ...props.style, display: 'none' }}>
       {(active || (keepMounted ?? tabs.keepMounted)) && children}
     </div>
   );
@@ -1765,14 +1758,12 @@ export const OtpInput = { Root: OtpRoot, Group: OtpGroup, Slot: OtpSlot, Separat
 type SingleAccordion = { type?: 'single'; value?: string; defaultValue?: string; onValueChange?: (value: string) => void };
 type MultiAccordion = { type: 'multiple'; value?: string[]; defaultValue?: string[]; onValueChange?: (value: string[]) => void };
 type AccordionProps = DivProps & (SingleAccordion | MultiAccordion) & { collapsible?: boolean; disabled?: boolean };
-const AccordionContext = createContext<{
-  expanded: readonly string[]; toggle: (value: string) => void; locked: boolean; disabled: boolean;
-} | null>(null);
+const AccordionContext = createContext<ReturnType<typeof accordionState> | null>(null);
 const AccordionItemContext = createContext<{
   id: string; value: string; expanded: boolean; disabled: boolean;
 } | null>(null);
 function AccordionRoot(options: AccordionProps) {
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const { type = 'single', value, defaultValue, onValueChange, collapsible = false, disabled = false,
     onKeyDown, style, ...props } = options;
   const [current, change] = useControllableState<string | string[]>({
@@ -1783,15 +1774,9 @@ function AccordionRoot(options: AccordionProps) {
       if (options.type !== 'multiple' && typeof next === 'string') options.onValueChange?.(next);
     },
   });
-  const expanded = Array.isArray(current) ? current : current ? [current] : [];
-  const locked = type === 'single' && !collapsible;
-  const toggle = (key: string) => {
-    if (type === 'multiple') change(expanded.includes(key) ? expanded.filter(item => item !== key) : [...expanded, key]);
-    else if (!expanded.includes(key)) change(key);
-    else if (collapsible) change('');
-  };
+  const accordion = accordionState({ value: current, type, collapsible, disabled }, change);
   return (
-    <AccordionContext.Provider value={{ expanded, toggle, locked, disabled }}>
+    <AccordionContext.Provider value={accordion}>
       <div
         {...pressEvents}
         data-animate={active ? undefined : 'off'}
@@ -1799,9 +1784,7 @@ function AccordionRoot(options: AccordionProps) {
         data-accordion-root=""
         style={{ display: 'grid', gap: 'var(--juice-space-4)', ...style }}
         onKeyDown={chainEvent(onKeyDown, event => {
-          const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-accordion-trigger]:not(:disabled)'))
-            .filter(node => node.closest('[data-accordion-root]') === event.currentTarget);
-          moveFocus(event, nodes, 'vertical');
+          if (!event.nativeEvent.isComposing) moveAccordionFocus(event.currentTarget, event);
         })}
       />
     </AccordionContext.Provider>
@@ -1834,7 +1817,9 @@ function AccordionTrigger({ onClick, className, disabled, children, ...props }: 
       disabled={disabled || item.disabled}
       aria-disabled={disabled || item.disabled || (item.expanded && root.locked) || undefined}
       className={clsx('j-acc-trigger', className)}
-      onClick={chainEvent(onClick, () => root.toggle(item.value))}
+      onClick={chainEvent(onClick, event => {
+        if (!event.defaultPrevented && !disabled && !item.disabled) root.toggle(item.value);
+      })}
     >
       {children}
       {(typeof children === 'string' || typeof children === 'number') && (
@@ -1847,10 +1832,7 @@ function AccordionPanel({ className, children, style, ...props }: DivProps) {
   const item = useSlot(AccordionItemContext, 'Accordion.Panel');
   const panel = useRef<HTMLDivElement>(null);
   useIsomorphicLayoutEffect(() => {
-    const node = panel.current;
-    if (!item.expanded && node?.contains(node.ownerDocument.activeElement)) {
-      node.ownerDocument.getElementById(item.id + '-trigger')?.focus({ preventScroll: true });
-    }
+    if (!item.expanded) restorePanelFocus(panel.current);
   }, [item.expanded, item.id]);
   return (
     <div

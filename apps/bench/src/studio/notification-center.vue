@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { JNotificationCenter, type InboxNotification } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const items = ref<InboxNotification[]>([
   { id: 'n1', kind: 'mention', title: 'You were mentioned', detail: 'Can you check the focus order in the reader?', time: '2m', unread: true },

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { DurationPicker } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'duration-picker' }: { id?: string } = {}) {
   const [value, setValue] = useState(90);

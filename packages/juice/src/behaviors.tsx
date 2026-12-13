@@ -33,10 +33,10 @@ import {
   type Ref,
   type SyntheticEvent,
 } from 'react';
-import { BUILT_IN_MOTION_ADAPTER, JuiceMotionBoundary, useHostMotionReduced } from './motion-runtime.tsx';
+import { BUILT_IN_MOTION_ADAPTER, useHostMotionReduced } from './motion-runtime.tsx';
 import { getElementRef } from './react-compat.ts';
 import { juiceBounce } from './motion-tokens.ts';
-import { startScrubGesture } from './track.ts';
+import { rovingIndex, startScrubGesture } from './track.ts';
 import { observeJuicePress, pressEvents } from './press.ts';
 import { clsx } from 'clsx';
 import {
@@ -183,7 +183,7 @@ export function JuiceProvider({
         data-tone={fill}
         data-animate={moving ? 'on' : 'off'}
       >
-        <JuiceMotionBoundary>{children}</JuiceMotionBoundary>
+        {children}
       </div>
     </JuiceContext.Provider>
   );
@@ -472,20 +472,13 @@ export function useRovingFocus<T extends string>({
   const onKeyDown = useCallback(
     (e: ReactKeyboardEvent<HTMLElement>) => {
       if (!items.length || e.defaultPrevented || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
-      const horizontal = orientation !== 'vertical';
-      const vertical = orientation !== 'horizontal';
       const idx = Math.max(0, items.indexOf(active));
-      let target: number;
-      if (e.key === 'Home') target = 0;
-      else if (e.key === 'End') target = items.length - 1;
-      else if (vertical && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-        target = idx + (e.key === 'ArrowDown' ? 1 : -1);
-      } else if (horizontal && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
-        target = idx + ((e.key === 'ArrowRight') !== rtl ? 1 : -1);
-      } else return;
+      const rtl = (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
+        e.currentTarget.ownerDocument.defaultView?.getComputedStyle(e.currentTarget).direction === 'rtl';
+      const target = rovingIndex(e.key, idx, items.length, orientation, rtl);
+      if (target === undefined) return;
       e.preventDefault();
-      const next = items[(target + items.length) % items.length];
+      const next = items[target];
       if (next !== undefined) onSelect(next);
     },
     [active, items, onSelect, orientation],
@@ -766,12 +759,18 @@ export type JuiceMotionRuntime = {
   spring: (preset?: JuiceSpringPreset | JuiceSpring, options?: JuiceSpringOptions) => ReturnType<typeof resolveJuiceSpring>;
 };
 
-export function useJuiceMotion(): JuiceMotionRuntime {
-  const adapter = useContext(JuiceMotionAdapterContext) ?? BUILT_IN_MOTION_ADAPTER;
+/** Read just the animation policy. CSS and measured controls never need the
+ * layout engine, even when a JuiceProvider supplies their theme. */
+export function useJuiceMotionEnabled(): boolean {
   const { animate } = useJuice();
   const reducedMotion = usePrefersReducedMotion();
   const hostReduced = useHostMotionReduced();
-  const shouldAnimate = animate && hostReduced !== 'always' && !reducedMotion;
+  return animate && hostReduced !== 'always' && !reducedMotion;
+}
+
+export function useJuiceMotion(): JuiceMotionRuntime {
+  const adapter = useContext(JuiceMotionAdapterContext) ?? BUILT_IN_MOTION_ADAPTER;
+  const shouldAnimate = useJuiceMotionEnabled();
 
   return useMemo(
     () => ({

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/examples.css';
 import { computed, ref } from 'vue';
 import { JButton, JSegmentedControl, JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const variants = ['primary', 'secondary', 'signal', 'outline', 'ghost', 'danger', 'link'] as const;
 const sizes = ['xs', 'sm', 'md', 'lg'] as const;

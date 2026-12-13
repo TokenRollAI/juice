@@ -4,18 +4,21 @@ React 18 and 19 controls for websites, apps and AI interfaces. Explore the [play
 
 ## Install
 
+From your React 18 or 19 app, run this with Node.js 22 or later.
+
 ```sh
-pnpm add @tokenroll/juice motion
+npx @tokenroll/juice@latest init
 ```
 
-Import the stylesheet once. A provider is optional.
+The CLI detects your package manager and installs Juice. In a workspace, run from the app directory or add `--cwd apps/web` with the app’s path. To install manually, use `pnpm add @tokenroll/juice` or the equivalent in your package manager.
+
+Import the controls you use. Your bundler includes their styles and motion without a provider, plugin or separate Motion install.
 
 ```tsx
 'use client';
 
 import { useState } from 'react';
 import { Button, Switch, TextField } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Preferences() {
   const [name, setName] = useState('Studio');
@@ -32,7 +35,18 @@ export default function Preferences() {
 }
 ```
 
-With Tailwind v4, import `@tokenroll/juice/tailwind.css` after Tailwind in place of `styles.css`. Use `fonts.css` for optional local variable fonts. The other available entries are `tokens.css`, `scoped.css`, `layered.css` and `bridge.css`.
+## Styles and SSR
+
+If your bundler keeps extra CSS from the root, import the component directly. This entry includes the button styles in browser builds.
+
+```tsx
+import { Button } from '@tokenroll/juice/components/button';
+```
+
+- For Tailwind v4 or shadcn theme colors, import `@tokenroll/juice/bridge.css` after Tailwind. Component CSS stays on demand.
+- Existing apps can keep `@tokenroll/juice/styles.css` or the full `@tokenroll/juice/tailwind.css` bundle with theme mapping. Optional entries include `fonts.css`, `tokens.css`, `scoped.css` and `layered.css`.
+- To manage CSS yourself, import from `@tokenroll/juice/unstyled` and load a full sheet or individual files such as `@tokenroll/juice/styles/button.css`. Components keep their class names and behavior.
+- Direct Node imports are CSS-free. If an SSR build resolves the Node entry, include the styles in the initial HTML through the app’s CSS pipeline.
 
 The default layout follows the viewport and pointer. Use `<JuiceProvider device="h5">` in an embedded web view for smaller gutters and 44px primary actions. Inspect the [live type scale](https://juice.tokenroll.ai/#/docs/theming-tokens) or read `@tokenroll/juice/tokens.json` for the design variables and aliases.
 
@@ -45,6 +59,8 @@ Use the root import or choose a subpath.
 | `/primitives` | Controls, composable components and behavior hooks |
 | `/patterns` | Reading, tables, settings, review, notifications, action menus, analytics, agent runs, text streams and wheel inputs |
 | `/blocks` | Complete examples such as ScrubPanel, ToolApprovalGate and AgentTrace |
+| `/components/button` | Button with its styles in browser builds |
+| `/unstyled` | Root exports with manual stylesheet loading |
 | `/motion` | JuiceSwap, JuicePresence, spring helpers and motion components |
 | `/core` | Framework-independent gestures, layout helpers, shared state and the agent bridge |
 | `/sound` | Optional sound, disabled by default |
@@ -65,6 +81,10 @@ See the [live examples with source](https://juice.tokenroll.ai/components.json) 
 
 Use `resolveJuiceSpring('bouncy')` for a custom Motion transition. Use `{ bounded: true }` for travel with a fixed endpoint. System reduced motion, an ancestor with `animate={false}` and `MotionConfig reducedMotion="always"` all take priority.
 
+## Check or upgrade
+
+Use `npx @tokenroll/juice@latest info --json` to inspect the app and `npx @tokenroll/juice@latest doctor --json` to check compatibility. Preview changes with `npx @tokenroll/juice@latest upgrade --dry-run`. Remove `--dry-run` to upgrade to the running CLI’s version. If pnpm delays a new release, retry after the project’s minimum release age has passed.
+
 ## Find an example
 
 ```sh
@@ -73,7 +93,11 @@ npx @tokenroll/juice show library --json
 npx @tokenroll/juice list --json
 ```
 
-The bundled `/components.json` and `/patterns.json` contain working examples. Pair the `react` field with `install`. For editable files run `cli` with `source.cli`, or `shadcn` with `source.shadcn` when available.
+The bundled `/components.json` and `/patterns.json` contain working examples. Pair the `react` field with `install`. You can filter `find` and `show` with `--framework react` or `--framework vue`. With that filter, `show --json` returns the selected framework’s `code` and `install`. Keep any example layout CSS and direct imports like `lucide-react` for icons.
+
+For editable React files, pair `cli` with `source.cli`, install the listed dependencies including `motion@14` and load the local `juice.css` once. The example includes this import. Both `init --source` and `init --dir` copy the shared React files. In Tailwind v4 projects, pair `shadcn` with `source.shadcn` where available. Registry components load their own CSS.
+
+For coding assistants, see the [agent guide](https://juice.tokenroll.ai/llms.txt). Add `--agent` to `init` to create project instructions only when the app has no `AGENTS.md`.
 
 ## Verify a change
 

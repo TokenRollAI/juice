@@ -2,21 +2,18 @@
 /**
  * Juice UI CLI (`npx @tokenroll/juice`)
  *
- * Commands:
- *   npx @tokenroll/juice list [--json]
-  npx @tokenroll/juice find <task> [--json]
-  npx @tokenroll/juice show <id> [--json]
- *   npx @tokenroll/juice init [--dir src/components/juice] [--force]
- *   npx @tokenroll/juice add <name...> [--dir src/components/juice] [--force] [--dry-run]
- *
  * Zero external runtime dependencies (Node.js >= 22).
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { CliError, MANAGERS, PACKAGES } from './inspect.mjs';
+import { printReport, runProject } from './project.mjs';
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { version: cliVersion } = JSON.parse(readFileSync(resolve(pkgRoot, 'package.json'), 'utf8'));
 const srcDir = resolve(pkgRoot, 'src');
 const distCssPath = resolve(pkgRoot, 'dist/styles.css');
 
@@ -272,7 +269,10 @@ function resolveTransitiveFiles(initialFiles) {
     if (visited.has(fileName)) return;
     visited.add(fileName);
     const fullPath = resolve(srcDir, fileName);
-    if (!existsSync(fullPath)) return;
+    if (!existsSync(fullPath)) {
+      throw new CliError('incomplete-source', 'A required source file is missing from the CLI package.',
+        'Reinstall @tokenroll/juice and retry the source copy.');
+    }
     const txt = readFileSync(fullPath, 'utf8');
     const deps = [...txt.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)].map((m) => m[1]);
     for (const dep of deps) {
@@ -287,13 +287,13 @@ function resolveTransitiveFiles(initialFiles) {
 }
 
 function collectPeerPackages(files) {
-  const pkgs = new Set();
+  const pkgs = new Set(['motion@14']);
   for (const f of files) {
     const txt = readFileSync(resolve(srcDir, f), 'utf8');
     for (const m of txt.matchAll(/from\s+['"]([^./][^'"]+)['"]/g)) {
       const raw = m[1];
       const pkg = raw.startsWith('@') ? raw.split('/').slice(0, 2).join('/') : raw.split('/')[0];
-      if (pkg !== 'react' && pkg !== 'react-dom') pkgs.add(pkg);
+      if (pkg !== 'react' && pkg !== 'react-dom' && pkg !== 'motion') pkgs.add(pkg);
     }
   }
   return [...pkgs].sort();
@@ -301,75 +301,113 @@ function collectPeerPackages(files) {
 
 function writeTargetFile(targetDir, fileName, content, { force, dryRun }) {
   const dest = resolve(targetDir, fileName);
-  const existed = existsSync(dest);
-  if (existed && !force) {
+  const existed = lstatSync(dest, { throwIfNoEntry: false });
+  if (existed && (!force || !existed.isFile())) {
     return { file: fileName, status: 'skipped' };
   }
   if (!dryRun) {
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, content, 'utf8');
+    writeFileSync(dest, content, { flag: force ? 'w' : 'wx' });
   }
   return { file: fileName, status: existed ? 'overwritten' : 'created' };
 }
 
-function parseArgs(argv) {
-  const positional = [];
-  let dir = 'src/components/juice';
-  let force = false;
-  let dryRun = false;
-  let json = false;
+const PROJECT_COMMANDS = ['info', 'doctor', 'init', 'upgrade'];
+const COMMANDS = [...PROJECT_COMMANDS, 'add', 'list', 'find', 'show', 'help', 'version'];
+const HELP = `Juice UI CLI ${cliVersion}
 
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--dir' || arg === '-d') {
-      dir = argv[++i] ?? dir;
-    } else if (arg.startsWith('--dir=')) {
-      dir = arg.slice('--dir='.length);
-    } else if (arg === '--force' || arg === '-f') {
-      force = true;
-    } else if (arg === '--dry-run') {
-      dryRun = true;
-    } else if (arg === '--json') {
-      json = true;
-    } else if (arg === '--help' || arg === '-h') {
-      return { command: 'help', positional: [], dir, force, dryRun, json };
-    } else {
-      positional.push(arg);
-    }
+Run npx @tokenroll/juice@latest <command> inside an existing app.
+
+  info [--json]                 Inspect the app and Juice versions
+  doctor [--json]               Check compatibility and local installation
+  init [--dry-run] [--agent]    Install the matching React or Vue package
+  upgrade [--dry-run]           Upgrade Juice to this CLI version
+
+Project options
+  --cwd <dir>                   Choose an app inside a workspace
+  --framework react|vue         Select a framework when both are present
+  --pm npm|pnpm|yarn|bun        Choose a manager consistent with the lockfile
+  --agent                       Create AGENTS.md during init if absent
+  --dry-run                     Preview without writes or package manager calls
+  --json                        Print machine-readable output
+
+Bundled examples
+  find <task> [--framework react|vue] [--json]
+  show <id> [--framework react|vue] [--json]
+  Try find "form validation" --framework vue, then show settings --framework vue.
+
+Editable React source
+  list [--json]                 List ${MODULES.length} source modules
+  init --source                 Copy core files into src/components/juice
+  init --dir <dir>              Copy core files into a custom directory
+  add <name...> [--dir <dir>]   Copy modules, e.g. add button floating-popover
+
+Source mode copies files without running an installer. Import the generated
+juice.css once and install the printed dependencies including motion@14.
+Use --dry-run to preview. Only source commands accept --force to replace files.
+`;
+
+function optionsFor(argv) {
+  let values, positionals;
+  try {
+    ({ values, positionals } = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        cwd: { type: 'string', short: 'C' },
+        framework: { type: 'string' },
+        pm: { type: 'string' },
+        agent: { type: 'boolean' },
+        source: { type: 'boolean' },
+        dir: { type: 'string', short: 'd' },
+        force: { type: 'boolean', short: 'f' },
+        'dry-run': { type: 'boolean' },
+        json: { type: 'boolean' },
+        version: { type: 'boolean', short: 'v' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    }));
+  } catch {
+    throw new CliError('invalid-options', 'Unknown option or missing option value.', 'Run juice --help for available commands and options.');
   }
-
-  const [command = 'help', ...rest] = positional;
-  return { command, positional: rest, dir, force, dryRun, json };
-}
-
-function printHelp() {
-  console.log(`
-Juice UI CLI (@tokenroll/juice) · ${MODULES.length} source modules
-
-Usage:
-  npx @tokenroll/juice list [--json]
-  npx @tokenroll/juice init [--dir src/components/juice] [--force]
-  npx @tokenroll/juice add <name...> [--dir src/components/juice] [--force] [--dry-run]
-
-Examples:
-  npx @tokenroll/juice list
-  npx @tokenroll/juice find "bulk actions" --json
-  npx @tokenroll/juice show library --json
-  npx @tokenroll/juice init --dir src/components/juice
-  npx @tokenroll/juice add tool-approval-gate slash-mention-composer
-  npx @tokenroll/juice add floating-popover media-workbench
-  npx @tokenroll/juice add all
-`);
+  const [command = 'help', ...positional] = positionals;
+  if (values.help || values.version) {
+    return { ...values, command: values.help ? 'help' : 'version', positional: [], source: false, dryRun: false };
+  }
+  const source = command === 'add' || (command === 'init' && (values.source || values.dir !== undefined));
+  const project = PROJECT_COMMANDS.includes(command) && !source;
+  if (!COMMANDS.includes(command) || (positional.length && !['find', 'show', 'add'].includes(command))) {
+    throw new CliError('invalid-command', 'Unknown command or unexpected argument.', 'Run juice --help. Select an application with --cwd <dir>.');
+  }
+  if (values.framework !== undefined && !Object.hasOwn(PACKAGES, values.framework)) {
+    throw new CliError('invalid-framework', 'Unsupported framework.', 'Use --framework react or --framework vue.');
+  }
+  if (values.pm !== undefined && !MANAGERS.includes(values.pm)) {
+    throw new CliError('invalid-manager', 'Unsupported package manager.', 'Use --pm npm, pnpm, yarn or bun.');
+  }
+  if ((values.cwd !== undefined && !values.cwd.trim()) || (values.dir !== undefined && !values.dir.trim())) {
+    throw new CliError('invalid-directory', 'Empty directory option.', 'Pass an application with --cwd <dir> or a source destination with --dir <dir>.');
+  }
+  if ((!source && (values.force || values.source || values.dir)) || (values.source && command !== 'init')
+    || (!project && values.pm) || (!project && !['find', 'show'].includes(command) && values.framework)
+    || (values.agent && (command !== 'init' || source))
+    || (values['dry-run'] && !['init', 'upgrade', 'add'].includes(command))) {
+    throw new CliError('invalid-options', 'These options cannot be used together.', 'Use init for package installation or init --source for editable React files. See juice --help.');
+  }
+  return {
+    ...values, command, positional, source,
+    cwd: values.cwd ?? process.cwd(),
+    dir: values.dir ?? 'src/components/juice',
+    dryRun: values['dry-run'] ?? false,
+  };
 }
 
 // Read the same generated examples as the website, including offline and in CI.
 // find is intentionally compact. show only returns a single unambiguous record.
-function cmdLookup({ command, positional, json }) {
+function cmdLookup({ command, positional, json, framework }) {
   const query = positional.join(' ').trim();
   if (!query) {
-    console.error('Usage: juice ' + command + (command === 'find' ? ' <task>' : ' <id>') + ' [--json]');
-    process.exitCode = 1;
-    return;
+    throw new CliError('missing-query', 'A search query or ID is required.', 'Use juice ' + command + (command === 'find' ? ' <task>' : ' <id>') + ' [--json].');
   }
 
   function load(name, kind) {
@@ -378,35 +416,56 @@ function cmdLookup({ command, positional, json }) {
   }
 
   const entries = [...load('patterns','pattern'), ...load('components','component')];
+  const vue = framework === 'vue';
+  const supports = item => !framework || (item[framework]?.trim() && (vue ? item.vueInstall : item.install)?.trim());
+  const url = item => vue ? item.vueUrl ?? item.url : item.url;
   const words = value => value.normalize('NFKC').replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const key = words(query);
   const flat = value => words(value).replaceAll(' ', '');
+  const queryName = flat(key);
   const names = item => [item.id, item.title, ...(item.aliases ?? []), item.preview?.id].filter(Boolean);
   const symbols = item => [...(item.components ?? []), ...(item.vueComponents ?? [])];
-  const contains = values => values.some(name => flat(name) === flat(key));
+  const contains = values => values.some(name => flat(name) === queryName);
+  // Strip J only for an actual Vue export. The component ID is a stronger
+  // match than a workflow with the same title or a demo importing a helper.
+  const vueName = item => item.vueComponents?.some(symbol => /^J[A-Z]/.test(symbol) && flat(symbol) === queryName)
+    ? queryName.slice(1) : null;
+  const namedId = item => flat(item.id) === queryName || flat(item.id) === vueName(item);
+  const namedExample = item => contains(names(item)) || names(item).some(name => flat(name) === vueName(item));
 
   if (command === 'show') {
     const exact = entries.find(item => item.id === query.toLowerCase());
-    const primary = entries.filter(item => contains(names(item)));
-    const matches = exact ? [exact] : primary.length ? primary : entries.filter(item => contains(symbols(item)));
+    const ids = entries.filter(namedId);
+    const primary = ids.length ? ids : entries.filter(namedExample);
+    const candidates = exact ? [exact] : primary.length ? primary : entries.filter(item => contains(symbols(item)));
+    const matches = candidates.filter(supports);
+    if (candidates.length && !matches.length) {
+      throw new CliError('unsupported-example', 'No ' + (vue ? 'Vue' : 'React') + ' example for this entry.',
+        'Search available examples with juice find <task> --framework ' + framework + '.');
+    }
     if (matches.length !== 1) {
-      console.error(matches.length
-        ? 'Use a unique id: ' + matches.map(item => item.id).join(', ')
-        : 'No example found for "' + query + '". Use juice find <task> to search.');
-      process.exitCode = 1;
-      return;
+      throw matches.length
+        ? new CliError('ambiguous-id', 'Multiple examples matched.', 'Use a unique id from ' + matches.map(item => item.id).join(', ') + '.')
+        : new CliError('unknown-id', 'No example found.', 'Use juice find <task> to search.');
     }
     const item = matches[0];
-    console.log(json ? JSON.stringify(item, null, 2)
-      : [item.title, item.summary, item.url, item.install, item.react].join('\n\n'));
+    // Keep the original complete record for existing --json consumers.
+    const example = {
+      kind: item.kind, id: item.id, title: item.title, summary: item.summary,
+      framework: framework ?? 'react', components: vue ? item.vueComponents : item.components,
+      url: url(item), install: vue ? item.vueInstall : item.install,
+      code: vue ? item.vue : item.react, preview: item.preview,
+    };
+    console.log(json ? JSON.stringify(framework ? example : item, null, 2)
+      : [example.title, example.summary, example.url, example.install, example.code].join('\n\n'));
     return;
   }
 
   function score(item) {
     if (!key) return 0;
-    if (flat(item.id) === flat(key)) return 5;
-    if (contains(names(item))) return 4;
+    if (namedId(item)) return 5;
+    if (namedExample(item)) return 4;
     if (contains(symbols(item))) return 3.5;
     const tags = [...names(item), ...symbols(item), ...(item.keywords ?? [])].map(words);
     if (tags.some(tag => tag.includes(key))) return 3;
@@ -416,9 +475,9 @@ function cmdLookup({ command, positional, json }) {
     return Number(tokens.every(token => full.includes(token)));
   }
 
-  const results = entries.map(item => ({ item, score:score(item) })).filter(hit => hit.score)
+  const results = entries.filter(supports).map(item => ({ item, score:score(item) })).filter(hit => hit.score)
     .sort((a,b) => b.score - a.score).map(({item}) => ({
-      kind:item.kind, id:item.id, title:item.title, summary:item.summary, url:item.url,
+      kind:item.kind, id:item.id, title:item.title, summary:item.summary, url:url(item),
       frameworks:item.vue ? ['react','vue'] : ['react'],
       actions:[...new Set(item.preview?.actions?.map(step=>step.action))],
     }));
@@ -456,115 +515,96 @@ function cmdList({ json }) {
   console.log(`  npx @tokenroll/juice add tool-approval-gate floating-popover\n`);
 }
 
-function cmdInit({ dir, force, dryRun }) {
-  const targetDir = resolve(process.cwd(), dir);
-  const relDir = relative(process.cwd(), targetDir) || '.';
-  const results = [];
-
-  results.push(writeTargetFile(targetDir, 'juice.css', readBundledCss(), { force, dryRun }));
-  for (const f of CORE_FILES) {
-    const content = transformSourceForConsumer(readFileSync(resolve(srcDir, f), 'utf8'));
-    results.push(writeTargetFile(targetDir, f, content, { force, dryRun }));
-  }
-
-  console.log(`\nJuice UI initialized in ${relDir}/${dryRun ? ' (dry-run)' : ''}\n`);
-  for (const r of results) {
-    const tag = r.status === 'created' ? '+' : r.status === 'overwritten' ? '~' : '=';
-    console.log(`  ${tag} ${relDir}/${r.file} (${r.status})`);
-  }
-
-  console.log(`
-Next steps:
-  1. Import the stylesheet once in your app entry:
-       import './${relDir.replace(/^\.?\//, '')}/juice.css';
-
-  2. Optional — map your app's brand ink & surface tokens (entire 6-step ramp adapts):
-       :root {
-         --fill-on: #1a1a18;
-         --fill-slab: #ffffff;
-         --juice-signal: #ff5817;
-       }
-
-  3. Add any component or module with full source ownership:
-       npx @tokenroll/juice add button floating-popover tool-approval-gate --dir ${relDir}
-`);
-}
-
-function cmdAdd({ positional, dir, force, dryRun }) {
+function selectSourceFiles(positional) {
   if (positional.length === 0) {
-    console.error('Error: Please specify at least one component or module name (or "all").');
-    console.error('Run `npx @tokenroll/juice list` to see available modules and components.');
-    process.exit(1);
+    throw new CliError('missing-component', 'Specify a component or module name, or "all".', 'Run juice list to see available modules.');
   }
-
   const { byToken } = buildRegistryIndex();
-  const targetModules = new Set();
-  const matchedSymbols = [];
-  const unknown = [];
-
-  for (const rawName of positional) {
-    const key = normalizeKey(rawName);
+  const modules = new Set();
+  let sample;
+  for (const name of positional) {
+    const key = normalizeKey(name);
     if (key === 'all') {
-      for (const m of MODULES) targetModules.add(m.file);
+      for (const m of MODULES) modules.add(m.file);
       continue;
     }
     const hit = byToken.get(key);
-    if (!hit) {
-      unknown.push(rawName);
-      continue;
-    }
-    targetModules.add(hit.module.file);
-    if (hit.symbol) {
-      matchedSymbols.push({ symbol: hit.symbol, file: hit.module.file });
-    }
+    if (!hit) throw new CliError('unknown-component', 'Unknown Juice component or module.', 'Run juice list to check available names.');
+    modules.add(hit.module.file);
+    if (hit.symbol && !sample) sample = { symbol: hit.symbol, file: hit.module.file };
+  }
+  return { modules, sample };
+}
+
+function cmdSource({ command, positional, cwd, dir, force, dryRun, json }) {
+  const { modules, sample } = command === 'add' ? selectSourceFiles(positional) : { modules: [] };
+  const files = resolveTransitiveFiles(modules);
+  const dependencies = collectPeerPackages(files);
+  const targetDir = resolve(cwd, dir);
+  const results = [writeTargetFile(targetDir, 'juice.css', readBundledCss(), { force, dryRun })];
+  for (const file of files) {
+    const content = transformSourceForConsumer(readFileSync(resolve(srcDir, file), 'utf8'));
+    results.push(writeTargetFile(targetDir, file, content, { force, dryRun }));
   }
 
-  if (unknown.length > 0) {
-    console.error(`Unknown Juice component or module: ${unknown.join(', ')}`);
-    console.error('Run `npx @tokenroll/juice list` to see all available names.');
-    process.exit(1);
+  if (json) {
+    console.log(JSON.stringify({
+      schemaVersion: 1, command, cliVersion, ok: true, mode: 'source', dryRun,
+      changed: !dryRun && results.some(r => r.status !== 'skipped'), files: results, dependencies,
+    }, null, 2));
+    return;
   }
-
-  const allFiles = resolveTransitiveFiles([...targetModules]);
-  const peerPkgs = collectPeerPackages(allFiles);
-  const targetDir = resolve(process.cwd(), dir);
-  const relDir = relative(process.cwd(), targetDir) || '.';
-  const results = [];
-
-  results.push(writeTargetFile(targetDir, 'juice.css', readBundledCss(), { force, dryRun }));
-  for (const f of allFiles) {
-    const content = transformSourceForConsumer(readFileSync(resolve(srcDir, f), 'utf8'));
-    results.push(writeTargetFile(targetDir, f, content, { force, dryRun }));
-  }
-
-  console.log(`\nAdded Juice UI source files into ${relDir}/${dryRun ? ' (dry-run)' : ''}\n`);
+  const relDir = relative(cwd, targetDir).replaceAll('\\', '/');
+  const prefix = relDir ? (relDir.startsWith('../') ? relDir : './' + relDir) + '/' : './';
+  console.log(`Juice React source${dryRun ? ' (dry-run)' : ''}\n`);
   for (const r of results) {
     const tag = r.status === 'created' ? '+' : r.status === 'overwritten' ? '~' : '=';
-    console.log(`  ${tag} ${relDir}/${r.file} (${r.status})`);
+    console.log(`  ${tag} ${prefix}${r.file} (${r.status})`);
   }
-
-  if (peerPkgs.length > 0) {
-    console.log(`\nRequired packages:\n  pnpm add ${peerPkgs.join(' ')}`);
-  }
-
-  const sample = matchedSymbols[0];
+  console.log(`\nInstall these packages with your app’s package manager\n  ${dependencies.join(' ')}`);
+  console.log(`\nImport juice.css once in your app entry\n  import '${prefix}juice.css';`);
   if (sample) {
-    const modPath = `./${relDir.replace(/^\.?\//, '')}/${sample.file.replace(/\.tsx?$/, '')}`;
-    console.log(`\nImport example (no <JuiceProvider> required):\n  import './${relDir.replace(/^\.?\//, '')}/juice.css';\n  import { ${sample.symbol} } from '${modPath}';\n`);
-  } else {
-    console.log(`\nImport './${relDir.replace(/^\.?\//, '')}/juice.css' once, then import components directly (no <JuiceProvider> required).\n`);
+    console.log(`  import { ${sample.symbol} } from '${prefix}${sample.file.replace(/\.tsx?$/, '')}';`);
+  } else if (command === 'init') {
+    console.log(`\nAdd components with npx @tokenroll/juice add button --dir ${JSON.stringify(relDir || '.')}`);
   }
 }
 
-const args = parseArgs(process.argv.slice(2));
-if (args.command === 'list') {
-  cmdList(args);
-} else if (args.command === 'find' || args.command === 'show') {
-  cmdLookup(args);
-} else if (args.command === 'init') {
-  cmdInit(args);
-} else if (args.command === 'add') {
-  cmdAdd(args);
-} else {
-  printHelp();
+const argv = process.argv.slice(2);
+const json = argv.includes('--json');
+let command = argv.find(arg => COMMANDS.includes(arg)) ?? null;
+try {
+  const options = optionsFor(argv);
+  command = options.command;
+  if (command === 'help' || command === 'version') {
+    const answer = command === 'help' ? HELP : cliVersion;
+    console.log(json ? JSON.stringify({ command, ok: true, cliVersion, [command]: answer }) : answer);
+  } else if (command === 'list') cmdList(options);
+  else if (command === 'find' || command === 'show') cmdLookup(options);
+  else if (options.source) cmdSource(options);
+  else {
+    const report = runProject(options, cliVersion);
+    if (!report.ok) process.exitCode = 1;
+    if (json) console.log(JSON.stringify(report, null, 2));
+    else printReport(report);
+  }
+} catch (error) {
+  process.exitCode = 1;
+  const check = error instanceof CliError ? error.check : {
+    code: 'io-error', status: 'error', message: 'Could not complete the command.',
+    fix: 'Check the package installation, project files and directory permissions.',
+  };
+  const report = { schemaVersion: 1, command, cliVersion, ok: false, checks: [check] };
+  if (error instanceof CliError && (command === 'init' || command === 'upgrade')) {
+    Object.assign(report, {
+      dryRun: argv.includes('--dry-run'), changed: false,
+      plan: { action: 'blocked', command: null, agent: null },
+    });
+  }
+  if (json) {
+    // Existing lookup callers depend on empty stdout for a failed lookup.
+    const legacyLookup = (command === 'show' || command === 'find') && !argv.some(arg => arg === '--framework' || arg.startsWith('--framework='));
+    const write = legacyLookup ? console.error : console.log;
+    write(JSON.stringify(report, null, 2));
+  } else printReport(report);
 }

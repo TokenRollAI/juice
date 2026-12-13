@@ -3,8 +3,10 @@ import { ChoiceGuide } from './choice-guide.tsx';
 import { StylePreview } from './style-preview.tsx';
 import { AnimatePresence } from 'motion/react';
 import { Drawer } from './ui/panel.tsx';
+import { INIT_COMMAND, PROJECT_CLI } from './ui/install-mode.ts';
+import { NPM_PACKAGE, VUE_PACKAGE, VUE_INSTALL } from './example-source.ts';
 import { AgentState } from './ui/agent-state.tsx';
-import { usePageTitle, jumpToComponent } from './library.tsx';
+import { usePageTitle } from './library.tsx';
 import './library.css';
 import type { Accent } from './palette.ts';
 import { ACCENTS, accentStyles } from './palette.ts';
@@ -21,11 +23,11 @@ import {
   ensureJuiceAgentBridge,
 } from '@tokenroll/juice';
 import { PanelLeft, ChevronDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Play, Search } from 'lucide-react';
-import { COMPONENT_COUNT, VUE_COUNT, PILLAR_GROUPS, searchComponents } from './component-meta.ts';
+import { COMPONENT_COUNT, VUE_COUNT, PILLAR_GROUPS, componentHref, matchesVueExample, searchComponents } from './component-meta.ts';
 
 import { DOC_NAV_ITEMS, docHref, resolveDocSection, type DocGroup, type DocSectionId } from './guides.ts';
 
-type PkgManager = 'pnpm' | 'npm' | 'bun';
+type PkgManager = 'pnpm' | 'npm' | 'yarn' | 'bun';
 
 const QUICKSTART_TSX = `'use client';
 
@@ -164,13 +166,11 @@ export function DocsPage({
   accent,
   chooseAccent,
   onSelectDoc,
-  onJumpToBlock,
 }: {
   activeDoc: DocSectionId;
   accent: Accent;
   chooseAccent: (id: Accent) => void;
   onSelectDoc: (doc: DocSectionId) => void;
-  onJumpToBlock: (blockId: string) => void;
 }) {
   const [mobileNav, setMobileNav] = useState(false);
   const [pkgMgr, setPkgMgr] = useState<PkgManager>('pnpm');
@@ -314,8 +314,8 @@ export function DocsPage({
                   or copy and edit.
                 </li>
                 <li>
-                  <strong>Fits your stack</strong> — one CSS line for Tailwind v4, or install individual components
-                  through the shadcn CLI.
+                  <strong>Styles on demand</strong> — import a component and your bundler includes its styles.
+                  Tailwind v4 theme mapping and editable shadcn components are optional.
                 </li>
               </ul>
 
@@ -340,9 +340,21 @@ export function DocsPage({
             <DocSection
               group="Get Started"
               title="Installation"
-              lead="One package, one CSS line. Motion is built in — there is no provider to wrap your app in."
+              lead="Open the folder with your React 18/19 or Vue 3.4+ app’s package.json. Run this with Node.js 22 or later."
             >
-              <h2 className="site-doc-h2">1. Install the package</h2>
+              <CopySnippet label="Terminal" code={INIT_COMMAND} />
+              <p className="site-doc-p">
+                Juice detects your framework and package manager and installs the matching package. Your bundler
+                includes styles and motion as you import components. No provider, plugin or entry file edits required.
+              </p>
+              <p className="site-doc-p">
+                In a workspace, run the command inside the app or append <code>--cwd apps/web</code> with its path.
+                If the app uses both frameworks, add <code>--framework react</code> or <code>--framework vue</code>.
+                Add <code>--dry-run</code> to preview the changes.
+              </p>
+
+              <h2 className="site-doc-h2">Install manually</h2>
+              <p className="site-doc-p">If you prefer to skip the CLI, choose the command for your framework.</p>
               <div className="site-doc-bar">
                 <span className="site-doc-bar-label">Package manager</span>
                 <SegmentedControl<PkgManager>
@@ -350,38 +362,55 @@ export function DocsPage({
                   options={[
                     { value: 'pnpm', label: 'pnpm' },
                     { value: 'npm', label: 'npm' },
+                    { value: 'yarn', label: 'yarn' },
                     { value: 'bun', label: 'bun' },
                   ]}
                   value={pkgMgr}
                   onChange={setPkgMgr}
                 />
               </div>
-              <CopySnippet label="Terminal" code={`${installPrefix} @tokenroll/juice motion`} />
-
-              <h2 className="site-doc-h2">2. Add the stylesheet</h2>
+              <CopySnippet label="React" copyLabel="Copy React install command" code={`${installPrefix} ${NPM_PACKAGE}`} />
+              <CopySnippet label="Vue" copyLabel="Copy Vue install command" code={`${installPrefix} ${VUE_PACKAGE}`} />
               <p className="site-doc-p">
-                With Tailwind v4 (including shadcn projects), add one line after the Tailwind import. Juice styles sit
-                in Tailwind’s <code>components</code> layer, so your utility classes still win.
+                If pnpm holds a new release under your minimum release age policy, retry after the waiting period.
+                To check your setup, run <code>{PROJECT_CLI} doctor</code>.
               </p>
-              <CopySnippet
-                label="app/globals.css"
-                code={`@import "tailwindcss";\n@import "@tokenroll/juice/tailwind.css";`}
-              />
-              <p className="site-doc-p">Not using Tailwind? Import the standalone stylesheet once:</p>
-              <CopySnippet label="app/layout.tsx" code={`import '@tokenroll/juice/styles.css';`} />
 
-              <h2 className="site-doc-h2">3. Use five components</h2>
+              <h2 className="site-doc-h2">Try a component</h2>
               <p className="site-doc-p">
-                This file compiles as-is in a Next.js App Router or Vite project. It covers the five components most
-                apps start with: <code>Button</code>, <code>TextField</code>, <code>Switch</code>, <code>Dialog</code>{' '}
-                and <code>ToolApprovalGate</code>.
+                In React, render this file in a Vite or Next.js app. Type a task name, toggle notifications and
+                open the confirmation dialog. For Vue, try the <a href={docHref('vue-3')}>single-file example</a>
+                {' '}or search for <code>Vue 3</code> to see native examples.
               </p>
               <CopySnippet label="app/juice-demo.tsx" code={QUICKSTART_TSX} />
 
+              <h2 className="site-doc-h2">Optional styles and server rendering</h2>
+              <p className="site-doc-p">
+                For Tailwind v4 or shadcn theme colors, load <code>bridge.css</code> after Tailwind. This keeps
+                component styles on demand. For Vue, use the same paths under <code>@tokenroll/juice-vue</code>.
+              </p>
+              <CopySnippet
+                label="app/globals.css"
+                code={`@import "tailwindcss";\n@import "@tokenroll/juice/bridge.css";`}
+              />
+              <p className="site-doc-p">
+                If your bundler includes extra styles, import a component directly from a path like{' '}
+                <code>@tokenroll/juice/components/button</code>. For manual control, <code>/unstyled</code> keeps
+                class names and behavior and skips automatic CSS.
+              </p>
+              <p className="site-doc-p">
+                The Node entry loads no CSS. If your server render uses that entry, include styles in the HTML
+                through your app’s CSS pipeline. Load the full sheet once or pick the styles you need.
+              </p>
+              <CopySnippet
+                label="Button example"
+                code={`import { Button } from '@tokenroll/juice/unstyled';\nimport '@tokenroll/juice/styles/button.css';`}
+              />
+
               <h2 className="site-doc-h2">Teach your coding agent</h2>
               <p className="site-doc-p">
-                Install the Juice skill so Claude Code, Codex and similar tools know the component catalog and import
-                paths:
+                Add <code>--agent</code> to <code>init</code> to create a project <code>AGENTS.md</code> only if
+                it’s missing. For reusable guidance in Codex or Claude Code, install the Juice skill.
               </p>
               <CopySnippet label="Terminal" code="npx skills add TokenRollAI/juice" />
             </DocSection>
@@ -391,48 +420,70 @@ export function DocsPage({
             <DocSection
               group="Get Started"
               title="shadcn & CLI"
-              lead="Prefer to own the source? Install components as editable files with the shadcn CLI or the Juice CLI."
+              lead="Check an existing app, find a working example or copy editable React files into your project."
             >
+              <h2 className="site-doc-h2">Check and upgrade a package</h2>
+              <p className="site-doc-p">
+                Run <code>info</code> in your app to identify its framework, bundler and installed version.
+                Run <code>doctor</code> to check compatibility and see fixes. Both checks are read-only.
+              </p>
+              <CopySnippet
+                label="Terminal"
+                code={`${PROJECT_CLI} info --json\n${PROJECT_CLI} doctor --json`}
+              />
+              <p className="site-doc-p">
+                <code>init</code> preserves existing installations. Preview an upgrade to the running CLI version,
+                then remove <code>--dry-run</code> to apply it. This updates the selected package and leaves copied
+                source files alone.
+              </p>
+              <CopySnippet label="Terminal" code={`${PROJECT_CLI} upgrade --dry-run`} />
+
               <h2 className="site-doc-h2">shadcn registry</h2>
               <p className="site-doc-p">
-                Add the Juice namespace to <code>components.json</code> once:
+                In a Tailwind v4 React app, add the Juice namespace to your existing <code>components.json</code>.
+                Registry components load their own local CSS.
               </p>
               <CopySnippet
                 label="components.json"
                 code={`{\n  "registries": {\n    "@juice": "https://juice.tokenroll.ai/r/{name}.json"\n  }\n}`}
               />
-              <p className="site-doc-p">Then install the components you need:</p>
+              <p className="site-doc-p">Then install the components you need.</p>
               <CopySnippet
                 label="Terminal"
                 code="npx shadcn@latest add @juice/button @juice/text-field @juice/switch @juice/dialog @juice/tool-approval-gate"
               />
               <p className="site-doc-p">
-                Files land in <code>components/juice/</code> (shared helpers in <code>components/juice/internal/</code>
-                ). Your existing <code>components/ui/button.tsx</code> is left untouched. Without the namespace, use the
-                full URL:
+                Import from the generated <code>components/juice/</code> directory reported by shadcn. Your existing{' '}
+                <code>components/ui/button.tsx</code> stays in place. You can also use the full URL directly.
               </p>
               <CopySnippet label="Terminal" code="npx shadcn@latest add https://juice.tokenroll.ai/r/button.json" />
 
-              <h2 className="site-doc-h2">Juice CLI</h2>
+              <h2 className="site-doc-h2">Find an example</h2>
               <p className="site-doc-p">
-                Search by task or component name. Use the returned ID with <code>show</code> for code, supported
-                frameworks and installation commands. Both commands are read-only.
+                Search by task or component name. The optional <code>--framework vue</code> filter limits results
+                to native Vue examples. Use the returned ID with <code>show</code> for the matching <code>code</code>{' '}
+                and <code>install</code>. Omit the filter for all available variants.
               </p>
               <CopySnippet
                 label="Terminal"
-                code={`npx @tokenroll/juice find "form validation" --json
-npx @tokenroll/juice show settings --json`}
+                code={`${PROJECT_CLI} find "form validation" --framework vue --json
+${PROJECT_CLI} show settings --framework vue --json`}
               />
+              <h2 className="site-doc-h2">Copy React source</h2>
               <p className="site-doc-p">
-                To edit a component locally, run <code>add</code> and install the dependencies printed by the command.
-                The default directory is <code>src/components/juice</code>. Copied CLI examples explicitly use the
-                project root.
+                Run <code>add</code> to copy editable files. Then install the listed dependencies, including{' '}
+                <code>motion@14</code>. Import the generated <code>juice.css</code> once. The CLI examples on this
+                site include that import and use <code>components/juice</code> relative to the project root.
               </p>
               <CopySnippet
                 label="Terminal"
                 code={`npx @tokenroll/juice list
 npx @tokenroll/juice add settings --dir components/juice`}
               />
+              <p className="site-doc-p">
+                <code>init --source</code> and <code>init --dir</code> copy the shared React files. For package
+                installation in a workspace, use <code>init --cwd</code> with the path to your app.
+              </p>
             </DocSection>
           )}
 
@@ -445,7 +496,7 @@ npx @tokenroll/juice add settings --dir components/juice`}
               <div className="site-subpath-cards">
                 <div className="site-subpath-card">
                   <code>@tokenroll/juice</code>
-                  <p>Every primitive and block. The default choice; unused code is tree-shaken.</p>
+                  <p>Every primitive and block. Start here for automatic styles and motion.</p>
                 </div>
                 <div className="site-subpath-card">
                   <code>@tokenroll/juice/primitives</code>
@@ -482,6 +533,12 @@ npx @tokenroll/juice add settings --dir components/juice`}
                 label="app/page.tsx"
                 code={`import { Button, Dialog, ToolApprovalGate } from '@tokenroll/juice';`}
               />
+              <p className="site-doc-p">
+                If your bundler keeps extra CSS from the root, import directly from{' '}
+                <code>@tokenroll/juice/components/button</code> for <code>Button</code> or{' '}
+                <code>@tokenroll/juice-vue/components/button</code> for <code>JButton</code>. These entries include
+                the button styles in browser builds.
+              </p>
             </DocSection>
           )}
 
@@ -501,7 +558,7 @@ npx @tokenroll/juice add settings --dir components/juice`}
               title="Motion & Provider"
               lead={
                 <>
-                  Spring motion ships inside every component — install <code>motion</code> and it just works.{' '}
+                  Juice includes motion for the components that use it.{' '}
                   <code>&lt;JuiceProvider&gt;</code> is only for scoping theme, surface, or turning motion off.
                 </>
               }
@@ -586,8 +643,7 @@ export function StaticPreview() {
               </p>
               <CopySnippet
                 label="main.tsx"
-                code={`import '@tokenroll/juice/fonts.css';
-import '@tokenroll/juice/styles.css';`}
+                code={`import '@tokenroll/juice/fonts.css';`}
               />
               <h2 className="site-doc-h2">Accent</h2>
               <div className="site-accent-picker">
@@ -759,8 +815,8 @@ export function DeployToggle({ id = 'deploy-toggle' }: { id?: string }) {
               title="Vue 3"
               lead={
                 <>
-                  <code>@tokenroll/juice-vue</code> brings the same styles, motion and agent bridge to Vue 3 single-file
-                  components.
+                  <code>@tokenroll/juice-vue</code> includes styles, motion and the agent bridge for Vue 3.4+.
+                  Your app only needs Vue and the Vue package.
                 </>
               }
             >
@@ -770,11 +826,15 @@ export function DeployToggle({ id = 'deploy-toggle' }: { id?: string }) {
                 The index includes <code>vueUrl</code>, <code>vueComponents</code> and the full <code>vue</code> source
                 when a Vue example is available.
               </p>
-              <CopySnippet label="Terminal" code="pnpm add @tokenroll/juice-vue" />
+              <p className="site-doc-p">
+                Follow the <a href={docHref('installation')}>installation guide</a> or install manually below.
+                This example uses the optional <code>JProvider</code> to select a dark theme. Some catalog
+                examples include a small CSS file for the demo layout. Keep it when copying the full example.
+              </p>
+              <CopySnippet label="Terminal" code={VUE_INSTALL} />
               <CopySnippet
                 label="App.vue"
                 code={`<script setup lang="ts">
-import '@tokenroll/juice-vue/styles.css';
 import { JProvider, JStateButton, JScrubPanel, JToolApprovalGate } from '@tokenroll/juice-vue';
 </script>
 
@@ -904,20 +964,15 @@ playJuiceSound('tap');`}
                       {group.entries.map((entry) => (
                         <a
                           key={entry.block.id}
-                          href={`#/components/${entry.block.id}`}
+                          href={componentHref(entry, apiQuery)}
                           className="site-api-block-btn"
-                          onClick={(e) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                            e.preventDefault();
-                            onJumpToBlock(entry.block.id);
-                          }}
                         >
                           <div className="site-api-block-text">
                             <div className="site-api-block-name">{entry.title}</div>
                             <div className="site-api-block-desc">
-                              {(entry.primitives.length > 0 ? entry.primitives : [entry.block.source.symbol]).join(
-                                ' · ',
-                              )}
+                              {matchesVueExample(entry, apiQuery)
+                                ? entry.vuePrimitives?.join(' · ')
+                                : (entry.primitives.length ? entry.primitives : [entry.block.source.symbol]).join(' · ')}
                             </div>
                           </div>
                           <ArrowUpRight size={13} className="site-api-block-arrow" />
@@ -993,7 +1048,6 @@ export default function DocsRoute({
       onSelectDoc={(id) => {
         location.hash = docHref(id);
       }}
-      onJumpToBlock={jumpToComponent}
       accent={accent}
       chooseAccent={chooseAccent}
     />

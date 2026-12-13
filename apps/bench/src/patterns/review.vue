@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, shallowRef, type PropType } from 'vue';
 import { JChangeReview, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { createReview, type ReviewSession } from './review-model.ts';
 
 const props = defineProps({ session: Object as PropType<ReviewSession> });

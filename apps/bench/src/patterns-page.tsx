@@ -21,8 +21,8 @@ import {
 import { Button, CopySnippet, DropdownMenu, SegmentedControl } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import { usePageTitle } from './library.tsx';
-import { useInstallMode, modes, hints } from './ui/install-mode.ts';
-import { patternCode, inlinePatternModel } from './example-source.ts';
+import { useInstallMode, modes, hints, exampleSetup } from './ui/install-mode.ts';
+import { patternCode, inlinePatternModel, VUE_INSTALL } from './example-source.ts';
 import { usePatternSessions, type PatternSession } from './pattern-sessions.ts';
 import { AgentWalkthrough } from './ui/pattern-guide.tsx';
 import { AgentState } from './ui/agent-state.tsx';
@@ -254,19 +254,19 @@ function PatternExample({
   const model = models['./patterns/' + item.id + '-model.ts'];
   const { install, code: source } = vue
     ? {
-        install: 'pnpm add @tokenroll/juice-vue',
+        install: VUE_INSTALL,
         code: inlinePatternModel(vueSources['./patterns/' + item.id + '.vue']!, model),
       }
     : patternCode(item, inlinePatternModel(sources[path]!, model), mode);
   const file = vue ? 'Example.vue' : 'Example.tsx';
-  const hint = vue ? 'Save the example as Example.vue and import the stylesheet once in your Vue app.' : hints[mode];
+  const target = vue ? 'vue' : mode;
+  const hint = hints[target];
   const node = 'pattern-' + item.id;
   const actions = JSON.stringify(item.actions, null, 2);
   const context = [
     prompt,
     'Build this ' + (vue ? 'Vue 3' : 'React') + ' workflow. ' + item.summary,
-    install,
-    hint,
+    exampleSetup(target, install),
     file,
     source,
     'Keep actions local to the example. For a real app, authorize writes on the server. Never put private drafts or credentials into agent state.',

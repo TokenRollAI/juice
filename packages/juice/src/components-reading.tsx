@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { clsx } from 'clsx';
 import { ChevronDown } from 'lucide-react';
-import { useIsomorphicLayoutEffect, useJuiceMotion } from './behaviors.tsx';
+import { useIsomorphicLayoutEffect, useJuiceMotionEnabled } from './behaviors.tsx';
 import { Button } from './button.tsx';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
@@ -100,7 +100,7 @@ export const PageOutline = forwardRef<PageOutlineHandle, PageOutlineProps>(funct
   const [active, setActive] = useState(items[0]?.id);
   const reported = useRef<string | undefined>(undefined);
   const [fits, setFits] = useState(false);
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const visible = items.length > 0 && items.length >= minItems && !fits;
 
   // Let the actual container query choose the presentation. A persistent rail
@@ -188,7 +188,7 @@ export const PageOutline = forwardRef<PageOutlineHandle, PageOutlineProps>(funct
     if (focus || open) focusHeading(target);
     setOpen(false);
     // Never scrollIntoView here: it would also move the surrounding page.
-    const smooth = !focus && jm.active && !target.closest('[data-animate="off"], [data-animate="false"]');
+    const smooth = !focus && motionEnabled && !target.closest('[data-animate="off"], [data-animate="false"]');
     (viewport ?? window).scrollTo({ top: offset, behavior: smooth ? 'smooth' : 'instant' });
     if (!smooth) setActive(id);
     return true;
@@ -204,7 +204,7 @@ export const PageOutline = forwardRef<PageOutlineHandle, PageOutlineProps>(funct
       aria-label={props['aria-label'] ?? label}
       className={clsx('j-reading-outline', className)}
       data-open={open}
-      data-animate={jm.active ? undefined : 'off'}
+      data-animate={motionEnabled ? undefined : 'off'}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         if (event.defaultPrevented || !open || event.key !== 'Escape') return;

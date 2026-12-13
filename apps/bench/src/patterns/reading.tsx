@@ -13,7 +13,6 @@ import {
   useJuiceMotion,
   type PageOutlineHandle,
 } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { createReading, readingSections, ranges, type ReadingSession } from './reading-model.ts';
 
 export default function Reading({ session }: { session?: ReadingSession } = {}) {

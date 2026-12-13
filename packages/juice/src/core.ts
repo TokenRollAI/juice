@@ -1,7 +1,7 @@
 export * from './sound.ts';
 export * from './bridge.ts';
 export { observeContentHeight } from './auto-height.ts';
-export { attachSegmentIndicator, startScrubGesture, startSlideGesture } from './track.ts';
+export { attachSegmentIndicator, checkboxMark, rovingIndex, startScrubGesture, startSlideGesture } from './track.ts';
 export { handleJuicePress } from './press.ts';
 export * from './inbox.ts';
 export * as swipe from './swipe.ts';
@@ -11,3 +11,5 @@ export * as trends from './trends.ts';
 export * as streaming from './streaming.ts';
 export * as quickActions from './quick-actions.ts';
 export * as wheel from './wheel.ts';
+export * as disclosure from './disclosure.ts';
+export * as navigation from './navigation.ts';

@@ -23,8 +23,17 @@ const CLI_SHARED_MODULE: Readonly<Record<string, string>> = {
 };
 
 export const NPM_PACKAGE = '@tokenroll/juice';
-export const NPM_CSS = "import '@tokenroll/juice/styles.css';";
+export const VUE_PACKAGE = '@tokenroll/juice-vue';
+export const VUE_INSTALL = `pnpm add ${VUE_PACKAGE}`;
 const SOURCE_DIR = 'components/juice';
+
+// A copied file needs its own direct imports. Juice handles its internal dependencies.
+export function reactInstallCommand(code = ''): string {
+  const packages = [NPM_PACKAGE];
+  if (/from ['"]motion(?:\/react)?['"]/.test(code)) packages.push('motion@14');
+  if (/from ['"]lucide-react['"]/.test(code)) packages.push('lucide-react');
+  return 'pnpm add ' + packages.join(' ');
+}
 
 type ParsedImport = { specifiers: string[]; start: number; end: number };
 
@@ -82,25 +91,27 @@ export function rewriteForLocalSource(code: string, entry: SourceModule, mode: '
     imports.flatMap(({ specifiers }) => specifiers),
     mode,
   );
-  const replacement =
-    Array.from(byFile, ([file, specifiers]) => formatImport(specifiers, `./${SOURCE_DIR}/${file}`)).join('\n') + '\n';
+  // Put the local setup at the first Juice import, after any 'use client' directive.
+  const setup =
+    mode === 'cli'
+      ? `// Save as Example.tsx in your project root.\nimport './${SOURCE_DIR}/juice.css';`
+      : '// Save as Example.tsx next to the components directory shown by shadcn.';
+  const replacement = [
+    setup,
+    ...Array.from(byFile, ([file, specifiers]) => formatImport(specifiers, `./${SOURCE_DIR}/${file}`)),
+  ].join('\n') + '\n';
 
   let result = code;
   for (const { start, end } of imports.toReversed()) {
     result = result.slice(0, start) + (start === imports[0]?.start ? replacement : '') + result.slice(end);
   }
-  const setup =
-    mode === 'cli'
-      ? `// Save as Example.tsx in your project root.\nimport './${SOURCE_DIR}/juice.css';\n`
-      : '// Save as Example.tsx next to the components directory shown by shadcn.\n';
-  return result.replace(`${NPM_CSS}\n`, setup);
+  return result;
 }
 
 export const REGISTRY_BASE_URL = 'https://juice.tokenroll.ai/r';
 
 export function commandFor(entry: SourceModule, code: string, mode: InstallMode): string {
-  if (mode === 'npm')
-    return 'pnpm add @tokenroll/juice motion' + (code.includes("from 'lucide-react'") ? ' lucide-react' : '');
+  if (mode === 'npm') return reactInstallCommand(code);
 
   const specifiers = findPackageImports(code).flatMap((statement) => statement.specifiers);
   if (mode === 'shadcn' && entry.shadcnItem) {
@@ -151,7 +162,9 @@ export function patternCode(pattern: { id: string; registry: string }, source: s
     module: 'components-' + pattern.id,
     shadcnItem: pattern.registry,
   };
-  let code = mode === 'npm' ? source : rewriteForLocalSource(source, module, mode);
+  // Source installs already include the briefing layout in their local CSS.
+  const local = source.replace(/^import '@tokenroll\/juice\/styles\/briefing\.css';\n/m, '');
+  let code = mode === 'npm' ? source : rewriteForLocalSource(local, module, mode);
   if (mode === 'shadcn' && pattern.registry === 'weekly-briefing') {
     code = code.replace('// Save as Example.tsx', "import './components/juice/styles/weekly-briefing.css';\n// Save as Example.tsx");
   }

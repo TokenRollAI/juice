@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/examples.css';
 import { ref } from 'vue';
 import { useJuiceAgentNode, JCheckbox } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const alerts = ref(true);
 const updates = ref(false);

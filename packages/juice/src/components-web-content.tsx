@@ -6,7 +6,7 @@ import {
   ChevronDown, CircleCheck, Code, GitPullRequest, Heading2, Italic,
   Link as LinkIcon, List, MessageSquare, Quote, Tag, TriangleAlert,
 } from 'lucide-react';
-import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotionEnabled } from './behaviors.tsx';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import { Badge, RollingNumber, SegmentedControl } from './components.tsx';
@@ -271,7 +271,7 @@ export function CommentThread({
   collapsed: controlledCollapsed, defaultCollapsed = false, onCollapsedChange, currentAuthor = 'You', currentRole,
 }: CommentThreadProps = {}) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const [seed] = useState(() => defaultComments ?? demoComments());
   const [comments, setComments] = useControllableState({ value: controlledComments, defaultValue: seed, onChange: onCommentsChange });
   const [resolved, setResolved] = useControllableState({ value: controlledResolved, defaultValue: defaultResolved, onChange: onResolvedChange });
@@ -415,7 +415,7 @@ export function CommentThread({
     </ol>;
   }
   return (
-    <section id={id} className="j-slab j-wc-card" aria-label={title} data-animate={jm.active ? undefined : 'off'}>
+    <section id={id} className="j-slab j-wc-card" aria-label={title} data-animate={motionEnabled ? undefined : 'off'}>
       <header className="j-wc-head"><h3>{title}</h3><div className="j-wc-actions">
         <Button ref={resolveButton} size="xs" variant="secondary" pressed={resolved} className="j-wc-resolve"
           onClick={() => resolve(!resolved)}><CircleCheck size={13} />{resolved ? 'Resolved' : 'Resolve'}</Button>
@@ -471,7 +471,7 @@ export function ActivityTimeline({
   filter: controlledFilter, defaultFilter = 'all', onFilterChange, expandedId, defaultExpandedId = null, onExpandedChange,
 }: ActivityTimelineProps = {}) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const uid = useId();
   const formId = uid + '-form';
   const [events, setEvents] = useControllableState({ value: controlledEvents, defaultValue: defaultEvents, onChange: onEventsChange });
@@ -509,7 +509,7 @@ export function ActivityTimeline({
     setExpanded: disclose, logEvent,
   });
   return (
-    <section id={id} className="j-slab j-wc-card" aria-label={title} data-animate={jm.active ? undefined : 'off'}>
+    <section id={id} className="j-slab j-wc-card" aria-label={title} data-animate={motionEnabled ? undefined : 'off'}>
       <header className="j-wc-head"><h3>{title}</h3>
         <Button ref={openButton} variant="secondary" size="xs" aria-controls={formId} aria-expanded={composing} onClick={() => {
           if (!composing && !eventTitle.trim()) setKind(filter === 'all' ? 'release' : filter);

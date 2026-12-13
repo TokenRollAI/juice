@@ -28,7 +28,7 @@ export async function writeIndex(dir) {
       },
       ...(vue.supported && {
         vue: vue.code,
-        vueInstall: 'pnpm add @tokenroll/juice-vue',
+        vueInstall: catalog.VUE_INSTALL,
         vueUrl: 'https://juice.tokenroll.ai/#/components/' + block.id + '?framework=vue',
       }),
       cli: catalog.buildInstallCommand(entry, 'cli'),
@@ -46,6 +46,7 @@ export async function writeIndex(dir) {
     const model = existsSync(join(site, modelName)) ? read(modelName) : undefined;
     const react = catalog.inlinePatternModel(read('patterns/' + id + '.tsx'), model);
     const vue = catalog.inlinePatternModel(read('patterns/' + id + '.vue'), model);
+    const npm = catalog.patternCode(item, react, 'npm');
     const cli = catalog.patternCode(item, react, 'cli');
     const shadcn = catalog.patternCode(item, react, 'shadcn');
     return {
@@ -56,11 +57,11 @@ export async function writeIndex(dir) {
       keywords,
       vueComponents: components.map((name) => 'J' + name),
       vue,
-      vueInstall: 'pnpm add @tokenroll/juice-vue',
+      vueInstall: catalog.VUE_INSTALL,
       vueUrl: 'https://juice.tokenroll.ai/#/patterns/' + id + '?framework=vue',
       url: 'https://juice.tokenroll.ai/#/patterns/' + id,
-      install: catalog.patternCode(item, react, 'npm').install,
-      react,
+      install: npm.install,
+      react: npm.code,
       cli: cli.install,
       shadcn: shadcn.install,
       source: { cli: cli.code, shadcn: shadcn.code },

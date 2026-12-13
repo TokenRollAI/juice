@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Button, StreamingText, useIsomorphicLayoutEffect, useJuiceAgentNode, type StreamingTextStatus,
 } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 // The same component can receive an accumulated string from your own transport.
 const chunks = [

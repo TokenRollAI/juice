@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { JToolApprovalGate } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 // Decisions are manual by default. Only the isolated, local preview opts in.
 defineProps<{ localPreview?: boolean }>();
 </script>

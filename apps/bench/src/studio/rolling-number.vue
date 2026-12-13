@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import '@tokenroll/juice-vue/styles/examples.css';
 import { ref } from 'vue';
 import { JButton, JRollingNumber, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const initial = 148920;
 const revenue = ref(initial);

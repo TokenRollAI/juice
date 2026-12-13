@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, type PropType } from 'vue';
 import { JHoldToConfirm, JProgressButton, JReactionBar, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { bytes, createDelight, describeDelight, note, reactions, type DelightSession } from './delight-model.ts';
 
 const props = defineProps({ session: Object as PropType<DelightSession> });

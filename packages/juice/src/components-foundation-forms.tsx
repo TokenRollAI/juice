@@ -32,6 +32,7 @@ import {
   useJuice,
   useJuiceAgentNode,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
@@ -52,7 +53,7 @@ export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   invalid?: boolean;
 };
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+export const Input = /* @__PURE__ */ forwardRef<HTMLInputElement, InputProps>(function Input(
   { size = 'md', invalid, className, ...rest },
   forwardedRef,
 ) {
@@ -110,7 +111,7 @@ function FieldSurfaceStyles() {
   );
 }
 
-export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
+export const TextField = /* @__PURE__ */ forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
   {
     id,
     label,
@@ -189,7 +190,7 @@ type TextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' |
   onNativeChange?: ChangeEventHandler<HTMLTextAreaElement>;
 };
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({
+export const Textarea = /* @__PURE__ */ forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({
   id, label, hint, error, className, disabled, onChange, onNativeChange, ...rest
 }, ref) {
   const generatedId = useId();
@@ -406,12 +407,12 @@ type SelectTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: 'default' | 'sm';
 };
 
-const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(function SelectTrigger(
+const SelectTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, SelectTriggerProps>(function SelectTrigger(
   { className, size, disabled, children, onClick, onKeyDown, ...rest },
   forwardedRef,
 ) {
   const ctx = useSelectContext('Trigger');
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const isDisabled = Boolean(ctx.disabled || disabled);
   const resolvedSize = size ?? ctx.size;
 
@@ -419,8 +420,8 @@ const SelectTrigger = forwardRef<HTMLButtonElement, SelectTriggerProps>(function
     <button
       type="button"
       {...pressEvents}
-      data-motion={jm.active || undefined}
-      data-animate={jm.active ? undefined : 'off'}
+      data-motion={motionEnabled || undefined}
+      data-animate={motionEnabled ? undefined : 'off'}
       role="combobox"
       aria-haspopup="listbox"
       aria-expanded={ctx.open}
@@ -511,7 +512,7 @@ type SelectSurfaceProps = HTMLAttributes<HTMLDivElement> & {
   gap: number;
 };
 
-const SelectSurface = forwardRef<HTMLDivElement, SelectSurfaceProps>(function SelectSurface(
+const SelectSurface = /* @__PURE__ */ forwardRef<HTMLDivElement, SelectSurfaceProps>(function SelectSurface(
   { anchorRef, surfaceRef, placement, gap, style, ...props }, ref,
 ) {
   const jm = useJuiceMotion();
@@ -524,7 +525,7 @@ const SelectSurface = forwardRef<HTMLDivElement, SelectSurfaceProps>(function Se
     transition={jm.spring('sheet', { bounded: true })} style={{ position: 'fixed', zIndex: 1002, ...style, animation: 'none' }} />;
 });
 
-const SelectContent = forwardRef<HTMLDivElement, SelectContentProps>(function SelectContent(
+const SelectContent = /* @__PURE__ */ forwardRef<HTMLDivElement, SelectContentProps>(function SelectContent(
   { side = 'bottom', align = 'start', sideOffset = 6, placement, className, style, onKeyDown, children, ...rest },
   forwardedRef,
 ) {
@@ -617,7 +618,7 @@ type SelectItemProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'value'> & 
   textValue?: string;
 };
 
-const SelectItem = forwardRef<HTMLButtonElement, SelectItemProps>(function SelectItem(
+const SelectItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, SelectItemProps>(function SelectItem(
   { value, hint, textValue, disabled = false, className, children, onClick, ...rest },
   forwardedRef,
 ) {
@@ -1086,7 +1087,7 @@ function SelectComponent<T extends string = string>(props: LegacySelectProps<T> 
   return <SelectRoot {...(props as SelectRootProps)} />;
 }
 
-export const Select = Object.assign(SelectComponent, SelectMenu);
+export const Select = /* @__PURE__ */ Object.assign(SelectComponent, SelectMenu);
 
 const radioCardStyles = `
   .j-radio-card > .j-radio-dot > .j-radio-dot-inner { visibility: hidden; }

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { AgentRun, RunTimeline, useJuiceAgentNode, type RunStep } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const steps: RunStep[] = [
   {

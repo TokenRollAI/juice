@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Search as SearchIcon, X } from 'lucide-react';
 import { useJuice } from '@tokenroll/juice';
-import { COMPONENT_COUNT, searchComponents } from '../component-meta.ts';
+import { COMPONENT_COUNT, componentHref, matchesVueExample, searchComponents } from '../component-meta.ts';
 import { patternHref, searchPatterns } from '../pattern-data.ts';
 import { DOC_NAV_ITEMS, docHref } from '../guides.ts';
 
-type Result = { label: string; hint: string; href?: string };
+type Result = { label: string; hint: string; href?: string; vue?: boolean };
 function matches(query: string, theme: string): Result[] {
   const q = query.trim().toLowerCase();
   const sections: Result[] = [
@@ -20,11 +20,10 @@ function matches(query: string, theme: string): Result[] {
   for (const item of searchPatterns(q)) {
     pages.push({ label: item.title, hint: 'Pattern', href: patternHref(item, q) });
   }
-  const components = searchComponents(q).map(({ title, pillarLabel, block }) => ({
-    label: title,
-    hint: pillarLabel,
-    href: '#/components/' + block.id,
-  }));
+  const components = searchComponents(query).map((entry) => {
+    const vue = matchesVueExample(entry, query);
+    return { label: entry.title, hint: vue ? 'Vue 3' : entry.pillarLabel, href: componentHref(entry, query), vue };
+  });
   if (!q) return [...components, ...pages];
   return [
     ...pages.filter((p) => p.label.toLowerCase().startsWith(q)),
@@ -109,7 +108,7 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
             onClick={() => follow(item)}
           >
             <span>{item.label}</span>
-            <small>{item.hint}</small>
+            <small data-framework={item.vue ? 'vue' : undefined}>{item.hint}</small>
             <ChevronRight size={16} />
           </div>
         ))}

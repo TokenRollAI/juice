@@ -1,8 +1,8 @@
 'use client';
 
+import '@tokenroll/juice/styles/briefing.css';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, DurationPicker, MetricCard, QuickActions, StreamingText, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import {
   createBriefing,
   describeBrief,

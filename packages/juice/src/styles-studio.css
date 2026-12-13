@@ -223,6 +223,12 @@
   background: var(--juice-w6);
 }
 
+@media (pointer: coarse) {
+  .j-transport-bar .j-btn, .j-zoom-bar .j-btn {
+    min-width: 36px;
+  }
+}
+
 /* ── 3. Swatch Grid Picker (Hover Preview & Rollback Matrix) ───────── */
 
 .j-swatch-grid {
@@ -948,8 +954,5 @@
   .j-composer-textarea { font-size: max(1rem, 16px); }
   .j-timeline-chip, .j-swatch-cell, .j-drag-orb, .j-zoom-bar {
     min-height: 36px;
-  }
-  .j-transport-bar .j-btn, .j-zoom-bar .j-btn {
-    min-width: 36px;
   }
 }

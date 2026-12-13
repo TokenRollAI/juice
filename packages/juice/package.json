@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Tactile React components with built-in Motion, accessible UI primitives, and interactive AI agent blocks.",
   "license": "MIT",
   "type": "module",
@@ -47,21 +47,29 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "react-server": "./dist/browser/index.js",
+      "browser": "./dist/browser/index.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
     "./patterns": {
       "types": "./dist/patterns.d.ts",
+      "react-server": "./dist/browser/patterns.js",
+      "browser": "./dist/browser/patterns.js",
       "import": "./dist/patterns.js",
       "default": "./dist/patterns.js"
     },
     "./primitives": {
       "types": "./dist/primitives.d.ts",
+      "react-server": "./dist/browser/primitives.js",
+      "browser": "./dist/browser/primitives.js",
       "import": "./dist/primitives.js",
       "default": "./dist/primitives.js"
     },
     "./blocks": {
       "types": "./dist/blocks.d.ts",
+      "react-server": "./dist/browser/blocks.js",
+      "browser": "./dist/browser/blocks.js",
       "import": "./dist/blocks.js",
       "default": "./dist/blocks.js"
     },
@@ -72,6 +80,8 @@
     },
     "./motion": {
       "types": "./dist/motion.d.ts",
+      "react-server": "./dist/browser/motion.js",
+      "browser": "./dist/browser/motion.js",
       "import": "./dist/motion.js",
       "default": "./dist/motion.js"
     },
@@ -90,25 +100,34 @@
       "default": "./dist/sound.js"
     },
     "./components.json": "./dist/components.json",
-    "./patterns.json": "./dist/patterns.json"
+    "./patterns.json": "./dist/patterns.json",
+    "./unstyled": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "react-server": "./dist/browser/components/*.js",
+      "browser": "./dist/browser/components/*.js",
+      "default": "./dist/components/*.js"
+    },
+    "./styles/*.css": "./dist/styles/*.css"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs && node ../../scripts/build-index.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../scripts/bundle-css.mjs juice && node ../../scripts/build-index.mjs",
     "typecheck": "tsc -p tsconfig.build.json --noEmit"
   },
   "dependencies": {
     "clsx": "2.1.1",
-    "lucide-react": "1.66.0"
+    "lucide-react": "1.66.0",
+    "motion": "^14.9.1"
   },
   "peerDependencies": {
-    "motion": "^11.18.2 || ^12.0.0 || ^14.0.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
-    "motion": {
-      "optional": true
-    },
     "react": {
       "optional": true
     },
@@ -119,7 +138,6 @@
   "devDependencies": {
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "motion": "14.9.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

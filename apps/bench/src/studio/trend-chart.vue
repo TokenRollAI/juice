@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { JTrendChart } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const saves = [
   { label: 'Monday', tick: 'Mon', value: 19, previous: 27 },

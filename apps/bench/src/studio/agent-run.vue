@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useJuiceAgentNode, JAgentRun, JButton } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const completed = ref(2);
 const total = 5;
