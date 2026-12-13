@@ -7,7 +7,7 @@ import { clsx } from 'clsx';
 import { Archive, AtSign, Check, CheckCheck, Download, Inbox, MessageSquare, Plus, Tag, Undo2 } from 'lucide-react';
 import { Button, IconButton } from './button.tsx';
 import { SegmentedControl } from './components.tsx';
-import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
 import {
@@ -37,7 +37,7 @@ function useArrivalMotion(create: typeof createBadgeFeedback, total: number, act
 
 export function NotificationBadge({ count, max = 99, variant = 'count', className, ...rest }: NotificationBadgeProps) {
   const total = unreadCount(count);
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const ref = useArrivalMotion(createBadgeFeedback, total, active);
   const text = badgeText(total, max);
   return (
@@ -64,7 +64,7 @@ export type NotificationBellProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>
 export const NotificationBell = forwardRef<HTMLButtonElement, NotificationBellProps>(function NotificationBell(
   { count, max, badge, size = 44, muted = false, label = 'Notifications', className, style, ...rest }, ref,
 ) {
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const total = unreadCount(count);
   const icon = useArrivalMotion(createBellFeedback, total, active && !muted);
   const diameter = Number.isFinite(size) ? Math.max(36, size) : 44;

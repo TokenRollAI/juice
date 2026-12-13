@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import { HoldToConfirm, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'hold-to-confirm' }: { id?: string } = {}) {
   const [confirmed, setConfirmed] = useState(false);

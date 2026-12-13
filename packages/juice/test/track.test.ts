@@ -1,5 +1,16 @@
 import { it, expect } from 'vitest';
-import { attachSegmentIndicator, startScrubGesture } from '../src/track.ts';
+import { attachSegmentIndicator, rovingIndex, startScrubGesture } from '../src/track.ts';
+
+it('shares keyboard direction and wrapping between segmented controls, tabs and accordion headers', () => {
+  expect(rovingIndex('ArrowLeft', 0, 3, 'horizontal')).toBe(2);
+  expect(rovingIndex('ArrowLeft', 0, 3, 'horizontal', true)).toBe(1);
+  expect(rovingIndex('ArrowDown', 2, 3, 'vertical', true)).toBe(0);
+  expect(rovingIndex('ArrowUp', 0, 3, 'vertical', false, false)).toBe(0);
+  expect(rovingIndex('Home', 2, 3, 'both')).toBe(0);
+  expect(rovingIndex('End', 0, 3, 'both')).toBe(2);
+  expect(rovingIndex('ArrowUp', 0, 3, 'horizontal')).toBeUndefined();
+  expect(rovingIndex('Home', 0, 0, 'horizontal')).toBeUndefined();
+});
 
 it('waits for touch intent and leaves page scrolling and secondary pointers alone', () => {
   const start = { pointerId: 1, pointerType: 'touch', clientX: 72, clientY: 135 };

@@ -12,7 +12,6 @@ import {
   useJuiceAgentNode,
   useJuiceMotion,
 } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import {
   createWorkspace,
   difference,

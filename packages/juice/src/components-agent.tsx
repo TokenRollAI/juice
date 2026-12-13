@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 import {
   Check, ChevronDown, CircleAlert, CirclePause, CircleQuestionMark, Clock3, LoaderCircle, Minus, SquareTerminal, UserRound, X,
 } from 'lucide-react';
-import { useControllableState, useIsomorphicLayoutEffect, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { observeContentHeight } from './auto-height.ts';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
@@ -293,19 +293,19 @@ export function RunCheckpoint<T extends string = string>({
   id, className, title, description, options, value, defaultValue, onValueChange, details, open: controlledOpen,
   defaultOpen = false, onOpenChange, labels, actions, children,
 }: RunCheckpointProps<T>) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const preview = useRef<HTMLDivElement>(null);
   const hasPreview = children != null;
   useIsomorphicLayoutEffect(() => {
-    if (jm.active && preview.current) return observeContentHeight(preview.current, { clip: true, immediate: true });
-  }, [jm.active, hasPreview]);
+    if (motionEnabled && preview.current) return observeContentHeight(preview.current, { clip: true, immediate: true });
+  }, [motionEnabled, hasPreview]);
   const labelId = useId();
   const detailsId = useId();
   const descriptionId = useId();
   const [open, setOpen] = useControllableState({ value: controlledOpen, defaultValue: defaultOpen, onChange: onOpenChange });
   return (
     <div className={clsx('j-agent-checkpoint', className)} role="group" id={id} aria-labelledby={labelId}
-      aria-describedby={description ? descriptionId : undefined} data-animate={jm.active ? undefined : 'off'}>
+      aria-describedby={description ? descriptionId : undefined} data-animate={motionEnabled ? undefined : 'off'}>
       <div className="j-agent-checkpoint-head">
         <strong id={labelId}>{title}</strong>
         {options && options.length > 0 && (

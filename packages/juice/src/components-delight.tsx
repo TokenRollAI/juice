@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useEffect, useId, useRef, useState, type CSSPr
 import { Check, Download, Plus, RotateCw, Undo2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button, IconButton } from './button.tsx';
-import { useControllableState, useIsomorphicLayoutEffect, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { marks, defaultReactions, placePicker, holdLabels, trackHold, progressLabels, type ReactionKind, type ReactionItem, type HoldPhase, type ProgressButtonStatus } from './feedback.ts';
 
 export type { ReactionKind, ReactionItem, ProgressButtonStatus } from './feedback.ts';
@@ -32,7 +32,7 @@ export type ReactionButtonProps = Omit<ReactionItem, 'kind'> & {
   id?: string;
 };
 
-export const ReactionButton = forwardRef<HTMLButtonElement, ReactionButtonProps>(function ReactionButton({
+export const ReactionButton = /* @__PURE__ */ forwardRef<HTMLButtonElement, ReactionButtonProps>(function ReactionButton({
   kind = 'heart', label = marks[kind].label, baseCount = 0, disabled, pressed, defaultPressed = false,
   onPressedChange, className, id,
 }, ref) {
@@ -101,7 +101,7 @@ export function ReactionBar({
   const picker = useRef<HTMLDivElement>(null);
   const focusFirst = useRef(false);
   const pickerId = useId();
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const unique = items.filter((item, i) => items.findIndex(other => other.kind === item.kind) === i);
   const limit = Number.isFinite(visibleCount) ? Math.max(0, Math.floor(visibleCount)) : 2;
   const showPicker = limit < unique.length;
@@ -139,7 +139,7 @@ export function ReactionBar({
 
   return (
     <div ref={root} id={id} role="group" aria-label={label} className={clsx('j-delight-bar', className)}
-      data-animate={jm.active ? undefined : 'off'}>
+      data-animate={motionEnabled ? undefined : 'off'}>
       {unique.map((item, i) => {
         const active = selected.includes(item.kind);
         if (i >= limit && !active) return null;
@@ -351,11 +351,11 @@ export function ProgressButton({
     if (!node && old && old.ownerDocument.activeElement === old) button.current?.focus({ preventScroll: true });
     cancel.current = node;
   }, []);
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const action = pending ? undefined : success ? onSuccessAction : failed ? onRetry ?? onStart : onStart;
   return (
     <span className={clsx('j-delight-progress', className)} data-status={status}
-      data-animate={jm.active ? undefined : 'off'} data-cancel={pending && !!onCancel || undefined}>
+      data-animate={motionEnabled ? undefined : 'off'} data-cancel={pending && !!onCancel || undefined}>
       <Button ref={button} id={id} disabled={disabled} onClick={action}
         aria-disabled={!action || undefined} aria-busy={pending || undefined}>
         {pending ? null :

@@ -3,7 +3,9 @@ import { m, useIsPresent } from 'motion/react';
 import { ArrowUpRight, X } from 'lucide-react';
 import { JUICE_EASE, SegmentedControl, useJuiceMotion, type JuiceSpring } from '@tokenroll/juice';
 import { exhibits, studioTitles, type Exhibit } from '../playground/recipes.ts';
+import { reactInstallCommand, VUE_INSTALL } from '../example-source.ts';
 import { Snippet } from '../code-highlight.tsx';
+import { exampleSetup, INIT_COMMAND } from './install-mode.ts';
 import { useCopyField } from './feedback.tsx';
 import { Boundary } from './boundary.tsx';
 import './panel.css';
@@ -86,7 +88,8 @@ function QuickStart({ close }: { close: () => void }) {
   const vue = lang === 'vue';
   return (
     <>
-      <p>Install the package, then paste the example into your project. No provider needed.</p>
+      <p>Run this in your React 18/19 or Vue 3.4+ app with Node.js 22+. Juice detects your framework and package manager.</p>
+      <Snippet label="Terminal" code={INIT_COMMAND} />
       <SegmentedControl
         role="group"
         aria-label="Framework"
@@ -98,9 +101,9 @@ function QuickStart({ close }: { close: () => void }) {
         ]}
       />
       <div key={lang} className="enter">
-        <Snippet label="Terminal" code={vue ? 'pnpm add @tokenroll/juice-vue' : 'pnpm add @tokenroll/juice motion'} />
+        <p>Or install manually with <code>{vue ? VUE_INSTALL : reactInstallCommand()}</code>.</p>
         <Snippet label={vue ? 'Settings.vue' : 'Settings.tsx'} code={vue ? vueExample : reactExample} />
-        <p>Import the stylesheet once in your app. Using Tailwind v4 or shadcn?</p>
+        <p>Your bundler includes styles and motion. No provider or plugin needed.</p>
         <a className="inline-link" href="#/docs/installation" onClick={close}>
           Installation guide <ArrowUpRight size={15} />
         </a>
@@ -120,9 +123,9 @@ function Example({ name, spring, prompt }: { name: Exhibit; spring: JuiceSpring;
     ' spring={' +
     JSON.stringify(spring) +
     '} />\n}';
-  const install = 'pnpm add @tokenroll/juice motion' + (source.includes('lucide-react') ? ' lucide-react' : '');
+  const install = reactInstallCommand(source);
   const { copyButton, manualCopy } = useCopyField(
-    [prompt, install, 'Example.tsx', example, name + '.css', css].join('\n\n'),
+    [prompt, exampleSetup('npm', install), 'Example.tsx', example, name + '.css', css].join('\n\n'),
   );
   return (
     <>
@@ -186,7 +189,6 @@ export function Panel({
 
 const reactExample = `'use client';
 
-import '@tokenroll/juice/styles.css';
 import { Switch } from '@tokenroll/juice';
 
 export default function Settings() {
@@ -195,7 +197,6 @@ export default function Settings() {
 
 const vueExample = `<script setup lang="ts">
 import { ref } from 'vue';
-import '@tokenroll/juice-vue/styles.css';
 import { JSwitch } from '@tokenroll/juice-vue';
 
 const on = ref(true);

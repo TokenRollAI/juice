@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { MetricCard } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const reads = [1265, 1734, 1591, 1820, 2530, 1818, 2048];
 const total = reads.reduce((sum, n) => sum + n, 0);

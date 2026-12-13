@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { ErrorSummary, SaveBar, Switch, TextField, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { createSettings, describeSettings, type SettingsSession } from './settings-model.ts';
 
 export default function WorkspaceSettings({ session }: { session?: SettingsSession } = {}) {

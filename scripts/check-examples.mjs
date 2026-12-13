@@ -141,6 +141,9 @@ function verifySearch(meta) {
     ToolApprovalGate: 'tool-approval-gate',
     toolapprovalgate: 'tool-approval-gate',
     JRollingNumber: 'rolling-number',
+    JTabs: 'tabs-morph',
+    JAccordion: 'accordion-kit',
+    JPagination: 'nav-pagination',
     clipboard: 'copy-snippet-flash',
     sonner: 'toast-stack',
   };
@@ -201,6 +204,12 @@ try {
     const { id } = entry.block;
     const copy = components.find((item) => item.id === id);
     assert(copy, id);
+    if (['segmented-control', 'tabs-morph', 'accordion-kit', 'nav-pagination'].includes(id)) {
+      assert(copy.vue && copy.preview?.actions.length, id);
+      for (const step of copy.preview.actions) {
+        assert(step.action && Object.keys(step.matches ?? {}).length, id + ': ' + step.label);
+      }
+    }
     for (const mode of ['npm', 'cli', 'shadcn']) {
       if (mode === 'shadcn' && !entry.shadcnItem) {
         assert.equal(meta.buildInstallCommand(entry, mode), meta.buildInstallCommand(entry, 'cli'), id);

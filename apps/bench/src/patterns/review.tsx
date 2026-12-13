@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { ChangeReview, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { createReview, type ReviewSession } from './review-model.ts';
 
 export default function ReviewExample({ session }: { session?: ReviewSession } = {}) {

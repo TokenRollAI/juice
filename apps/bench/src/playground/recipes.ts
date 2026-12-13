@@ -42,16 +42,15 @@ export function springFor({ mode, speed }: Tuning): JuiceSpring {
 export function instructions(theme: string, accent: string, tuning: Tuning) {
   return [
     'Build with Juice UI (https://juice.tokenroll.ai/llms.txt).',
-    'For React, install @tokenroll/juice and motion. Import @tokenroll/juice/styles.css once.',
-    'For Vue 3 use @tokenroll/juice-vue and @tokenroll/juice-vue/styles.css. Verify Vue exports first.',
+    'Find examples by task in https://juice.tokenroll.ai/components.json or https://juice.tokenroll.ai/patterns.json. Check the exports for the installed version and framework.',
     'Use ' + theme + ' surfaces, high contrast text and a ' + accent + ' accent.',
     'Use --juice-type-title for tasks, --juice-type-body for reading and --juice-type-caption with --juice-mute for metadata.',
     'Use this ' +
       presets[tuning.mode]!.name +
-      ' spring for custom Motion transitions: ' +
+      ' spring for custom Motion transitions with ' +
       JSON.stringify(springFor(tuning)) +
       '.',
     'Keep tap targets steady. Transition color and state in both directions. Synchronize disclosure arrows with content and keep sliding indicators inside their tracks.',
-    'Respect reduced motion, support keyboard interaction and preserve visible focus.',
+    'Respect reduced motion, support keyboard interaction and preserve visible focus. Test the result in the running app.',
   ].join('\n');
 }

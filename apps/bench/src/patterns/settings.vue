@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue';
 import { JErrorSummary, JSaveBar, JSwitch, JTextField, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { createSettings, describeSettings, type SettingsSession } from './settings-model.ts';
 
 const props = defineProps({ session: Object as PropType<SettingsSession> });

@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice-vue",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Vue 3 tactile UI components, micro-interactions, headless composables, and AI agent blocks for Juice UI.",
   "license": "MIT",
   "type": "module",
@@ -39,6 +39,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "browser": "./dist/browser/index.js",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
@@ -50,10 +51,21 @@
     "./scoped.css": "./dist/scoped.css",
     "./layered.css": "./dist/layered.css",
     "./bridge.css": "./dist/bridge.css",
-    "./tailwind.css": "./dist/tailwind.css"
+    "./tailwind.css": "./dist/tailwind.css",
+    "./unstyled": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "browser": "./dist/browser/components/*.js",
+      "default": "./dist/components/*.js"
+    },
+    "./styles/*.css": "./dist/styles/*.css"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc -p tsconfig.core.json && node ../../scripts/bundle-css.mjs",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc -p tsconfig.core.json && node ../../scripts/bundle-css.mjs vue",
     "typecheck": "tsc -p tsconfig.build.json --noEmit"
   },
   "dependencies": {

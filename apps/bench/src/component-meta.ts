@@ -1,3 +1,4 @@
+import AccordionKitVueSource from './studio/accordion-kit.vue?raw';
 import AgentRunVueSource from './studio/agent-run.vue?raw';
 import ButtonKitVueSource from './studio/button-kit.vue?raw';
 import CheckboxGroupKitVueSource from './studio/checkbox-group-kit.vue?raw';
@@ -10,6 +11,7 @@ import HoldToConfirmVueSource from './studio/hold-to-confirm.vue?raw';
 import InputFieldsVueSource from './studio/input-fields.vue?raw';
 import MetricCardVueSource from './studio/metric-card.vue?raw';
 import MorphCardVueSource from './studio/morph-card.vue?raw';
+import NavPaginationVueSource from './studio/nav-pagination.vue?raw';
 import NotificationBadgeVueSource from './studio/notification-badge.vue?raw';
 import NotificationBellVueSource from './studio/notification-bell.vue?raw';
 import NotificationCenterVueSource from './studio/notification-center.vue?raw';
@@ -28,13 +30,14 @@ import StateButtonVueSource from './studio/state-button.vue?raw';
 import StreamingTextVueSource from './studio/streaming-text.vue?raw';
 import SubagentSwarmBoardVueSource from './studio/subagent-swarm-board.vue?raw';
 import SwipeCardVueSource from './studio/swipe-card.vue?raw';
+import TabsMorphVueSource from './studio/tabs-morph.vue?raw';
 import ThinkingMorphVueSource from './studio/thinking-morph.vue?raw';
 import ToastStackVueSource from './studio/toast-stack.vue?raw';
 import ToolApprovalGateVueSource from './studio/tool-approval-gate.vue?raw';
 import TrendChartVueSource from './studio/trend-chart.vue?raw';
 import WheelPickerVueSource from './studio/wheel-picker.vue?raw';
-import { NPM_PACKAGE, NPM_CSS, findPackageImports, rewriteForLocalSource, commandFor, type InstallMode } from './example-source.ts';
-export { REGISTRY_BASE_URL, type InstallMode } from './example-source.ts';
+import { NPM_PACKAGE, findPackageImports, rewriteForLocalSource, commandFor, type InstallMode } from './example-source.ts';
+export { REGISTRY_BASE_URL, VUE_INSTALL, type InstallMode } from './example-source.ts';
 import { BLOCK_CATALOG, type BlockSpec } from './catalog.ts';
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -249,8 +252,7 @@ function wrapFragment(block: BlockSpec): string {
     .map((line) => (fragment ? '      ' : '    ') + line)
     .join('\n');
   const returned = fragment ? `    <>\n${indented}\n    </>` : indented;
-  return `${NPM_CSS}
-import { ${tags.join(', ')} } from '${NPM_PACKAGE}';
+  return `import { ${tags.join(', ')} } from '${NPM_PACKAGE}';
 
 export default function Example() {
   return (
@@ -289,6 +291,7 @@ function deriveImportLine(code: string): string {
 // ───────────────────────────────────────────────────────────────────────────
 
 const studioVue: Record<string, string> = {
+  'accordion-kit': AccordionKitVueSource,
   'agent-run': AgentRunVueSource,
   'button-kit': ButtonKitVueSource,
   'checkbox-group-kit': CheckboxGroupKitVueSource,
@@ -301,6 +304,7 @@ const studioVue: Record<string, string> = {
   'input-fields': InputFieldsVueSource,
   'metric-card': MetricCardVueSource,
   'morph-card': MorphCardVueSource,
+  'nav-pagination': NavPaginationVueSource,
   'notification-badge': NotificationBadgeVueSource,
   'notification-bell': NotificationBellVueSource,
   'notification-center': NotificationCenterVueSource,
@@ -319,6 +323,7 @@ const studioVue: Record<string, string> = {
   'streaming-text': StreamingTextVueSource,
   'subagent-swarm-board': SubagentSwarmBoardVueSource,
   'swipe-card': SwipeCardVueSource,
+  'tabs-morph': TabsMorphVueSource,
   'thinking-morph': ThinkingMorphVueSource,
   'toast-stack': ToastStackVueSource,
   'tool-approval-gate': ToolApprovalGateVueSource,
@@ -350,6 +355,7 @@ export type EnrichedComponentEntry = {
   pillarLabel: string;
   /** Public exports used by the React example (what you import). */
   primitives: readonly string[];
+  vuePrimitives?: readonly string[];
   order: number;
   aliases: readonly string[];
   shadcnItem: string | null;
@@ -375,6 +381,7 @@ function enrich(block: BlockSpec): EnrichedComponentEntry {
     pillarId: meta.pillar,
     pillarLabel: pillar.label,
     primitives: [],
+    vuePrimitives: vueImports(block.id),
     order: meta.order,
     aliases: meta.aliases ?? [],
     shadcnItem: meta.shadcn ?? null,
@@ -443,17 +450,43 @@ function normalizeSearchText(value: string): string {
 }
 
 export function exampleComponents(entry: EnrichedComponentEntry) {
-  return {components: entry.primitives, vueComponents: vueImports(entry.block.id)};
+  return { components: entry.primitives, vueComponents: entry.vuePrimitives };
+}
+
+const vueFilter = /\bvue(?: ?3)?\b/;
+
+/** Resolve an explicit framework or a pasted export such as JPagination
+ * before rendering the link, including for open-in-new-tab gestures. */
+export function matchesVueExample(entry: EnrichedComponentEntry, query: string) {
+  if (!entry.vuePrimitives) return false;
+  const text = normalizeSearchText(query);
+  if (vueFilter.test(text)) return true;
+  const name = text.replaceAll(' ', '');
+  return entry.vuePrimitives.some(symbol => symbol.toLowerCase() === name);
+}
+
+export function componentHref(entry: EnrichedComponentEntry, query = '', preferVue = false) {
+  const vue = preferVue ? !!entry.vuePrimitives : matchesVueExample(entry, query);
+  return '#/components/' + entry.block.id + (vue ? '?framework=vue' : '');
 }
 
 const COMPONENT_SEARCH = ORDERED_COMPONENTS.map((entry) => {
   const primary = [entry.title, entry.block.id, entry.block.demoId ?? '', ...entry.aliases]
     .filter(Boolean)
     .map(normalizeSearchText);
+  const vue = entry.vuePrimitives ?? [];
+  // A component can appear in many examples. Prefer its own page to a demo
+  // that happens to use it, including when a Vue developer pastes a J… name.
+  const canonical = new Set(primary.map(name => name.replaceAll(' ', '')));
+  for (const symbol of vue) {
+    if (canonical.has(symbol.slice(1).toLowerCase())) {
+      primary.push(normalizeSearchText(symbol), symbol.toLowerCase());
+    }
+  }
   const symbols = [
     entry.block.source.symbol,
     ...entry.primitives,
-    ...(vueImports(entry.block.id) ?? []),
+    ...vue,
   ].map(normalizeSearchText);
   return {
     entry,
@@ -469,12 +502,15 @@ const COMPONENT_SEARCH = ORDERED_COMPONENTS.map((entry) => {
 });
 
 export function searchComponents(query: string): EnrichedComponentEntry[] {
-  const text = normalizeSearchText(query);
-  if (!text) return [...ORDERED_COMPONENTS];
+  const normalized = normalizeSearchText(query);
+  const vueOnly = vueFilter.test(normalized);
+  const text = normalized.replace(vueFilter, '').trim().replace(/ +/g, ' ');
+  if (!text) return vueOnly ? ORDERED_COMPONENTS.filter(entry => entry.vuePrimitives) : [...ORDERED_COMPONENTS];
   const tokens = [...new Set(text.split(' '))];
   const scored: Array<{ entry: EnrichedComponentEntry; exact: number; score: number }> = [];
 
   for (const { entry, primary, symbols, compact, names, publicWords, details } of COMPONENT_SEARCH) {
+    if (vueOnly && !entry.vuePrimitives) continue;
     const exact = primary.includes(text) ? 2 : Number(symbols.includes(text) || compact.includes(text));
     if (exact) {
       scored.push({ entry, exact, score: 0 });
@@ -504,5 +540,5 @@ export function searchComponents(query: string): EnrichedComponentEntry[] {
 
 /** @deprecated Use `entry.importLine`. */
 export function buildNpmImportCode(entry: EnrichedComponentEntry): string {
-  return `${NPM_CSS}\n${entry.importLine}`;
+  return entry.importLine;
 }

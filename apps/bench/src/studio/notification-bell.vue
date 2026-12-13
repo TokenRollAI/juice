@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useJuiceAgentNode, JIconButton, JNotificationBell } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const count = ref(8);
 const muted = ref(false);

@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { JuiceSpringButton, JuiceSwap } from '@tokenroll/juice/motion';
 import { Check, Copy, X } from 'lucide-react';
 import { type JuiceSpring } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import './CopyAction.css';
 
 export function CopyAction({ spring }: { spring: JuiceSpring }) {

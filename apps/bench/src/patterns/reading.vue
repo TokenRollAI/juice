@@ -10,7 +10,6 @@ import {
   useJuiceMotion,
   type PageOutlineHandle,
 } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { createReading, readingSections, ranges, type ReadingSession } from './reading-model.ts';
 
 const props = defineProps({ session: Object as PropType<ReadingSession> });

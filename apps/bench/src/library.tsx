@@ -6,7 +6,3 @@ export function usePageTitle(href: string, title: string) {
     if (location.hash !== href) history.replaceState(history.state, '', href);
   }, [href, title]);
 }
-
-export function jumpToComponent(slug: string) {
-  location.hash = '/components/' + encodeURIComponent(slug);
-}

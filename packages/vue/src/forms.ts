@@ -15,6 +15,7 @@ import {
   type InputHTMLAttributes,
 } from 'vue';
 import { pressEvents, useJuice, useJuiceMotion, useJuiceAgentNode, useModel } from './runtime.ts';
+import { checkboxMark } from './internal/core.ts';
 
 // Vue forwards native attributes at runtime. Include the same attributes in
 // strict template types without shadowing the component's own props.
@@ -41,14 +42,6 @@ export function icon(children: VNode[], size: number) {
     children,
   );
 }
-function mark(visible: boolean) {
-  return {
-    strokeDasharray: 1,
-    strokeDashoffset: visible ? 0 : 1,
-    opacity: visible ? 1 : 0,
-    transition: 'stroke-dashoffset var(--juice-fade), opacity var(--juice-fade)',
-  };
-}
 // Switch and Checkbox share native form ownership, reset and agent behavior.
 function createToggle(kind: 'Switch' | 'Checkbox') {
   const checkbox = kind === 'Checkbox';
@@ -70,6 +63,7 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
     emits: { 'update:modelValue': (_value: boolean) => true },
     setup(props, { attrs, emit, slots, expose }) {
       const { playSound } = useJuice();
+      const { active } = useJuiceMotion();
       const checked = useModel(
         () => props.modelValue,
         props.defaultChecked,
@@ -138,6 +132,7 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
             role: checkbox ? 'checkbox' : 'switch',
             disabled: props.disabled,
             'aria-checked': mixed ? 'mixed' : checked.value,
+            'data-animate': active.value ? undefined : 'off',
             'aria-required': props.name && props.required ? 'true' : undefined,
             'data-checked': mixed ? 'indeterminate' : String(checked.value),
             'data-indeterminate': mixed || undefined,
@@ -150,8 +145,8 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
             checkbox
               ? icon(
                   [
-                    h('path', { d: 'm4 12 5 5L20 6', pathLength: 1, style: mark(checked.value && !mixed) }),
-                    h('path', { d: 'M5 12h14', pathLength: 1, style: mark(mixed) }),
+                    h('path', { d: 'm4 12 5 5L20 6', pathLength: 1, style: checkboxMark(checked.value && !mixed) }),
+                    h('path', { d: 'M5 12h14', pathLength: 1, style: checkboxMark(mixed) }),
                   ],
                   11,
                 )
@@ -187,13 +182,13 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
   });
 }
 type Toggle = NativeControl<ReturnType<typeof createToggle>, Omit<ButtonHTMLAttributes, 'role' | 'type'>>;
-export const JSwitch = createToggle('Switch') as Toggle;
-export const JCheckbox = createToggle('Checkbox') as Toggle;
+export const JSwitch = /* @__PURE__ */ createToggle('Switch') as Toggle;
+export const JCheckbox = /* @__PURE__ */ createToggle('Checkbox') as Toggle;
 
 export type JButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger' | 'signal' | 'link';
 export type JButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
 
-const ButtonControl = defineComponent({
+const ButtonControl = /* @__PURE__ */ defineComponent({
   name: 'JButton',
   props: {
     type: { type: String as PropType<'button' | 'submit' | 'reset'>, default: 'button' },
@@ -256,7 +251,7 @@ const ButtonControl = defineComponent({
 export const JButton = ButtonControl as NativeControl<typeof ButtonControl, ButtonHTMLAttributes>;
 
 /** A named, square button sharing the same pending and press states as JButton. */
-const IconControl = defineComponent({
+const IconControl = /* @__PURE__ */ defineComponent({
   name: 'JIconButton',
   props: {
     label: { type: String, required: true },
@@ -277,7 +272,7 @@ const IconControl = defineComponent({
 export const JIconButton = IconControl as NativeControl<typeof IconControl, ButtonHTMLAttributes>;
 
 let generatedId = 0;
-const TextControl = defineComponent({
+const TextControl = /* @__PURE__ */ defineComponent({
   name: 'JTextField',
   inheritAttrs: false,
   props: {

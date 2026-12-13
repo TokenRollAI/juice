@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { JButton, JStreamingText, useJuiceAgentNode, type StreamingTextStatus } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const id = 'streaming-text';
 const chunks = [

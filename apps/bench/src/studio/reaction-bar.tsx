@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { ReactionBar, useJuiceAgentNode, type ReactionKind } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 const items = [
   { kind: 'heart', baseCount: 24 }, { kind: 'clap', baseCount: 5 },

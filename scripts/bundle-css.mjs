@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { emitBrowserEntries } from './browser-entries.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const srcDir = resolve(root, 'packages/juice/src');
@@ -9,7 +10,7 @@ const main = readFileSync(resolve(srcDir, 'styles.css'), 'utf8').replace(
   /^@import ['"]\.\/(styles-[\w-]+\.css)['"];\s*/gm,
   (_, name) => {
     if (name === 'styles-tokens.css') return readFileSync(resolve(srcDir, name), 'utf8') + '\n';
-    parts.push(`/* ── ${name} ── */\n${readFileSync(resolve(srcDir, name), 'utf8')}`);
+    parts.push({ name, css: readFileSync(resolve(srcDir, name), 'utf8') });
     return '';
   },
 );
@@ -20,7 +21,7 @@ const scopedBase = main.indexOf('/* @juice-scoped-base */');
 if (globalBase < 0 || scopedBase <= globalBase) throw new Error('Missing Juice CSS entry-point markers');
 
 const tokens = main.slice(0, globalBase).trimEnd();
-const components = parts.join('\n\n').trimEnd();
+const components = parts.map(({ name, css }) => `/* ── ${name} ── */\n${css}`).join('\n\n').trimEnd();
 const scopedBody = `${main.slice(scopedBase).trimEnd()}\n\n${components}`;
 const bridge = readFileSync(resolve(srcDir, 'bridge.css'), 'utf8').trimEnd();
 const TAILWIND_HEADER = `/**
@@ -45,12 +46,15 @@ const bundles = {
   'tailwind.css': `${TAILWIND_HEADER}\n@layer theme {\n${tokens}\n\n${bridge}\n}\n\n@layer components {\n${scopedBody}\n}\n`,
 };
 
-for (const pkg of ['juice', 'vue']) {
+const packages = process.argv[2] ? [process.argv[2]] : ['juice', 'vue'];
+for (const pkg of packages) {
+  if (!['juice', 'vue'].includes(pkg)) throw new Error('Unknown package ' + pkg);
   const dir = resolve(root, 'packages', pkg, 'dist');
   mkdirSync(dir, { recursive: true });
   cpSync(resolve(root, 'packages/juice/assets'), dir, { recursive: true });
   cpSync(resolve(root, 'design/tokens.json'), resolve(dir, 'tokens.json'));
   for (const [name, css] of Object.entries(bundles)) writeFileSync(resolve(dir, name), css);
+  emitBrowserEntries({ dir, vue: pkg === 'vue', main, tokens, parts });
 }
 
-console.log(`Bundled ${Object.keys(bundles).join(', ')} for Juice React and Vue`);
+console.log(`Bundled ${Object.keys(bundles).join(', ')} for ${packages.join(', ')}`);

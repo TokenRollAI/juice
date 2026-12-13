@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { IconButton, NotificationBell, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'notification-bell' }: { id?: string } = {}) {
   const [count, setCount] = useState(8);

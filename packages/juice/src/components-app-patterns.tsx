@@ -15,6 +15,7 @@ import {
 import {
   useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode,
   useJuiceMotion,
+  useJuiceMotionEnabled,
 } from './behaviors.tsx';
 import { juiceTiming } from './motion-tokens.ts';
 import { pressEvents } from './press.ts';
@@ -744,7 +745,7 @@ export function AgentTrace({
   id = 'agent-trace', root = exampleTrace, selected: controlled, defaultSelected = root.id, onSelectedChange,
   expanded: controlledExpanded, defaultExpanded = [root.id], onExpandedChange,
 }: AgentTraceProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const { playSound } = useJuice();
   const [selected, setSelected] = useControllableState({ value: controlled, defaultValue: defaultSelected, onChange: onSelectedChange });
   const [expanded, setExpanded] = useControllableState({ value: controlledExpanded, defaultValue: defaultExpanded, onChange: onExpandedChange });
@@ -811,7 +812,7 @@ export function AgentTrace({
   useJuiceAgentNode(id, 'AgentTrace', { selected: active.id, expanded, durationMs: total, tokens: active.tokens, costUSD: active.costUSD }, {
     inspect, toggle,
   });
-  return <section id={id} className="j-slab j-app-card j-app-trace" {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
+  return <section id={id} className="j-slab j-app-card j-app-trace" {...pressEvents} data-animate={motionEnabled ? undefined : 'off'}>
     <header className="j-app-head"><h3>Execution trace</h3><span className="j-app-mono">{entries.length} spans</span></header>
     <div ref={tree} className="j-app-waterfall">
       <div className="j-app-trace-axis" aria-hidden="true"><span>Span</span><div><span>0</span><span>{total} ms</span></div><span>Time</span></div>

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { clsx } from 'clsx';
-import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, resolveJuiceSpring, useJuiceMotionEnabled } from './behaviors.tsx';
 import { rangeOf, durationRange, snap, indexOfValue, fieldValue, fieldBounds, wheelRows, wheelActions, columnLabel, connectWheel, type Range, type Column } from './wheel.ts';
 
 type PickerBase = {
@@ -70,9 +70,9 @@ function Reel(config: Column) {
 }
 
 function usePicker(props: PickerBase, range: Range, duration: boolean) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const { playSound } = useJuice();
-  const spring = jm.spring('bouncy', { bounded: true });
+  const spring = resolveJuiceSpring(motionEnabled ? 'bouncy' : 'instant', { bounded: true });
   const [stored, setStored] = useControllableState({
     value: props.value, defaultValue: props.defaultValue ?? range.min, onChange: props.onChange,
   });
@@ -100,10 +100,10 @@ function usePicker(props: PickerBase, range: Range, duration: boolean) {
     value, change,
     root: {
       id: props.id, className: clsx('j-wheel-root', props.className), 'data-duration': duration || undefined,
-      'data-disabled': disabled || undefined, 'data-animate': jm.active ? undefined : 'off',
+      'data-disabled': disabled || undefined, 'data-animate': motionEnabled ? undefined : 'off',
     },
     shared: {
-      disabled, animate: jm.active, rate: 'stiffness' in spring ? Math.sqrt(spring.stiffness / spring.mass) : 0,
+      disabled, animate: motionEnabled, rate: 'stiffness' in spring ? Math.sqrt(spring.stiffness / spring.mass) : 0,
       tick: () => playSound('tick'),
     },
     field: props.name ? <input type="hidden" name={props.name} disabled={disabled} value={value} /> : null,

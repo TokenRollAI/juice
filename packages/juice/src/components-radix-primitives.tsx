@@ -19,6 +19,7 @@ import {
   useJuice,
   useJuiceAgentNode,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   useRovingFocus,
   type SlottableProps,
 } from './behaviors.tsx';
@@ -104,7 +105,7 @@ function CollapsibleRoot({
 }: CollapsibleRootProps) {
   const contentId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const [expanded, setExpanded] = useControllableState({
     value: open,
     defaultValue: defaultOpen,
@@ -133,7 +134,7 @@ function CollapsibleRoot({
 type CollapsibleTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> &
   SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }>;
 
-const CollapsibleTrigger = forwardRef<HTMLButtonElement, CollapsibleTriggerProps>(function CollapsibleTrigger(
+const CollapsibleTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, CollapsibleTriggerProps>(function CollapsibleTrigger(
   { asChild, render, disabled, onClick, className, children, ...rest },
   forwardedRef,
 ) {
@@ -171,7 +172,7 @@ export type CollapsibleContentProps = HTMLAttributes<HTMLDivElement> & {
   preview?: ReactNode;
 };
 
-const CollapsibleContent = forwardRef<HTMLDivElement, CollapsibleContentProps>(function CollapsibleContent(
+const CollapsibleContent = /* @__PURE__ */ forwardRef<HTMLDivElement, CollapsibleContentProps>(function CollapsibleContent(
   { preview, className, children, ...rest },
   forwardedRef,
 ) {
@@ -231,7 +232,7 @@ function CollapsibleComponent(props: LegacyCollapsibleProps | CollapsibleRootPro
   return <CollapsibleRoot {...(props as CollapsibleRootProps)} />;
 }
 
-export const Collapsible = Object.assign(CollapsibleComponent, {
+export const Collapsible = /* @__PURE__ */ Object.assign(CollapsibleComponent, {
   Root: CollapsibleRoot,
   Trigger: CollapsibleTrigger,
   Content: CollapsibleContent,
@@ -463,7 +464,7 @@ function ContextMenuRoot({
   );
 }
 
-const ContextMenuTrigger = forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & SlottableProps<HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> }>>(
+const ContextMenuTrigger = /* @__PURE__ */ forwardRef<HTMLElement, HTMLAttributes<HTMLElement> & SlottableProps<HTMLAttributes<HTMLElement> & { ref?: Ref<HTMLElement> }>>(
   function ContextMenuTrigger({ asChild, render, children, onContextMenu, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeyDown, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     if (!ctx) throw new Error('ContextMenu.Trigger requires ContextMenu.Root');
@@ -545,13 +546,13 @@ function ContextMenuPortal({ children, container }: { children?: ReactNode; cont
 }
 
 type ContextMenuContentProps = HTMLAttributes<HTMLDivElement> & { loop?: boolean };
-const ContextMenuContent = forwardRef<HTMLDivElement, ContextMenuContentProps>(function ContextMenuContent(props, ref) {
+const ContextMenuContent = /* @__PURE__ */ forwardRef<HTMLDivElement, ContextMenuContentProps>(function ContextMenuContent(props, ref) {
   const ctx = useContext(ComposableContextMenuContext);
   if (!ctx) throw new Error('ContextMenu.Content requires ContextMenu.Root');
   return <PrimitivePresence id={ctx.id} open={ctx.open}><ContextMenuPanel {...props} ref={ref} /></PrimitivePresence>;
 });
 
-const ContextMenuPanel = forwardRef<HTMLDivElement, ContextMenuContentProps>(
+const ContextMenuPanel = /* @__PURE__ */ forwardRef<HTMLDivElement, ContextMenuContentProps>(
   function ContextMenuPanel({ loop = true, className, style, onKeyDown, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     if (!ctx) throw new Error('ContextMenu.Content requires ContextMenu.Root');
@@ -671,7 +672,7 @@ type ContextMenuItemProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onSel
     onSelect?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   };
 
-const ContextMenuItem = forwardRef<HTMLButtonElement, ContextMenuItemProps>(function ContextMenuItem(
+const ContextMenuItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, ContextMenuItemProps>(function ContextMenuItem(
   { tone, disabled, onSelect, onClick, asChild, render, className, children, ...rest },
   forwardedRef,
 ) {
@@ -702,7 +703,7 @@ const ContextMenuItem = forwardRef<HTMLButtonElement, ContextMenuItemProps>(func
   return <button type="button" {...itemProps} ref={forwardedRef}>{children}</button>;
 });
 
-const ContextMenuCheckboxItem = forwardRef<HTMLButtonElement, ContextMenuItemProps & { checked?: boolean | 'indeterminate'; onCheckedChange?: (checked: boolean) => void }>(
+const ContextMenuCheckboxItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, ContextMenuItemProps & { checked?: boolean | 'indeterminate'; onCheckedChange?: (checked: boolean) => void }>(
   function ContextMenuCheckboxItem({ checked = false, onCheckedChange, disabled, onSelect, onClick, asChild, render, className, children, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     if (!ctx) throw new Error('ContextMenu.CheckboxItem requires ContextMenu.Root');
@@ -744,7 +745,7 @@ function ContextMenuRadioGroup({ value, defaultValue, onValueChange, className, 
   );
 }
 
-const ContextMenuRadioItem = forwardRef<HTMLButtonElement, ContextMenuItemProps & { value: string }>(
+const ContextMenuRadioItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, ContextMenuItemProps & { value: string }>(
   function ContextMenuRadioItem({ value, disabled, onSelect, onClick, asChild, render, className, children, ...rest }, forwardedRef) {
     const ctx = useContext(ComposableContextMenuContext);
     const group = useContext(ContextMenuRadioContext);
@@ -876,7 +877,7 @@ function ContextMenuComponent(props: LegacyContextMenuProps | { open?: boolean; 
   return <ContextMenuRoot {...props} />;
 }
 
-export const ContextMenu = Object.assign(ContextMenuComponent, {
+export const ContextMenu = /* @__PURE__ */ Object.assign(ContextMenuComponent, {
   Root: ContextMenuRoot,
   Trigger: ContextMenuTrigger,
   Portal: ContextMenuPortal,
@@ -1345,7 +1346,7 @@ function AlertDialogRoot({
 type AlertSlotButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }>;
 
-const AlertDialogTrigger = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogTrigger(
+const AlertDialogTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogTrigger(
   { asChild, render, children, onClick, ...rest },
   forwardedRef,
 ) {
@@ -1403,12 +1404,12 @@ type AlertDialogContentProps = HTMLAttributes<HTMLDivElement> & {
   onOpenAutoFocus?: (event: Event) => void;
   onCloseAutoFocus?: (event: Event) => void;
 };
-const AlertDialogContent = forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertDialogContent(props, ref) {
+const AlertDialogContent = /* @__PURE__ */ forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertDialogContent(props, ref) {
   const ctx = useAlertDialogContext('Content');
   return <PrimitivePresence id={ctx.id} open={ctx.open}><AlertPanel {...props} ref={ref} /></PrimitivePresence>;
 });
 
-const AlertPanel = forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertPanel(
+const AlertPanel = /* @__PURE__ */ forwardRef<HTMLDivElement, AlertDialogContentProps>(function AlertPanel(
   { className, onEscapeKeyDown, onOpenAutoFocus, onCloseAutoFocus, ...rest }, forwardedRef,
 ) {
   const ctx = useAlertDialogContext('Content');
@@ -1532,7 +1533,7 @@ function AlertDialogFooter({ className, ...rest }: HTMLAttributes<HTMLDivElement
   return <div {...rest} className={clsx('j-dialog-footer', className)} />;
 }
 
-const AlertDialogCancel = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogCancel(
+const AlertDialogCancel = /* @__PURE__ */ forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogCancel(
   { asChild, render, className, onClick, children, ...rest },
   forwardedRef,
 ) {
@@ -1551,7 +1552,7 @@ const AlertDialogCancel = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(fu
   return <button type="button" {...pressEvents} {...cancelProps} ref={mergedRef}><span className="j-btn-content">{children}</span></button>;
 });
 
-const AlertDialogAction = forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogAction(
+const AlertDialogAction = /* @__PURE__ */ forwardRef<HTMLButtonElement, AlertSlotButtonProps>(function AlertDialogAction(
   { asChild, render, className, onClick, children, ...rest },
   forwardedRef,
 ) {
@@ -1626,7 +1627,7 @@ function AlertDialogComponent(props: LegacyAlertDialogProps | AlertDialogRootPro
   return <AlertDialogRoot {...(props as AlertDialogRootProps)} />;
 }
 
-export const AlertDialog = Object.assign(AlertDialogComponent, {
+export const AlertDialog = /* @__PURE__ */ Object.assign(AlertDialogComponent, {
   Root: AlertDialogRoot,
   Trigger: AlertDialogTrigger,
   Portal: AlertDialogPortal,
@@ -2242,7 +2243,7 @@ const scrollStops = [
 type ScrollPosition = (typeof scrollStops)[number]['value'];
 
 export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const viewport = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
   const scrollToPos = (position: ScrollPosition | 'mid') => {
@@ -2250,7 +2251,7 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
     const element = viewport.current;
     if (!stop || !element) return false;
     element.scrollTo({ top: (element.scrollHeight - element.clientHeight) * stop.fraction,
-      behavior: jm.active ? 'smooth' : 'instant' });
+      behavior: motionEnabled ? 'smooth' : 'instant' });
   };
   useJuiceAgentNode(id, 'ScrollAreaKit', { progress }, { scrollToPos });
 
@@ -2260,7 +2261,7 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
         <strong style={caption}>Event log</strong>
         <span style={{ ...muted, fontVariantNumeric: 'tabular-nums' }} role="meter" aria-label="Scroll position"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${progress}%`}>
-          <span aria-hidden="true">{jm.active ? <RollingNumber value={progress} suffix="%" /> : `${progress}%`}</span>
+          <span aria-hidden="true">{motionEnabled ? <RollingNumber value={progress} suffix="%" /> : `${progress}%`}</span>
         </span>
       </div>
       <ScrollArea label="Workspace events" viewportRef={viewport} onScrollProgress={(value) => setProgress(Math.round(value * 100))}>

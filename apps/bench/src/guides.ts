@@ -33,13 +33,13 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     id: 'installation',
     label: 'Installation',
     group: 'Get Started',
-    summary: 'One package, one CSS line, five components to start.',
+    summary: 'Add Juice to an existing React or Vue app with automatic styles and motion.',
   },
   {
     id: 'cli-registry',
     label: 'shadcn & CLI',
     group: 'Get Started',
-    summary: 'Copy editable component source into your repository.',
+    summary: 'Check or upgrade an installation, find examples and copy editable React source.',
   },
   {
     id: 'primitives-vs-blocks',
@@ -75,7 +75,7 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     id: 'vue-3',
     label: 'Vue 3',
     group: 'Guides',
-    summary: 'SFC usage via @tokenroll/juice-vue.',
+    summary: 'Use @tokenroll/juice-vue in a Vue 3.4+ single-file component.',
   },
   {
     id: 'sound-migration',

@@ -1,9 +1,9 @@
 import { CategoryStrip } from './ui/category-strip.tsx';
 import { patternHref, searchPatterns } from './pattern-data.ts';
-import { usePageTitle, jumpToComponent } from './library.tsx';
+import { usePageTitle } from './library.tsx';
 import BlockView from './block-view.tsx';
 import './library.css';
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { JuiceProvider, SegmentedControl, useJuice } from '@tokenroll/juice';
 import { Boundary } from './ui/boundary.tsx';
 import { AnimatePresence, useInView } from 'motion/react';
@@ -26,6 +26,7 @@ import {
 import {
   COMPONENT_COUNT,
   buildVueExampleCode,
+  componentHref,
   ORDERED_COMPONENTS,
   resolveComponentView,
   findComponentEntry,
@@ -228,10 +229,6 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
   }
 }
 
-function isPlainLeftClick(e: ReactMouseEvent) {
-  return !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
-}
-
 /** Keep animated blocks and agent registrations out of offscreen gallery rows. */
 function LiveThumbnail({ entry }: { entry: EnrichedComponentEntry }) {
   const { theme, fill } = useJuice();
@@ -335,7 +332,7 @@ function NotFoundState({ slug }: { slug: string }) {
           <ul className="site-notfound-results">
             {results.map((entry) => (
               <li key={entry.block.id}>
-                <a href={`#/components/${entry.block.id}`}>
+                <a href={componentHref(entry, query)}>
                   <span>{entry.title}</span>
                   <span className="site-notfound-cat">{entry.pillarLabel}</span>
                 </a>
@@ -357,13 +354,11 @@ function NotFoundState({ slug }: { slug: string }) {
 export function ComponentsPage({
   activeView,
   vue = false,
-  onSelectView,
   prompt,
   onOpenSearch,
 }: {
   activeView: ComponentViewTarget;
   vue?: boolean;
-  onSelectView: (target: ComponentViewTarget) => void;
   prompt: string;
   onOpenSearch: () => void;
 }) {
@@ -411,12 +406,7 @@ export function ComponentsPage({
   const showPatterns = matchingPatterns.length > 0 && overviewPillar === 'all';
   const totalFilteredCount = overviewGroups.reduce((sum, group) => sum + group.entries.length, 0);
 
-  const navLinkClick = (target: ComponentViewTarget) => (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    setMobileNavOpen(false);
-    if (!isPlainLeftClick(e)) return;
-    e.preventDefault();
-    onSelectView(target);
-  };
+  const linkTo = (entry: EnrichedComponentEntry) => componentHref(entry, sidebarQuery, vue);
 
   const renderSidebarContents = (isMobileDrawer: boolean) => {
     const isFiltering = sidebarQuery.trim().length > 0;
@@ -468,7 +458,7 @@ export function ComponentsPage({
                     data-active={isOverview ? 'true' : undefined}
                     data-sidebar-active={!isMobileDrawer && isOverview ? 'true' : undefined}
                     aria-current={isOverview ? 'page' : undefined}
-                    onClick={navLinkClick('overview')}
+                    onClick={() => setMobileNavOpen(false)}
                   >
                     <span>All components</span>
                     <span className="site-comp-nav-count">{COMPONENT_COUNT}</span>
@@ -509,12 +499,12 @@ export function ComponentsPage({
                       return (
                         <li key={entry.block.id}>
                           <a
-                            href={`#/components/${entry.block.id}`}
+                            href={linkTo(entry)}
                             className="site-comp-nav-link"
                             data-active={active ? 'true' : undefined}
                             data-sidebar-active={!isMobileDrawer && active ? 'true' : undefined}
                             aria-current={active ? 'page' : undefined}
-                            onClick={navLinkClick(entry.block.id)}
+                            onClick={() => setMobileNavOpen(false)}
                           >
                             {entry.title}
                           </a>
@@ -626,9 +616,9 @@ export function ComponentsPage({
                     {live ? <InteractiveExample entry={entry} /> : <LiveThumbnail entry={entry} />}
                     <div className="site-gallery-meta">
                       <a
-                        href={`#/components/${entry.block.id}`}
+                        href={linkTo(entry)}
                         className="site-gallery-link"
-                        onClick={navLinkClick(entry.block.id)}
+                        onClick={() => setMobileNavOpen(false)}
                       >
                         {entry.title}
                         {live && <ArrowUpRight size={16} aria-hidden="true" />}
@@ -686,7 +676,7 @@ export function ComponentsPage({
               type="button"
               className="site-comp-mobile-step-btn"
               disabled={!prevEntry}
-              onClick={() => prevEntry && onSelectView(prevEntry.block.id)}
+              onClick={() => { if (prevEntry) location.hash = linkTo(prevEntry); }}
               aria-label={prevEntry ? `Previous: ${prevEntry.title}` : 'No previous component'}
             >
               <ArrowLeft size={15} />
@@ -695,7 +685,7 @@ export function ComponentsPage({
               type="button"
               className="site-comp-mobile-step-btn"
               disabled={!nextEntry}
-              onClick={() => nextEntry && onSelectView(nextEntry.block.id)}
+              onClick={() => { if (nextEntry) location.hash = linkTo(nextEntry); }}
               aria-label={nextEntry ? `Next: ${nextEntry.title}` : 'No next component'}
             >
               <ArrowRight size={15} />
@@ -765,5 +755,5 @@ export default function ComponentsRoute({
   const entry = findComponentEntry(component);
   const vue = new URLSearchParams(query).get('framework') === 'vue' && !!entry && buildVueExampleCode(entry).supported;
   usePageTitle('#/components/' + encodeURIComponent(component) + (vue ? '?framework=vue' : ''), title + (vue ? ' · Vue 3' : ''));
-  return <ComponentsPage activeView={component} vue={vue} onSelectView={jumpToComponent} onOpenSearch={search} prompt={prompt} />;
+  return <ComponentsPage activeView={component} vue={vue} onOpenSearch={search} prompt={prompt} />;
 }

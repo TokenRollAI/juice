@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useJuiceAgentNode, JReactionBar, type ReactionKind } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const selected = ref<ReactionKind[]>(['clap']);
 const items = [

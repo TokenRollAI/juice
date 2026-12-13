@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { JSlideConfirm } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 </script>
 
 <template>

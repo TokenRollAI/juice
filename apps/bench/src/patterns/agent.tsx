@@ -11,7 +11,6 @@ import {
   useJuiceAgentNode,
   type RunStep,
 } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { createRelease, describeRelease, limits, references, type ReleaseSession, type Draft } from './agent-model.ts';
 
 export default function ReleaseRun({ session }: { session?: ReleaseSession } = {}) {

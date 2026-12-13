@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef, type PropType } from 'vue';
 import { JNotificationCenter } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { createInbox, describeInbox, type InboxSession } from './inbox-model.ts';
 
 const props = defineProps({ session: Object as PropType<InboxSession> });

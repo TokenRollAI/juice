@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
-import { chainEvent, renderSlottedElement, useJuiceMotion, type SlottableProps } from './behaviors.tsx';
+import { chainEvent, renderSlottedElement, useJuiceMotionEnabled, type SlottableProps } from './behaviors.tsx';
 import { handleJuicePress } from './press.ts';
 import { playJuiceSound, type JuiceSoundName } from './sound.ts';
 
@@ -26,7 +26,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
     rightIcon?: ReactNode;
   };
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+export const Button = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
     variant = 'primary',
     size = 'md',
@@ -46,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   forwardedRef,
 ) {
-  const jm = useJuiceMotion();
+  const animate = useJuiceMotionEnabled();
   const slotted = asChild || render !== undefined;
   const replaceIcon = Boolean(leftIcon && !size.startsWith('icon') && !className?.split(/\s+/).includes('j-icon-btn'));
 
@@ -57,7 +57,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     className: clsx('j-btn', className),
     'data-variant': variant,
     'data-size': size,
-    'data-animate': jm.active ? undefined : 'off',
+    'data-animate': animate ? undefined : 'off',
     'data-loading': loading,
     'data-has-leading': replaceIcon || undefined,
     // Unlike a permanently disabled control, pending work keeps keyboard focus.
@@ -89,7 +89,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <Loader2
       size={14}
       aria-hidden="true"
-      className={clsx('j-btn-spinner', loading && jm.active && 'j-btn-spinner-spin')}
+      className={clsx('j-btn-spinner', loading && animate && 'j-btn-spinner-spin')}
     />
   );
   // Reserve the widest icon in both states. The label and the hit area stay put.
@@ -140,7 +140,7 @@ export type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
     sound?: boolean | JuiceSoundName;
   };
 
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+export const IconButton = /* @__PURE__ */ forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   {
     label,
     variant = 'secondary',

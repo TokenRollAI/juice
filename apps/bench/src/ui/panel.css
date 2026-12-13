@@ -180,8 +180,11 @@ html:has(.drawer[open]) {
 }
 #choices small {
   color: var(--muted);
-  margin-left: auto;
+  margin-inline-start: auto;
   font: var(--juice-type-caption);
+}
+#choices small[data-framework] {
+  flex: none;
 }
 @media (max-width: 540px) {
   .sheet-head {
@@ -190,11 +193,11 @@ html:has(.drawer[open]) {
   .sheet-body {
     padding: 18px 20px 32px;
   }
-  #choices small {
+  #choices small:not([data-framework]) {
     display: none;
   }
-  #choices svg {
-    margin-left: auto;
+  #choices small:not([data-framework]) + svg {
+    margin-inline-start: auto;
   }
 }
 

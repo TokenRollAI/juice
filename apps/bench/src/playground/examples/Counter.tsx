@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { JuiceSpringButton } from '@tokenroll/juice/motion';
 import { Minus, Plus } from 'lucide-react';
 import { RollingNumber, useJuiceAgentNode, type JuiceSpring } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import './Counter.css';
 
 export function Counter({ spring }: { spring: JuiceSpring }) {

@@ -28,6 +28,7 @@ import {
   useJuice,
   useJuiceAgentNode,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
@@ -1335,7 +1336,7 @@ function playSlice(from: number, to: number) {
 }
 
 export function AudioWaveTrim({ id = 'audio-wave-trim' }: { id?: string }) {
-  const { active } = useJuiceMotion();
+  const active = useJuiceMotionEnabled();
   const [[startPct, endPct], setRange] = useState<[number, number]>([16, 78]);
   const [muted, setMuted] = useState(true);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'ended'>('ready');

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NotificationCenter } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { createInbox, describeInbox, type InboxSession } from './inbox-model.ts';
 
 export default function Example({ session }: { session?: InboxSession } = {}) {

@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { JuiceSpringButton, JuiceSwap } from '@tokenroll/juice/motion';
 import { ThinkingOrb, type JuiceSpring } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import './AgentOrb.css';
 
 export function AgentOrb({ spring }: { spring: JuiceSpring }) {

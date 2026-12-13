@@ -1,5 +1,33 @@
 import { juiceBounce } from './motion-tokens.ts';
 
+/** Index into the enabled items only. Logical order follows the inline axis. */
+export function rovingIndex(
+  key: string, index: number, count: number,
+  axis: 'horizontal' | 'vertical' | 'both', rtl = false, loop = true,
+) {
+  if (count < 1 || index < 0 || index >= count) return;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  let step: number;
+  if (axis !== 'vertical' && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    step = (key === 'ArrowRight') !== rtl ? 1 : -1;
+  } else if (axis !== 'horizontal' && (key === 'ArrowUp' || key === 'ArrowDown')) {
+    step = key === 'ArrowDown' ? 1 : -1;
+  } else return;
+  return loop ? (index + step + count) % count : Math.min(count - 1, Math.max(0, index + step));
+}
+
+// Both renderers draw the same normalized SVG path. CSS can reverse a partial
+// stroke without remounting the check or loading layout animation features.
+export function checkboxMark(visible: boolean) {
+  return {
+    strokeDasharray: 1,
+    strokeDashoffset: visible ? 0 : 1,
+    opacity: visible ? 1 : 0,
+    transition: 'stroke-dashoffset var(--juice-fade), opacity var(--juice-fade)',
+  };
+}
+
 type ScrubPoint = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 
 // Leave vertical motion to the page. A tap commits on release, a horizontal
@@ -63,7 +91,7 @@ function contain([left, top, width, height]: Box, bounds: Bounds): Box {
 export function attachSegmentIndicator(
   lane: HTMLElement,
   pill: HTMLElement,
-  buttons: ReadonlyMap<string, HTMLButtonElement>,
+  buttons: ReadonlyMap<string, HTMLElement>,
   onReady: (ready: boolean) => void,
 ) {
   const view = lane.ownerDocument.defaultView!;

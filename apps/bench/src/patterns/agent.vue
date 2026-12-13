@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue';
 import { JAgentRun, JButton, JRunCheckpoint, JRunTimeline, useJuiceAgentNode } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 import { createRelease, describeRelease, limits, references, type ReleaseSession } from './agent-model.ts';
 
 const props = defineProps({ session: Object as PropType<ReleaseSession> });

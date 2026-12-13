@@ -39,7 +39,7 @@
       "registryDependencies": [],
       "dependencies": [
         "clsx",
-        "motion"
+        "motion@14"
       ],
       "files": [
         {
@@ -101,6 +101,11 @@
           "path": "components/juice/primitives.tsx",
           "target": "components/juice/primitives.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/segmented-motion.ts",
+          "target": "components/juice/internal/segmented-motion.ts",
+          "type": "registry:lib"
         }
       ]
     },
@@ -238,7 +243,7 @@
       ],
       "dependencies": [
         "clsx",
-        "motion"
+        "motion@14"
       ],
       "files": [
         {
@@ -957,7 +962,7 @@
       "dependencies": [
         "clsx",
         "lucide-react",
-        "motion"
+        "motion@14"
       ],
       "files": [
         {

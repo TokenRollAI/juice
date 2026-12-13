@@ -1,10 +1,12 @@
 "use client";
 import {
   forwardRef,
+  type ComponentPropsWithoutRef,
   type CSSProperties,
   type ReactNode,
 } from 'react';
 import { clsx } from 'clsx';
+import type { MotionNodeOptions, MotionValue, SVGPathProperties, TransformProperties, Transition } from 'motion';
 import {
   AnimatePresence,
   LayoutGroup,
@@ -12,8 +14,6 @@ import {
   useIsPresent,
   useMotionValue,
   useSpring,
-  type HTMLMotionProps,
-  type Transition,
 } from 'motion/react';
 import {
   JUICE_EASE,
@@ -28,6 +28,17 @@ import {
 } from './behaviors.tsx';
 import { BUILT_IN_MOTION_ADAPTER as motion, JuiceMotionBoundary, useHostMotionReduced } from './motion-runtime.tsx';
 import type { JuiceSoundName } from './sound.ts';
+
+// Use the public DOM types at the package boundary. Overlapping CSS/SVG keys
+// (notably pathLength in newer csstype) must be resolved before mapping values.
+type StyleProperties = Omit<CSSProperties, keyof TransformProperties | keyof SVGPathProperties> &
+  TransformProperties & SVGPathProperties;
+type HTMLMotionProps<Tag extends 'button' | 'div'> =
+  Omit<ComponentPropsWithoutRef<Tag>, keyof MotionNodeOptions | 'style' | 'children'> &
+  MotionNodeOptions & {
+    style?: { [K in keyof StyleProperties]: StyleProperties[K] | MotionValue<number> | MotionValue<string> | MotionValue };
+    children?: ReactNode | MotionValue<number> | MotionValue<string>;
+  };
 
 export type JuiceButtonVariant = 'primary' | 'signal' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'link';
 export type JuiceButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
@@ -312,7 +323,7 @@ export const JuiceSurface = forwardRef<HTMLDivElement, JuiceSurfaceProps>(
  * Reactive numeric spring hook backed by `motion/react` `useSpring`, calibrated
  * to Juice tactile presets and automatically snapping to target when `animate={false}`.
  */
-export function useJuiceSpring(target: number, preset: JuiceSpringPreset = 'tactile') {
+export function useJuiceSpring(target: number, preset: JuiceSpringPreset = 'tactile'): MotionValue<number> {
   const active = useJuiceMotion().active && preset !== 'instant';
   const raw = useMotionValue(target);
   const springValue = useSpring(raw, JUICE_SPRINGS[preset]);

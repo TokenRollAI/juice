@@ -6,7 +6,7 @@ import {
 } from 'react';
 import { clsx } from 'clsx';
 import { ArrowDownRight, ArrowUpRight, ChartColumn, Scan, Table2, X } from 'lucide-react';
-import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { Button, IconButton } from './button.tsx';
 import { pressEvents } from './press.ts';
 import { isReading, formatReading, difference, inBounds, validRange, orderedRange, sameRange, rangeText, chartScale, hasPart, tickLayout, type TrendPoint, type TrendRange, type TrendView, type ChartGesture } from './trends.ts';
@@ -39,7 +39,7 @@ export function MetricCard({
   trend, formatValue = formatReading, better = 'up', selectable, selected: controlled,
   defaultSelected, onSelectedChange, disabled = false,
 }: MetricCardProps) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const [selected, setSelected] = useControllableState({
     value: controlled, defaultValue: defaultSelected ?? false, onChange: onSelectedChange,
   });
@@ -68,7 +68,7 @@ export function MetricCard({
 
   const props = {
     id, className: clsx('j-workspace-metric', className),
-    'data-selected': selected || undefined, 'data-animate': jm.active ? undefined : 'off',
+    'data-selected': selected || undefined, 'data-animate': motionEnabled ? undefined : 'off',
     'aria-label': description,
   };
   const content = (

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onBeforeUnmount } from 'vue';
 import { useJuiceAgentNode, JProgressButton, type ProgressButtonStatus } from '@tokenroll/juice-vue';
-import '@tokenroll/juice-vue/styles.css';
 
 const lines = ['# Release notes', '## Review', 'Compare drafts.', '## Export', 'Save notes as Markdown.'];
 const status = ref<ProgressButtonStatus>('idle');

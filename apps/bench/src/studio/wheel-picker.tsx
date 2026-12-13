@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { WheelPicker } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'wheel-picker' }: { id?: string } = {}) {
   const [value, setValue] = useState(24);

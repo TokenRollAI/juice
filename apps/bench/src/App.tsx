@@ -7,6 +7,7 @@ import { HomePage } from './home-page.tsx';
 import { accentStyles, getAccentSpec, type Accent } from './palette.ts';
 import { instructions, initialTuning, springFor } from './playground/recipes.ts';
 import { Panel, preloadSearch, type PanelId } from './ui/panel.tsx';
+import { projectSetup } from './ui/install-mode.ts';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import { PatternProvider } from './ui/pattern-cache.tsx';
 import { Boundary } from './ui/boundary.tsx';
@@ -38,6 +39,7 @@ function Shell() {
   const prompt =
     instructions(theme, accent === 'juice' ? 'citrus orange' : spec.label, tuning) +
     (accent === 'juice' ? '' : '\n\n' + accentStyles(accent));
+  const projectPrompt = prompt + '\n\n' + projectSetup();
   function toggleTheme() {
     setTheme(dark ? 'light' : 'dark');
   }
@@ -234,7 +236,7 @@ function Shell() {
       </header>
       <main className="site-main" tabIndex={-1} id="main-content" ref={main}>
         {home ? (
-          <HomePage tuning={tuning} accent={accent} onTune={setTuning} prompt={prompt} open={open} />
+          <HomePage tuning={tuning} accent={accent} onTune={setTuning} prompt={projectPrompt} open={open} />
         ) : (
           <Boundary key={section}>
             <Suspense
@@ -276,7 +278,7 @@ function Shell() {
           <Panel
             panel={panel}
             close={() => open(null)}
-            prompt={prompt}
+            prompt={panel === 'ai' ? projectPrompt : prompt}
             spring={springFor(tuning)}
             toggleTheme={toggleTheme}
           />

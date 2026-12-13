@@ -41,6 +41,7 @@ jobs:
           pnpm typecheck
           pnpm test
           pnpm check:examples
+          pnpm check:adoption
 
       - name: Verify package versions match tag
         shell: bash

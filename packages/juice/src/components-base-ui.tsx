@@ -36,6 +36,7 @@ import {
   useJuiceAgentNode,
   useIsomorphicLayoutEffect,
   useJuiceMotion,
+  useJuiceMotionEnabled,
   useRovingFocus,
   useScrubDrag,
 } from './behaviors.tsx';
@@ -575,7 +576,7 @@ export function Progress({
 } & ({ label: string } | { 'aria-label': string } | { 'aria-labelledby': string } | { compact: true })) {
   const labelId = useId();
   const indeterminate = value === null || !Number.isFinite(value);
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const { low, high, bounded, percent: pct } = rangeMetrics(value, min, max);
   const complete = !indeterminate && bounded >= high;
   const displayValue = indeterminate ? indeterminateLabel : (valueLabel ?? `${Math.round(pct)}%`);
@@ -597,7 +598,7 @@ export function Progress({
       style={{ height: 7, ...(compact && style) }}
     >
       {indeterminate ? (
-        <div className="j-skel-bar" style={{ width: '100%', height: '100%', borderRadius: 99, animation: jm.active ? undefined : 'none' }} />
+        <div className="j-skel-bar" style={{ width: '100%', height: '100%', borderRadius: 99, animation: motionEnabled ? undefined : 'none' }} />
       ) : (
         <GaugeFill percent={pct} color={complete ? 'var(--juice-ok)' : 'var(--juice-signal)'} />
       )}
@@ -1412,7 +1413,7 @@ function CheckboxGroupItem({
 }) {
   const ctx = useContext(CheckboxGroupContext);
   const checked = ctx?.value.includes(value) ?? false;
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
 
   return (
     <div
@@ -1431,7 +1432,7 @@ function CheckboxGroupItem({
         <Checkbox
           checked={checked}
           disabled={ctx?.disabled}
-          style={jm.active ? undefined : { transform: 'none', transition: 'none' }}
+          style={motionEnabled ? undefined : { transform: 'none', transition: 'none' }}
           aria-label={value}
           onChange={() => ctx?.toggleItem(value, true)}
         />
@@ -1665,7 +1666,7 @@ function ScrubNumberScrubArea({
   children: ReactNode;
   label: string;
 }) {
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   const ctx = useContext(ScrubNumberFieldContext);
   if (!ctx) return null;
 
@@ -1703,7 +1704,7 @@ function ScrubNumberScrubArea({
           boxShadow: ctx.scrub.percent > 0
             ? 'inset -2px 0 0 var(--juice-control-active, var(--juice-signal))'
             : undefined,
-          transition: ctx.scrub.held || !jm.active ? 'none' : 'width var(--juice-swap), background-color var(--juice-fade)',
+          transition: ctx.scrub.held || !motionEnabled ? 'none' : 'width var(--juice-swap), background-color var(--juice-fade)',
           pointerEvents: 'none',
         }}
       />
@@ -1741,7 +1742,7 @@ function ScrubNumberScrubArea({
 
 function ScrubNumberGroup({ label }: { label: string }) {
   const ctx = useContext(ScrubNumberFieldContext);
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   if (!ctx) return null;
 
   const formatted = `${ctx.value.toFixed(ctx.decimals)}${ctx.suffix}`;
@@ -1751,7 +1752,7 @@ function ScrubNumberGroup({ label }: { label: string }) {
       <span style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', fontVariantNumeric: 'tabular-nums' }}>
         {ctx.min}–{ctx.max}{ctx.suffix}
       </span>
-      <div className="j-num-stepper" role="group" aria-labelledby={ctx.labelId} {...pressEvents} data-animate={jm.active ? undefined : 'off'}>
+      <div className="j-num-stepper" role="group" aria-labelledby={ctx.labelId} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'}>
         <button
           type="button"
           className="j-num-btn j-press-icon" data-motion-press="true"
@@ -1762,7 +1763,7 @@ function ScrubNumberGroup({ label }: { label: string }) {
           <Minus size={13} aria-hidden="true" />
         </button>
         <output className="j-num-val" aria-label={formatted} style={{ fontVariantNumeric: 'tabular-nums', minWidth: 58, padding: '0 4px' }}>
-          {jm.active ? <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
+          {motionEnabled ? <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
         </output>
         <button
           type="button"
@@ -2143,7 +2144,7 @@ function PreviewCardTrigger({ active = false, onActivate, children, style, onCli
   const ctx = useContext(PreviewCardContext);
   const ref = useRef<HTMLAnchorElement>(null);
   const setAnchor = ctx?.setAnchor;
-  const jm = useJuiceMotion();
+  const motionEnabled = useJuiceMotionEnabled();
   useIsomorphicLayoutEffect(() => {
     if (active && ref.current) setAnchor?.(ref.current);
   }, [active, setAnchor]);
@@ -2159,7 +2160,7 @@ function PreviewCardTrigger({ active = false, onActivate, children, style, onCli
       data-popup-open={expanded || undefined}
       style={{ color: expanded ? 'var(--juice-signal-ink)' : 'var(--fill-on)', fontWeight: 600,
         textDecoration: 'underline', textUnderlineOffset: 3, borderRadius: 4,
-        transition: jm.active ? 'var(--juice-paint)' : 'none', ...style }}
+        transition: motionEnabled ? 'var(--juice-paint)' : 'none', ...style }}
       onPointerEnter={(event) => {
         onPointerEnter?.(event);
         if (!event.defaultPrevented && event.pointerType !== 'touch') activate();

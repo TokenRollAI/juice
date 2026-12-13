@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { HoldToConfirm, ProgressButton, ReactionBar, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 import { bytes, createDelight, describeDelight, note, reactions, type DelightSession } from './delight-model.ts';
 
 export default function ReleaseActions({ session }: { session?: DelightSession } = {}) {

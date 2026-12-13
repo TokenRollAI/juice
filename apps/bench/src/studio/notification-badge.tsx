@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Button, NotificationBadge, useJuiceAgentNode } from '@tokenroll/juice';
-import '@tokenroll/juice/styles.css';
 
 export default function Example({ id = 'notification-badge' }: { id?: string } = {}) {
   const [count, setCount] = useState(98);

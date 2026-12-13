@@ -58,7 +58,7 @@ item('juice-tokens', 'registry:style', 'Juice tokens and Tailwind v4 theme bridg
 
 const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'press.ts', 'react-compat.ts'];
 // Emit a feature's framework-neutral logic only when the chosen component uses it.
-const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions']);
+const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'segmented-motion']);
 const internalPaths = new Set([
   ...internal.map(name => './' + name),
   ...Array.from(localLogic, name => './' + name + '.ts'),
@@ -83,7 +83,7 @@ function internalFile(name) {
   return file('internal/' + name, 'registry:lib', source);
 }
 item('juice-core', 'registry:lib', 'Juice behavior hooks, motion runtime and agent bridge',
-  internal.map(internalFile), [], ['clsx', 'motion']);
+  internal.map(internalFile), [], ['clsx', 'motion@14']);
 
 const mainSource = 'components.tsx';
 const forms = 'components-foundation-forms.tsx';
@@ -158,7 +158,7 @@ function component(name, source, symbols, css, { output = name, style = name, ti
   for (const path of paths) {
     if (path.startsWith('./internal/')) deps.add('juice-core');
     else if (registryModule.has(path)) deps.add(registryModule.get(path));
-    else if (!['react', 'react-dom'].includes(path)) packages.add(path === 'motion/react' ? 'motion' : path);
+    else if (!['react', 'react-dom'].includes(path)) packages.add(path === 'motion/react' ? 'motion@14' : path);
   }
   const imports = [themeImport];
   if (css) imports.push(styleImport('styles/' + style));
@@ -190,7 +190,7 @@ item('juice-button', 'registry:component', 'Juice Button (compatibility alias)',
 const motion = readSrc('motion.tsx').replace(/from (['"])(\.\/[^'"]+)\1/g, (_, quote, path) => `from '${moduleTarget(path)}'`);
 item('juice-motion', 'registry:component', 'Juice Motion', [
   file('motion.tsx', 'registry:component', motion.replace('"use client";', '"use client";\n' + themeImport + '\n' + styleImport('styles/button'))),
-], ['juice-core', 'button', 'juice-primitives'], ['clsx', 'motion']);
+], ['juice-core', 'button', 'juice-primitives'], ['clsx', 'motion@14']);
 
 for (const [name, symbol, start, end] of [
   ['state-button', 'StateButton', '1. StateButton', '2. ScrubPanel'],
@@ -298,12 +298,19 @@ ${patterns.map(p => `- [${p.title}](${p.url}) — ${p.components.join(', ')}. ${
 - Preview IDs and actions describe the running playground. Assign unique IDs in your app.
 - [Interactive playground](https://juice.tokenroll.ai/)
 
-## Installation
+## Install in an existing app
 
-- React 18/19: pnpm add @tokenroll/juice motion
-- Import \`@tokenroll/juice/styles.css\` once. No provider is required. Optional local Inter and JetBrains Mono fonts are in \`@tokenroll/juice/fonts.css\`.
-- Vue 3: pnpm add @tokenroll/juice-vue. Import \`@tokenroll/juice-vue/styles.css\` once.
-- Tailwind v4: import \`@tokenroll/juice/tailwind.css\` after Tailwind instead of styles.css. Use the same subpath in the Vue package.
+1. Run \`npx @tokenroll/juice@latest info --json\` from the application directory (Node 22+). In a workspace select the app with \`--cwd apps/web\`. For mixed apps choose \`--framework react\` or \`--framework vue\`.
+2. Preview \`npx @tokenroll/juice@latest init --dry-run --json\`. Run \`init\` to install the matching package. Add \`--agent\` if the project wants a new AGENTS.md. Existing guidance is preserved.
+3. Run \`npx @tokenroll/juice@latest doctor --json\`. Check \`ok\` and the reported fixes. Use \`upgrade --dry-run\` to preview a version change. Respect the project's lockfile and package age policy.
+4. Find a supported example, e.g. \`npx @tokenroll/juice@latest find "tabs" --framework vue --json\`. Use its exact framework imports and install any extra packages referenced directly. Run the app's type check and build, then test the interaction.
+
+- For manual installation in React 18/19 use \`pnpm add @tokenroll/juice\`. Motion is included. Only add a direct Motion dependency for your own Motion imports.
+- For Vue 3.4+ use \`pnpm add @tokenroll/juice-vue\`. The Vue package is standalone.
+- Browser bundlers include scoped styles with components. No provider, global stylesheet or plugin is required. For a single entry use \`@tokenroll/juice/components/button\` or \`@tokenroll/juice-vue/components/button\`. Local fonts are available from \`fonts.css\`.
+- Node imports are CSS-free. For explicit SSR styles import from \`@tokenroll/juice/unstyled\` and load \`@tokenroll/juice/styles/button.css\` or the full \`@tokenroll/juice/styles.css\` in your stylesheet pipeline. Vue has the same subpaths.
+- Tailwind v4 can map theme variables with \`@tokenroll/juice/bridge.css\` after Tailwind. Existing projects can keep the complete \`@tokenroll/juice/tailwind.css\` entry. Vue has the same subpaths.
+- To own React source use \`init --source\` or \`add <module>\`, import the generated juice.css once, and install the dependencies printed by the CLI, including motion@14.
 - Editable React source: npx shadcn@latest add ${url('button')} ${url('text-field')} ${url('switch')} ${url('dialog')} ${url('tool-approval-gate')}
 - Registry components load their local CSS. Import them from the generated files in components/juice.
 
@@ -319,7 +326,8 @@ ${patterns.map(p => `- [${p.title}](${p.url}) — ${p.components.join(', ')}. ${
 - Respect reduced motion. JuiceProvider animate={false} freezes a subtree. Sound is off by default.
 - On mounted previews use window.__juiceAgent.query(id), actions(id), act(id, action, payload) and subscribe(id, callback). Read snapshot() after the state commits. Call the returned unsubscribe function on cleanup.
 - Each pattern includes a complete file for each framework. The playground retains local edits when switching renderers. Start a guided replay from a fresh example. Inspect existing state before resetting or changing a user's draft.
-- Run each preview step in order. Stop on any result other than "verified". Preview actions are local examples. Keep credentials and drafts out of snapshots. Authorize real writes on the server. ToolApprovalGate only exposes decisions to the bridge if allowAgentDecision is explicitly enabled for a local demo.
+- Replay steps with nonempty matches in order from a fresh, mounted playground example. Stop on any result other than "verified". For a component action without matches, inspect the state after it commits. The preview id belongs to the example and may differ in copied code.
+- Keep credentials and drafts out of snapshots. Authorize real writes on the server. ToolApprovalGate only exposes decisions to the bridge if allowAgentDecision is explicitly enabled for a local demo.
 
 \`\`\`js
 const { id, actions } = pattern.preview
