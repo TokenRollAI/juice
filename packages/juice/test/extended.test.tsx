@@ -1,8 +1,17 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { PassStrength, RadialDial, SelectionToolbar, TreeExplorer } from '../src/components-extended.tsx';
+import { PassStrength, RadialDial, SelectionToolbar, TimeSlotPicker, TreeExplorer } from '../src/components-extended.tsx';
 
 describe('Extended interactive controls', () => {
+  it('gives the day and time one keyboard entry each and rejects invalid defaults', () => {
+    const html = renderToStaticMarkup(<TimeSlotPicker defaultDay="unknown" defaultSlot="25:00" />);
+    expect(html.match(/role="radiogroup"/g)).toHaveLength(2);
+    expect(html.match(/role="radio" aria-checked="true" tabindex="0"/gi)).toHaveLength(2);
+    expect(html.match(/role="radio" aria-checked="false" tabindex="-1"/gi)).toHaveLength(7);
+    expect(html).toContain('Wed, Nov 20');
+    expect(html).toContain('14:00');
+  });
+
   it('separates the rotary slider from its three independently operable presets', () => {
     const html = renderToStaticMarkup(<RadialDial id="pressure" defaultValue={32} />);
     const slider = html.match(/<div [^>]*role="slider"[^>]*>[\s\S]*?<\/div>/)?.[0];

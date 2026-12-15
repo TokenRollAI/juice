@@ -38,13 +38,21 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
   const [index, select] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const hovered = useRef(false);
   const results = useMemo(() => matches(query, theme), [query, theme]);
   useLayoutEffect(() => {
     input.current?.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
-    const node = list.current?.children[index];
-    if (node) node.scrollIntoView({ block: 'nearest' });
+    // A clipped row under the pointer should never pull the list away from
+    // the user. Only keyboard navigation scrolls, and only inside this list.
+    const viewport = list.current;
+    const row = viewport?.children[index];
+    if (hovered.current || !viewport || !row) return;
+    const bounds = viewport.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) viewport.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) viewport.scrollTop += item.bottom - bounds.bottom;
   }, [query, index]);
   function follow(item: Result) {
     close();
@@ -69,15 +77,25 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
         clearable
         clearLabel="Clear search"
         onChange={(text) => {
+          hovered.current = false;
           setQuery(text);
           select(0);
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || !results.length) return;
+          if (e.nativeEvent.isComposing || !results.length || e.altKey || e.metaKey || e.ctrlKey) return;
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
-            select((index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length);
-          } else if (e.key === 'Enter') {
+            hovered.current = false;
+            const step = e.key === 'ArrowDown' ? 1 : -1;
+            select((i) => (i + step + results.length) % results.length);
+          } else if (e.key === 'PageDown' || e.key === 'PageUp') {
+            e.preventDefault();
+            hovered.current = false;
+            const viewport = list.current!;
+            const rows = Math.max(1, Math.floor(viewport.clientHeight / viewport.children[index]!.clientHeight) - 1);
+            const step = e.key === 'PageDown' ? rows : -rows;
+            select((i) => Math.max(0, Math.min(i + step, results.length - 1)));
+          } else if (e.key === 'Enter' && !e.repeat) {
             e.preventDefault();
             follow(results[index]!);
           }
@@ -91,7 +109,9 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
             key={item.href ?? 'theme'}
             aria-selected={index === i}
             onPointerMove={(e) => {
-              if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) select(i);
+              if (e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return;
+              hovered.current = true;
+              select(i);
             }}
             onClick={() => follow(item)}
           >

@@ -32,6 +32,7 @@ import {
 } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import {
+  adjacentMail,
   correspondent,
   folderItems,
   folders,
@@ -45,6 +46,7 @@ import {
   type Letter,
   type MailAction,
   type Mailbox,
+  type View,
 } from './mailbox.ts';
 import { MailEditor, MailReader, Portrait } from './mail-message.tsx';
 
@@ -165,32 +167,46 @@ function MailRow({ item, selected, phone, open, tabStop, swiping, swipe, archive
   );
 }
 
+const mailMotion = {
+  // Measuring a height:auto exit at zero clamps a bottom-scrolled list.
+  entry: {
+    from: { gridTemplateRows: '0fr', opacity: 0 },
+    to: { gridTemplateRows: '1fr', opacity: 1 },
+  },
+  desktop: { from: { x: 8, opacity: 0 }, to: { x: 0, opacity: 1 } },
+  reader: { from: { x: '100%' }, to: { x: 0, opacity: 1 } },
+  editor: { from: { y: '100%' }, to: { y: 0 } },
+};
+
 function MailTransition({
   part,
   transition,
   children,
+  covered,
 }: {
-  part: Device | 'entry';
+  part: keyof typeof mailMotion;
   transition: ReturnType<typeof resolveJuiceSpring>;
   children: ReactNode;
+  covered?: boolean;
 }) {
-  const present = useIsPresent();
+  const inactive = !useIsPresent() || !!covered;
   const row = part === 'entry';
-  const offset = row ? { height: 0, opacity: 0 } : { x: part === 'phone' ? '25%' : 8, opacity: 0 };
+  const { from, to } = mailMotion[part];
   // A zero-duration animation still paints its initial frame. Skip it entirely
   // when reduced motion is on, including for a newly mounted reader.
   const animate = 'stiffness' in transition;
   return (
     <m.div
       className={row ? 'mail-entry' : 'mail-pane'}
-      inert={!present}
-      aria-hidden={!present || undefined}
-      initial={animate ? offset : false}
-      animate={row ? { height: 'auto', opacity: 1 } : { x: 0, opacity: 1 }}
-      exit={animate ? offset : undefined}
+      data-pane={row ? undefined : part}
+      inert={inactive}
+      aria-hidden={inactive || undefined}
+      initial={animate ? from : false}
+      animate={to}
+      exit={animate && part !== 'desktop' ? from : undefined}
       transition={transition}
     >
-      {children}
+      {row ? <div>{children}</div> : children}
     </m.div>
   );
 }
@@ -224,18 +240,29 @@ export default function MailWindow({
   const [swiped, setSwiped] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const reason = query || unread;
+  const collection = rows.length ? folder : 'empty';
   const activeIndex = current ? rows.indexOf(current) : -1;
   const jm = useJuiceMotion();
   const travel = jm.spring(spring, { bounded: true });
+  const slide = jm.spring(spring, { bounded: true, speed: 1.35 });
   const tabStop = rows.find((m) => m.id === focused)?.id ?? current?.id ?? rows[0]?.id;
   const navigation = useRovingFocus({
     items: rows.map((m) => m.id),
     active: tabStop ?? '',
-    onSelect: (id) => list.current?.querySelector<HTMLButtonElement>('[data-letter="' + id + '"]')?.focus(),
+    onSelect: focusRow,
   });
 
+  function focusRow(id: string) {
+    list.current?.querySelector<HTMLButtonElement>('[data-letter="' + id + '"]')?.focus();
+  }
+  function filterMail(patch: Partial<Pick<View, 'query' | 'unread'>>) {
+    setSwiped(undefined);
+    setFocused(undefined);
+    dispatch({ type: 'filter', device, patch });
+  }
   function open(item: Letter) {
     setSwiped(undefined);
+    setFocused(item.id);
     if (singlePane || item.folder === 'Drafts') anchor.current = '[data-letter="' + item.id + '"]';
     if (item.folder === 'Drafts') focusAfter.current = 'editor';
     else if (singlePane) focusAfter.current = 'back';
@@ -248,7 +275,10 @@ export default function MailWindow({
     dispatch({ type: 'compose', device, reply });
   }
   function back() {
-    if (singlePane && !draft && current) anchor.current = '[data-letter="' + current.id + '"]';
+    if (singlePane && !draft && current) {
+      anchor.current = '[data-letter="' + current.id + '"]';
+      if (unread && !current.unread) setFocused(adjacentMail(rows, current.id));
+    }
     focusAfter.current = 'origin';
     dispatch({ type: 'back', device });
   }
@@ -257,8 +287,15 @@ export default function MailWindow({
       focusAfter.current = 'undo';
       setSwiped(undefined);
     } else if (action.type === 'undo' || action.type === 'dismiss') {
+      if (action.type === 'undo' && notice?.letterId) setFocused(notice.letterId);
       focusAfter.current = 'list';
     } else if (action.type === 'star' && folder === 'Starred') focusAfter.current = 'list';
+    if (action.type === 'archive' || (action.type === 'star' && folder === 'Starred')) {
+      const stays = action.type === 'archive' && folder !== 'Inbox' && folder !== 'Archive';
+      setFocused(stays ? action.id : adjacentMail(rows, action.id));
+      dispatch({ ...action, keepReading: !singlePane });
+      return;
+    }
     dispatch(action);
   }
   function changeFolder(next: Folder) {
@@ -294,19 +331,21 @@ export default function MailWindow({
           : (trigger ??
             find('.mail-back') ??
             find('.mail-row[aria-current]') ??
+            find('.mail-row[tabindex="0"]') ??
             find('.mail-row') ??
             find('.mail-search input'));
     target?.focus({ preventScroll: true });
     if (target?.matches('.mail-row')) revealRow(target);
   });
-  function revealRow(el: HTMLElement) {
+  function revealRow(el: HTMLElement, smooth = jm.active) {
     if (!list.current) return;
-    const parent = list.current.getBoundingClientRect(),
-      box = el.getBoundingClientRect();
-    if (box.top < parent.top || box.bottom > parent.bottom - 18) {
+    const parent = list.current.getBoundingClientRect();
+    const box = (el.closest('.mail-entry') ?? el).getBoundingClientRect();
+    const end = parent.bottom - parseFloat(getComputedStyle(list.current).scrollPaddingBlockEnd);
+    if (box.top < parent.top - 0.5 || box.bottom > end + 0.5) {
       list.current.scrollBy({
-        top: box.top < parent.top ? box.top - parent.top : box.bottom - parent.bottom + 18,
-        behavior: jm.active ? 'smooth' : 'instant',
+        top: box.top < parent.top ? box.top - parent.top : box.bottom - end,
+        behavior: smooth ? 'smooth' : 'instant',
       });
     }
   }
@@ -314,15 +353,31 @@ export default function MailWindow({
     if (list.current) list.current.scrollTop = 0;
   }, [folder, query, unread]);
   useLayoutEffect(() => {
+    // During Undo the returned row starts at zero height and the notice
+    // closes at the same time. Follow the real bounds as both settle.
+    const viewport = list.current!;
+    const observer = new ResizeObserver(() => {
+      const active = viewport.ownerDocument.activeElement;
+      if (!(active instanceof HTMLElement) || !root.current?.contains(active)) return;
+      if (active.matches('.mail-row')) {
+        revealRow(active, false);
+      } else if (active.closest('.mail-notice')) {
+        const row = viewport.querySelector<HTMLElement>('.mail-entry:not([inert]) .mail-row[tabindex="0"]');
+        if (row) revealRow(row, false);
+      }
+    });
+    observer.observe(viewport);
+    observer.observe(viewport.querySelector('.mail-collection')!);
+    return () => observer.disconnect();
+  }, [collection]);
+  useLayoutEffect(() => {
     if (!current || singlePane || !list.current) return;
     const el = list.current.querySelector<HTMLElement>('[data-letter="' + current.id + '"]');
     if (el) revealRow(el);
   }, [current?.id, singlePane, jm.active]);
 
   const filter = unread ? 'Show all messages' : 'Show unread only';
-  const content = draft ? (
-    <MailEditor key={draft.id} item={draft} dispatch={act} back={back} />
-  ) : current ? (
+  const reader = current ? (
     <MailReader
       item={current}
       dispatch={act}
@@ -358,8 +413,10 @@ export default function MailWindow({
         if (swiped) setSwiped(undefined);
         else if (draft || (singlePane && reading)) back();
         else if (notice) act({ type: 'dismiss' });
-        else if (query) dispatch({ type: 'filter', device, patch: { query: '' } });
-        else return;
+        else if (query) {
+          filterMail({ query: '' });
+          root.current.querySelector<HTMLInputElement>('.mail-search input')?.focus({ preventScroll: true });
+        } else return;
         e.preventDefault();
       }}
     >
@@ -426,7 +483,7 @@ export default function MailWindow({
                 title={filter}
                 pressed={unread}
                 className="mail-filter"
-                onClick={() => dispatch({ type: 'filter', device, patch: { unread: !unread } })}
+                onClick={() => filterMail({ unread: !unread })}
               >
                 <ListFilter size={18} />
               </IconButton>
@@ -447,7 +504,24 @@ export default function MailWindow({
             dir="auto"
             clearable
             value={query}
-            onChange={(text) => dispatch({ type: 'filter', device, patch: { query: text } })}
+            onChange={(text) => filterMail({ query: text })}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'ArrowDown' ||
+                !query ||
+                !rows[0] ||
+                event.defaultPrevented ||
+                event.nativeEvent.isComposing ||
+                event.nativeEvent.keyCode === 229 ||
+                event.altKey ||
+                event.shiftKey ||
+                event.ctrlKey ||
+                event.metaKey
+              )
+                return;
+              event.preventDefault();
+              focusRow(rows[0].id);
+            }}
           />
           <div
             ref={list}
@@ -463,9 +537,9 @@ export default function MailWindow({
               if ((e.target as HTMLElement).dataset.letter) navigation.onKeyDown(e);
             }}
           >
-            {/* Folder changes replace a whole page of mail. Only additions and
-                removals inside the current folder should animate row heights. */}
-            <div className="mail-collection" key={folder}>
+            {/* Empty states and folder changes replace the whole page. Never
+                push "No results" down the length of all the exiting rows. */}
+            <div className="mail-collection" key={collection}>
               <AnimatePresence initial={false}>
                 {rows.map((item) => (
                   <MailTransition key={item.id} part="entry" transition={travel}>
@@ -503,10 +577,21 @@ export default function MailWindow({
           </div>
         </div>
         <div className="mail-detail" data-active={reading}>
+          {/* A draft slides over the reader, preserving the reading position. */}
           <AnimatePresence initial={false}>
-            {content && (
-              <MailTransition key={draft?.id ?? 'reader'} part={device} transition={travel}>
-                {content}
+            {reader && (
+              <MailTransition
+                key="reader"
+                part={singlePane ? 'reader' : 'desktop'}
+                transition={slide}
+                covered={!!draft}
+              >
+                {reader}
+              </MailTransition>
+            )}
+            {draft && (
+              <MailTransition key={draft.id} part="editor" transition={slide}>
+                <MailEditor item={draft} dispatch={act} back={back} />
               </MailTransition>
             )}
           </AnimatePresence>

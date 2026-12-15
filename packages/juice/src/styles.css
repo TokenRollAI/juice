@@ -309,8 +309,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Shared by the full bundle and single-component installs. Press feedback is local:
- * the button label may compress, but a measured track, thumb or shared pill never does. */
+/* Keep the native hit box stationary. Scaling a 448px button by .975 used
+ * to lose a click within 5.6px of either edge. Only the contents compress. */
 :where(.j-tag, .j-tag-main, .j-tag-remove, .j-checkbox, .j-state-btn,
   .j-chip, .j-send-circle, .j-day-btn,
   .j-time-pill, .j-sel-tool, .j-num-btn, .j-radio-card,
@@ -319,21 +319,24 @@
   .j-swatch-cell, .j-timeline-chip, .j-hdr-brand, .j-hdr-search-chip,
   .j-hdr-menu-btn, .j-cal-nav-btn, .j-cal-preset-btn, .j-cal-day,
   .j-msel-icon-btn, .j-msel-tag-remove, .j-wiz-option-card, .j-amb-transport,
-  .j-app-icon, .j-app-control, .j-app-buttons > button, .j-app-stars button) {
-  transition: var(--juice-tap);
+  .j-app-icon, .j-app-control, .j-app-buttons > button, .j-app-stars button,
+  .j-app-choices label, .j-app-checks label) {
+  transition: var(--juice-feedback);
 
-  &:is(button, a, [role="button"]):is(:active:hover, [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"]) {
+  &:is(button, a, [role="button"], label[data-juice-pressable]):is(:active:hover, [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"]) {
     box-shadow: var(--juice-contact-tint), var(--juice-contact-shadow);
     transition-duration: var(--juice-press-time);
   }
-  &:is(:active:hover, [data-juice-press], [data-pressed="true"]:where(:not([aria-pressed="true"]))):where(
-    :not(:disabled, [data-disabled="true"], [aria-disabled="true"], [data-motion-press="true"], span.j-tag)
-  ) {
-    scale: var(--j-press-scale, 0.975);
-  }
-
-  &[data-motion-press="true"] {
-    transition: var(--juice-feedback);
+  &:where(:not([data-motion-press="true"], span.j-tag)) {
+    & > :where(svg, i, span:not(.j-sr-only)) {
+      transition: var(--juice-paint), scale var(--juice-rebound);
+    }
+    &:is(:active:hover, [data-juice-press], [data-pressed="true"]:where(:not([aria-pressed="true"]))):where(
+      :not(:disabled, [data-disabled="true"], [aria-disabled="true"])
+    ) > :where(svg, i, span:not(.j-sr-only)) {
+      scale: var(--j-press-scale, .965);
+      transition: var(--juice-paint), scale var(--juice-press);
+    }
   }
 }
 /* Flat rows take a tint without displacing text, charts or adjacent targets.
@@ -887,9 +890,10 @@
   transition: scale var(--juice-press), color var(--juice-press);
 }
 .j-seg-btn:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 1px;
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: -1px;
 }
+.j-seg-btn[hidden] { display: none; }
 /* Raised pill on a recessed well: light comes from above, so the rim is a crisp WHITE top
  * highlight (dark/solid swap to a faint white rim via --juice-shadow-pill). */
 .j-morph-pill {
@@ -937,6 +941,9 @@
   min-height: var(--juice-control-height);
   padding: 0 12px;
   border-radius: 0;
+}
+.j-tabs-list[data-variant="line"] .j-seg-btn:focus-visible {
+  outline-offset: calc(-1 * (var(--juice-focus-width) + var(--juice-space-2)));
 }
 .j-tabs-list[data-variant="line"] .j-seg-btn[data-active="true"] {
   background: transparent;
@@ -1017,6 +1024,8 @@
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12), inset 0 0 0 1px rgb(0 0 0 / 0.045);
 }
 .j-switch-thumb {
+  --j-thumb-paint: var(--juice-fade);
+  --j-thumb-feedback: background-color var(--j-thumb-paint), box-shadow var(--j-thumb-paint), scale var(--j-thumb-scale, var(--juice-rebound));
   display: block;
   flex: none;
   width: calc(var(--j-switch-h) - var(--j-switch-pad) * 2);
@@ -1027,10 +1036,10 @@
     inset 0 -1px 1px rgb(26 26 24 / 0.06),
     0 1px 2px rgb(26 26 24 / 0.16),
     0 3px 6px -2px rgb(26 26 24 / 0.2);
-  transition: var(--juice-paint);
+  transition: var(--j-thumb-feedback);
 }
 .j-switch > i.j-switch-thumb {
-  transition: inset-inline-start var(--j-thumb-duration, var(--juice-duration-shift)) var(--juice-out), var(--juice-paint);
+  transition: inset-inline-start var(--j-thumb-duration, var(--juice-duration-shift)) var(--juice-out), var(--j-thumb-feedback);
 }
 .j-switch .j-switch-thumb {
   position: relative;
@@ -1050,9 +1059,12 @@
   outline-offset: 2px;
 }
 .j-switch:is(:active:hover, [data-juice-press]):enabled .j-switch-thumb {
+  /* Only the contact changes tempo. Travel must keep its own clock. */
+  --j-thumb-paint: var(--juice-press);
+  --j-thumb-scale: var(--juice-press);
   background: #efefed;
   box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
+  scale: 1 var(--j-press-scale, .9);
 }
 
 /* Tactile Concentric Checkbox (Recessed well -> crisp solid detent) */
@@ -1757,9 +1769,18 @@
   vertical-align: bottom;
 }
 .j-rolling-digit-ribbon {
+  position: relative;
   display: flex;
   flex-direction: column;
-  transition: transform 320ms var(--juice-out);
+}
+/* Offscreen continuation for the 9 → 0 seam, outside the measured ten rows. */
+.j-rolling-digit-ribbon::after {
+  content: '0\A 1\A 2\A 3\A 4';
+  position: absolute;
+  inset: 100% 0 auto;
+  white-space: pre;
+  text-align: center;
+  line-height: 1.15em;
 }
 .j-rolling-digit-ribbon > span {
   flex: none;
@@ -2315,6 +2336,23 @@
   color: var(--juice-signal-ink);
   font-weight: 600;
 }
+.j-slot-actions {
+  display: grid;
+  min-width: 0;
+}
+.j-slot-actions > span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--juice-space-6);
+  transition: opacity var(--juice-swap), translate var(--juice-swap);
+}
+.j-slot-actions > [aria-hidden="true"] {
+  opacity: 0;
+  translate: 0 var(--juice-lift);
+  transition: opacity var(--juice-press), translate var(--juice-swap);
+}
 
 /* ── 16. RadialDial (Concentric 20px - 8px = 12px Rotary Stage) ────── */
 
@@ -2846,8 +2884,8 @@
 
 .j-tabs-card {
   padding: 8px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   container-type: inline-size;
 }
@@ -2867,6 +2905,13 @@
   font: var(--juice-type-caption);
   color: var(--juice-soft);
 }
+@container (max-width: 16rem) {
+  .j-tabs-bindings .j-tabs-summary {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--juice-space-2);
+  }
+}
 .j-tabs-value {
   font: var(--juice-type-value);
   font-variant-numeric: tabular-nums;
@@ -2876,15 +2921,38 @@
   color: var(--juice-mute);
 }
 .j-tabs-panel {
+  grid-area: 2 / 1;
+  min-width: 0;
   padding: 12px;
   border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   min-height: 92px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   overflow-wrap: anywhere;
   gap: 6px;
+}
+.j-tabs-bindings { gap: var(--juice-space-8); }
+.j-tabs-panel > code {
+  font: var(--juice-type-code);
+  color: var(--juice-soft);
+  white-space: normal;
+}
+/* The three local panels share one grid cell sized by the tallest translation.
+ * Keep the surface still, and animate only the incoming text. */
+.j-tabs-card > .j-tabs-panel[hidden] {
+  display: flex !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+.j-tabs-card > .j-tabs-panel > * {
+  transition: opacity var(--juice-swap), translate var(--juice-swap);
+}
+.j-tabs-card > .j-tabs-panel[hidden] > * {
+  opacity: 0;
+  translate: 0 var(--juice-lift);
+  transition: none;
 }
 
 /* ── 25. AudioWaveTrim (Concentric 20px - 8px = 12px + Machined Handles) */

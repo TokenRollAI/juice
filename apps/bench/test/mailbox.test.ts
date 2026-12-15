@@ -56,6 +56,34 @@ describe('Juice Mail demo', () => {
     expect(mailbox(restored, { type: 'undo' })).toBe(restored);
   });
 
+  it('keeps the desktop reader at the removed row in the filtered list without reading ahead', () => {
+    const reading = run(
+      { type: 'filter', device: 'desktop', patch: { unread: true } },
+      { type: 'open', device: 'desktop', id: 'type' },
+    );
+    const moved = mailbox(reading, { type: 'archive', id: 'type', keepReading: true });
+    expect(moved.desktop.selected).toBe('keys');
+    expect(moved.items.find((row) => row.id === 'keys')?.unread).toBe(true);
+    expect(moved.notice?.letterId).toBe('type');
+    expect(mailbox(moved, { type: 'undo' })).toEqual(reading);
+  });
+
+  it('uses the preceding row at the end and preserves the other preview', () => {
+    const moved = run(
+      { type: 'open', device: 'phone', id: 'print' },
+      { type: 'open', device: 'desktop', id: 'credits' },
+      { type: 'archive', id: 'credits', keepReading: true },
+    );
+    expect(moved.desktop.selected).toBe('dinner');
+    expect(moved.phone.selected).toBe('print');
+    const unstarred = run(
+      { type: 'folder', device: 'desktop', folder: 'Starred' },
+      { type: 'open', device: 'desktop', id: 'dinner' },
+      { type: 'star', id: 'dinner', keepReading: true },
+    );
+    expect(unstarred.desktop.selected).toBe('lisbon');
+  });
+
   it('shares one reply draft and sends it once, even if both views submit', () => {
     const draft = run(
       reply,

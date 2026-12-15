@@ -288,11 +288,16 @@ const TabsPanel = /* @__PURE__ */ defineComponent({
   slots: Object as TabSlots,
   setup(props, { attrs, slots }) {
     const tabs = parent(tabsKey, 'JTabs.Panel');
+    const panel = ref<HTMLElement | null>(null);
+    watch(() => tabs.value.value === props.value, active => {
+      const { id, value } = tabs.value;
+      if (!active && value !== undefined) disclosure.restorePanelFocus(panel.value, disclosure.itemId(id, value) + '-tab');
+    });
     return () => {
       const id = disclosure.itemId(tabs.value.id, props.value);
       const active = tabs.value.value === props.value;
       return h('div', mergeProps(attrs, {
-        role: 'tabpanel', id: id + '-panel', 'aria-labelledby': id + '-tab', tabindex: 0,
+        ref: panel, role: 'tabpanel', id: id + '-panel', 'aria-labelledby': id + '-tab', tabindex: 0,
         hidden: !active, style: active ? undefined : { display: 'none' },
       }), active || (props.keepMounted ?? tabs.value.keepMounted) ? slots.default?.({ active }) : undefined);
     };

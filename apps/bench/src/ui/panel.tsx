@@ -41,13 +41,24 @@ export function Drawer({
     const trigger = document.activeElement;
     const origin = location.hash;
     dialog.showModal();
-    dialog.querySelector('input')?.focus({ preventScroll: true });
     return () => {
       dialog.close();
       if (location.hash !== origin) document.getElementById('main-content')?.focus({ preventScroll: true });
       else if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    if (!present) {
+      // Chromium can keep sending keys to an inert input until the next paint.
+      const focused = dialog.ownerDocument.activeElement;
+      if (focused instanceof HTMLElement && dialog.contains(focused)) focused.blur();
+      return;
+    }
+    // A shortcut can reverse the exit without remounting the drawer.
+    const target = dialog.querySelector<HTMLElement>('.finder input') ?? dialog.querySelector<HTMLElement>('.sheet-head button');
+    target?.focus({ preventScroll: true });
+  }, [present]);
   const offset = active ? (side === 'right' ? '100%' : '-100%') : '0%';
   return (
     <m.dialog
@@ -56,6 +67,7 @@ export function Drawer({
       aria-label={heading}
       data-side={side}
       data-present={present}
+      inert={!present}
       initial={{ x: offset }}
       animate={{ x: '0%' }}
       exit={{ x: offset }}

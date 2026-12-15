@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { JuiceProvider } from '../behaviors.tsx';
 import { Accordion, Tabs } from '../components-composable.tsx';
+import { TabsMorph } from '../components-extended.tsx';
 import { disclosure } from '../core.ts';
 
 function key(target: EventTarget, key: string) {
@@ -25,6 +26,20 @@ function tabList(direction = 'ltr') {
 }
 
 describe('shared disclosure behavior', () => {
+  it('recovers focus after a focused panel unmounts without overriding a deliberate focus move', () => {
+    const focus = vi.fn();
+    const body = {};
+    const root = { activeElement: body, getElementById: (id: string) => id === 'next-tab' ? { focus } : undefined };
+    const panel = { ownerDocument: { body }, getRootNode: () => root, contains: () => false } as unknown as HTMLElement;
+    disclosure.restorePanelFocus(panel, 'next-tab');
+    expect(focus).not.toHaveBeenCalled();
+    disclosure.restorePanelFocus(panel, 'next-tab', true);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    root.activeElement = {};
+    disclosure.restorePanelFocus(panel, 'next-tab', true);
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
   it('never mutates a controlled selection or re-emits a locked or disabled item', () => {
     const change = vi.fn();
     const options = { type: 'single', value: 'one', disabled: false, collapsible: false } as const;
@@ -98,6 +113,19 @@ describe('shared disclosure behavior', () => {
 });
 
 describe('React compound controls', () => {
+  it('renders the workspace with a named list and a measurable, linked panel for each tab', () => {
+    const html = renderToStaticMarkup(<TabsMorph id="workspace" />);
+    expect(html).toContain('aria-label="Service details"');
+    expect(html.match(/role="tabpanel"/g)).toHaveLength(3);
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    for (const value of ['overview', 'bindings', 'logs']) {
+      expect(html).toContain(`aria-controls="workspace-${value}-panel"`);
+      expect(html).toContain(`aria-labelledby="workspace-${value}-tab"`);
+    }
+    expect(html).toContain('SESSION_STORE');
+    expect(html).toContain('POST /api/act');
+  });
+
   it('preserves controlled multi-open state and keeps closed inputs inert with motion off', () => {
     const html = renderToStaticMarkup(
       <JuiceProvider animate={false}>

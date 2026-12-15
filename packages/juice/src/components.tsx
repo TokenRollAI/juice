@@ -13,8 +13,9 @@ import {
   type ReactNode,
 } from 'react';
 import { clsx } from 'clsx';
-import { checkboxMark, startSlideGesture } from './track.ts';
+import { checkboxMark, rovingIndex, startSlideGesture } from './track.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
+import { numberColumns, syncNumber } from './rolling.ts';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import {
@@ -250,7 +251,7 @@ export function SegmentedControl<T extends string = string>({
     defaultValue: defaultValue ?? enabled[0] ?? null,
     onChange: (next) => { if (next !== null) onChange?.(next); },
   });
-  const value = controlledValue === undefined && selection !== null && !enabled.includes(selection)
+  const value = controlledValue === undefined && (selection === null || !enabled.includes(selection))
     ? enabled[0] ?? null : selection;
   const [buttons] = useState(() => new Map<T, HTMLButtonElement>());
   const { animate, rail, pill, ready } = useSegmentedIndicator(buttons, value, spring);
@@ -258,7 +259,6 @@ export function SegmentedControl<T extends string = string>({
   useIsomorphicLayoutEffect(() => {
     currentSelection.current = value;
   });
-  const [focused, setFocused] = useState<T>();
   const tabStop = value !== null && enabled.includes(value) ? value : enabled[0];
   const select = (next: T) => {
     if (next === currentSelection.current || !enabled.includes(next) || buttons.get(next)?.matches(':disabled')) return false;
@@ -267,22 +267,12 @@ export function SegmentedControl<T extends string = string>({
     setValue(next);
     return true;
   };
-  const { onKeyDown } = useRovingFocus({
-    items: enabled,
-    active: focused ?? tabStop ?? ('' as T),
-    onSelect: (next) => {
-      buttons.get(next)?.focus();
-      select(next);
-    },
-    orientation: 'horizontal',
-  });
-
   useJuiceAgentNode(id, 'SegmentedControl', { value }, { select });
 
   return (
     <div {...pressEvents} id={id} role={role} aria-label={ariaLabel} data-juice-segmented="true"
       data-animate={animate ? undefined : 'off'}
-      className={clsx('j-seg', className)} style={style} onKeyDown={onKeyDown}>
+      className={clsx('j-seg', className)} style={style}>
       <span ref={rail} className="j-seg-indicator" aria-hidden="true" style={{visibility:ready ? undefined : 'hidden'}}>
         <span ref={pill} className="j-morph-pill" />
       </span>
@@ -307,7 +297,19 @@ export function SegmentedControl<T extends string = string>({
             data-active={active ? 'true' : undefined}
             data-motion={ready ? 'true' : undefined}
             className="j-seg-btn"
-            onFocus={() => setFocused(opt.value)}
+            onKeyDown={event => {
+              if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+              // Focus moves immediately, even when React batches two arrow keys into one render.
+              const button = event.currentTarget;
+              const rtl = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+                button.ownerDocument.defaultView?.getComputedStyle(button).direction === 'rtl';
+              const index = rovingIndex(event.key, enabled.indexOf(opt.value), enabled.length, 'horizontal', rtl);
+              const next = index === undefined ? undefined : enabled[index];
+              if (next === undefined) return;
+              event.preventDefault();
+              buttons.get(next)?.focus();
+              select(next);
+            }}
             onClick={() => select(opt.value)}
           >
             <span className="j-seg-label">
@@ -506,24 +508,24 @@ export function RollingNumber({
     return decPart !== undefined ? `${withCommas}.${decPart}` : withCommas;
   }, [value, decimals, format]);
 
-  const chars = Array.from(formatted);
-  const point = chars.indexOf('.');
-  const anchor = point < 0 ? chars.length : point;
+  const root = useRef<HTMLSpanElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    syncNumber(root.current, active);
+  }, [active, formatted, format]);
 
   return (
-    <span className={clsx('j-rolling-num', className)} style={style}>
+    <span ref={root} className={clsx('j-rolling-num', className)} style={style}>
       <span className="j-sr-only">{prefix}{formatted}{suffix}</span>
       {prefix && <span aria-hidden="true" style={{ whiteSpace: 'pre' }}>{prefix}</span>}
-      {chars.map((ch, idx) => {
-        const digit = /\d/.test(ch) ? Number(ch) : null;
-        if (digit === null) {
-          return <span aria-hidden="true" key={`sep-${idx}`}>{ch}</span>;
+      {numberColumns(formatted, !!format).map(({ character, digit, key }) => {
+        if (digit === undefined) {
+          return <span aria-hidden="true" key={key}>{character}</span>;
         }
         return (
-          <span aria-hidden="true" key={`col-${anchor - idx}`} className="j-rolling-digit-col">
+          <span aria-hidden="true" key={key} className="j-rolling-digit-col" data-digit={digit}>
             <span
               className="j-rolling-digit-ribbon"
-              style={{ transform: `translateY(-${digit * 10}%)`, transition: active ? undefined : 'none' }}
+              style={{ transform: `translateY(-${digit * 10}%)` }}
             >
               {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                 <span key={n}>{n}</span>
@@ -687,8 +689,8 @@ export function StateButton({
                 <MotionButton
                   type="button"
                   layout={jm.active}
-                  data-motion-press={jm.active && stage !== 'pending' || undefined}
-                  whileTap={jm.active && stage !== 'pending' ? { scale: 0.975, y: 0.5 } : undefined}
+                  {...pressEvents}
+                  data-animate={jm.active ? undefined : 'off'}
                   transition={jm.spring('snappy')}
                   className="j-state-btn"
                   data-state={stage}

@@ -362,9 +362,10 @@ const TextControl = /* @__PURE__ */ defineComponent({
                 size: 'icon-xs',
                 class: 'j-icon-btn j-input-clear',
                 'aria-label': props.clearLabel ?? 'Clear ' + (props.label ?? attrs['aria-label'] ?? 'input'),
+                onMousedown: (event: MouseEvent) => event.preventDefault(),
                 onClick: () => {
                   value.value = '';
-                  focus();
+                  focus({ preventScroll: true });
                 },
               },
               () => icon([h('path', { d: 'M6 6l12 12M6 18 18 6' })], 16),

@@ -1131,12 +1131,8 @@ type RovingButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { 'data-rovin
 
 function RovingButton({ tabIndex, ...props }: RovingButtonProps) {
   const roving = useContext(RovingButtonsContext);
-  const jm = useJuiceMotion();
-  return <jm.adapter.button type="button" {...props} data-motion-press="true"
-    initial={false} animate={{ scale: 1 }} whileTap={jm.active && !props.disabled ? { scale: 0.97 } : undefined}
-    transition={jm.spring('snappy')} transformTemplate={(_: unknown, transform: string) =>
-      [props.style?.transform, transform === 'none' ? '' : transform].filter(Boolean).join(' ') || 'none'}
-    style={{ ...props.style, transitionProperty: 'background-color, color, box-shadow' }}
+  const { active } = useJuiceMotion();
+  return <button type="button" {...pressEvents} {...props} data-animate={active ? undefined : 'off'}
     tabIndex={roving ? -1 : tabIndex} data-roving-button={roving ? '' : undefined} />;
 }
 

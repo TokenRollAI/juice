@@ -1,6 +1,6 @@
 {
   "name": "juice-monorepo",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Juice — Tactile, behavior-driven React & Vue 3 UI blocks, micro-interactions, and procedural sound for modern products and AI agents.",
   "private": true,
   "type": "module",
@@ -22,6 +22,7 @@
     "test": "vitest run",
     "check:examples": "node scripts/check-examples.mjs",
     "check:mail": "node apps/bench/scripts/check-mail.mjs",
+    "check:interactions": "node apps/bench/scripts/check-interactions.mjs",
     "check:adoption": "node scripts/check-adoption.mjs"
   },
   "devDependencies": {

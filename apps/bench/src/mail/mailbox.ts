@@ -145,7 +145,7 @@ export const notices = {
   restore: 'Moved to inbox',
   archive: 'Message archived',
 } as const;
-export type Mailbox = Snapshot & { notice?: { kind: keyof typeof notices; before: Snapshot } };
+export type Mailbox = Snapshot & { notice?: { kind: keyof typeof notices; before: Snapshot; letterId?: string } };
 export function initialMailbox(accent: Accent = 'juice'): Mailbox {
   return {
     items: samples,
@@ -191,6 +191,13 @@ export function visibleMail(items: Letter[], view: View) {
   );
 }
 
+// A row disappears from a filtered list at its current index. Prefer its
+// successor, or the preceding row when the last visible message leaves.
+export function adjacentMail(rows: Letter[], id: string) {
+  const i = rows.findIndex((row) => row.id === id);
+  return i < 0 ? undefined : (rows[i + 1] ?? rows[i - 1])?.id;
+}
+
 export type MailAction =
   | { type: 'look'; patch: Partial<Look> }
   | { type: 'folder'; device: Device; folder: Folder }
@@ -199,7 +206,9 @@ export type MailAction =
   | { type: 'compose'; device: Device; reply?: string }
   | { type: 'back'; device: Device }
   | { type: 'edit'; id: string; patch: Partial<DraftFields> }
-  | { type: 'star' | 'mark' | 'archive' | 'send' | 'discard'; id: string }
+  | { type: 'star' | 'archive'; id: string; keepReading?: boolean }
+  | { type: 'mark'; id: string }
+  | { type: 'send' | 'discard'; id: string }
   | { type: 'reset'; accent?: Accent }
   | { type: 'undo' | 'dismiss' };
 
@@ -208,6 +217,10 @@ export function mailbox(state: Mailbox, action: MailAction): Mailbox {
   const { items } = state;
   const current = 'id' in action ? items.find((m) => m.id === action.id) : undefined;
   const update = (m: Letter) => items.map((item) => (item.id === m.id ? m : item));
+  const removeSelection = (v: View, id: string, keepReading?: boolean) => {
+    if (v.selected !== id) return v;
+    return { ...v, selected: keepReading ? adjacentMail(visibleMail(items, v), id) : undefined };
+  };
   const move = (device: Device, view: View, data = items): Mailbox => {
     const other = state[device === 'phone' ? 'desktop' : 'phone'];
     // Untouched compose windows are ephemeral. Keep a draft open on the other device.
@@ -285,25 +298,26 @@ export function mailbox(state: Mailbox, action: MailAction): Mailbox {
     case 'archive': {
       if (!current || (current.folder !== 'Inbox' && current.folder !== 'Archive')) return state;
       const restore = current.folder === 'Archive';
-      const close = (v: View) => (v.selected === current.id ? { ...v, selected: undefined } : v);
+      const phone = removeSelection(state.phone, current.id);
+      const movedOut = state.desktop.folder === 'Inbox' || state.desktop.folder === 'Archive';
       return {
         ...before,
         items: update({ ...current, folder: restore ? 'Inbox' : 'Archive' }),
-        phone: close(state.phone),
-        desktop: close(state.desktop),
-        notice: { kind: restore ? 'restore' : 'archive', before: { ...before, phone: close(state.phone) } },
+        phone,
+        desktop: movedOut ? removeSelection(state.desktop, current.id, action.keepReading) : state.desktop,
+        notice: { kind: restore ? 'restore' : 'archive', before: { ...before, phone }, letterId: current.id },
       };
     }
     case 'mark':
     case 'star': {
       if (!current || current.folder === 'Drafts') return state;
       if (action.type === 'mark') return { ...before, items: update({ ...current, unread: !current.unread }) };
-      const unpin = (v: View) =>
-        current.starred && v.folder === 'Starred' && v.selected === current.id ? { ...v, selected: undefined } : v;
+      const unpin = (v: View, keepReading?: boolean) =>
+        current.starred && v.folder === 'Starred' ? removeSelection(v, current.id, keepReading) : v;
       return {
         ...before,
         phone: unpin(state.phone),
-        desktop: unpin(state.desktop),
+        desktop: unpin(state.desktop, action.keepReading),
         items: update({ ...current, starred: !current.starred }),
       };
     }

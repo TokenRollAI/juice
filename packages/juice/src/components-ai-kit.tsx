@@ -42,7 +42,7 @@ import {
   useJuicePress,
 } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
-import { useJuiceSpring } from './motion.tsx';
+import { pressEvents } from './press.ts';
 
 // ---------------------------------------------------------------------------
 // Issue #23 — ChatContainer & ScrollToBottomButton
@@ -453,14 +453,12 @@ export const MessageAction = forwardRef<HTMLButtonElement, MessageActionProps>(f
   const jm = useJuiceMotion();
 
   return (
-    <jm.adapter.button
+    <button
+      {...pressEvents}
       {...rest}
       ref={ref}
       type={type}
-      data-motion-press="true"
-      whileTap={jm.active && !disabled ? { scale: 0.93 } : undefined}
-      transition={jm.spring('snappy')}
-      style={{ transform: 'none', transitionProperty: 'color, background-color, box-shadow', ...rest.style }}
+      data-animate={jm.active ? undefined : 'off'}
       disabled={disabled}
       aria-label={label}
       title={label}
@@ -473,7 +471,7 @@ export const MessageAction = forwardRef<HTMLButtonElement, MessageActionProps>(f
       }}
     >
       {active === undefined ? children : <StateIcon state={String(active)}>{children}</StateIcon>}
-    </jm.adapter.button>
+    </button>
   );
 });
 
@@ -1032,14 +1030,12 @@ export const PromptSuggestion = forwardRef<HTMLButtonElement, PromptSuggestionPr
         : children;
 
     return (
-      <jm.adapter.button
+      <button
+        {...pressEvents}
         {...rest}
         ref={ref}
         type={type}
-        data-motion-press="true"
-        whileTap={jm.active && !disabled ? { scale: 0.93 } : undefined}
-        transition={jm.spring('snappy')}
-        style={{ transform: 'none', transitionProperty: 'color, background-color, box-shadow', ...rest.style }}
+        data-animate={jm.active ? undefined : 'off'}
         disabled={disabled}
         data-variant={variant}
         className={clsx(
@@ -1063,7 +1059,7 @@ export const PromptSuggestion = forwardRef<HTMLButtonElement, PromptSuggestionPr
             <span className="j-prompt-suggestion-desc">{description}</span>
           )}
         </span>
-      </jm.adapter.button>
+      </button>
     );
   },
 );
@@ -1142,9 +1138,8 @@ export const CodeBlockHeader = forwardRef<HTMLDivElement, CodeBlockHeaderProps>(
         <div className="j-code-block-actions">
           {actions}
           {code !== undefined && (
-            <jm.adapter.button type="button" className="j-code-copy-btn" aria-label={label}
-              data-copied={result === 'copied' || undefined} onClick={handleCopy} data-motion-press="true"
-              whileTap={jm.active ? { scale: 0.93 } : undefined} transition={jm.spring('snappy')}>
+            <button type="button" {...pressEvents} className="j-code-copy-btn" aria-label={label}
+              data-copied={result === 'copied' || undefined} onClick={handleCopy} data-animate={jm.active ? undefined : 'off'}>
               <StateIcon state={result ?? 'copy'}>
                 {result === 'copied' ? <Check size={12} /> : result === 'error' ? <AlertCircle size={12} /> : <Copy size={12} />}
               </StateIcon>
@@ -1153,7 +1148,7 @@ export const CodeBlockHeader = forwardRef<HTMLDivElement, CodeBlockHeaderProps>(
                   <span key={text} style={{ gridArea: '1 / 1', visibility: text === label ? 'visible' : 'hidden' }}>{text}</span>)}
               </span>
               <span className="j-sr-only" role="status">{result ? label : ''}</span>
-            </jm.adapter.button>
+            </button>
           )}
         </div>
       </div>
@@ -1228,24 +1223,9 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
   const chipClass = clsx('j-source-chip', className);
   const resolvedRel = rel ?? (target === '_blank' ? 'noopener noreferrer' : undefined);
 
-  const node = useRef<HTMLAnchorElement>(null);
   const active = useJuiceMotionEnabled();
-  const { contact, pressProps } = useJuicePress();
-  const spring = useJuiceSpring(active && contact ? 0.93 : 1, 'bouncy');
-  useIsomorphicLayoutEffect(() => {
-    const chip = node.current;
-    if (!chip) return;
-    const originalScale = chip.style.scale;
-    const draw = (scale: number) => { chip.style.scale = scale === 1 ? originalScale : String(scale); };
-    draw(spring.get());
-    const unsubscribe = spring.on('change', draw);
-    return () => { unsubscribe(); chip.style.scale = originalScale; };
-  }, [spring, asChild, children]);
-
-  const chipProps = {
-    ...rest, href, target, rel: resolvedRel, className: chipClass,
-    'data-motion-press': contact || undefined,
-  };
+  const { pressProps } = useJuicePress();
+  const chipProps = { ...rest, href, target, rel: resolvedRel, className: chipClass, 'data-animate': active ? undefined : 'off' };
   const element = asChild && isValidElement(children)
     ? renderSlottedElement<HTMLAnchorElement>(children, chipProps, ref, { asChild: true })
     : <a {...chipProps} ref={ref}>
@@ -1258,7 +1238,7 @@ export const SourceChip = forwardRef<HTMLAnchorElement, SourceChipProps>(functio
       {children}
       {meta != null && <span className="j-source-chip-meta">{meta}</span>}
     </a>;
-  return renderSlottedElement(element as ReactElement, pressProps, node, { asChild: true });
+  return renderSlottedElement(element as ReactElement, pressProps, undefined, { asChild: true });
 });
 
 export type SourceListProps = HTMLAttributes<HTMLDivElement>;

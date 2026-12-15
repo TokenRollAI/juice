@@ -99,6 +99,13 @@ function Shell() {
         return;
       }
       if (event.repeat) return;
+      // Native dialog cancellation can arrive a frame after Escape. Retire
+      // search now so an immediate Enter cannot activate the old selection.
+      if (panel === 'search' && event.key === 'Escape') {
+        event.preventDefault();
+        open(null);
+        return;
+      }
       const backFromMenu = event.key === 'Tab' && event.shiftKey && event.target === navigation.current?.firstElementChild;
       if (menu && (event.key === 'Escape' || backFromMenu)) {
         event.preventDefault();
@@ -106,7 +113,7 @@ function Shell() {
         menuButton.current?.focus();
         return;
       }
-      if (document.querySelector('[aria-modal=true],dialog[open]') && !panel) return;
+      if (!panel && document.querySelector('[aria-modal=true], dialog[open]:not(.drawer[data-present="false"])')) return;
       const target = event.target;
       const editable =
         target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select'));

@@ -767,6 +767,15 @@
   border-radius: 50%;
   background: var(--juice-on-control-active);
 }
+.j-radio-card:has(> input[type="radio"]) .j-radio-dot-inner {
+  opacity: 0;
+  scale: .45;
+  transition: opacity var(--juice-fade), scale var(--juice-rebound);
+}
+.j-radio-card:has(> input[type="radio"]:checked) .j-radio-dot-inner {
+  opacity: 1;
+  scale: 1;
+}
 /* Native-input RadioCards (checked via :has) — outranks the component's injected fallback. */
 .j-radio-card:has(> input[type="radio"]:checked) {
   background: var(--fill-slab);
@@ -1341,9 +1350,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 0 6px;
-  margin-top: -8px;
+  /* Expand into the surrounding padding without pushing the title down. */
+  min-height: var(--juice-compact-height);
+  margin-block: calc(-.5 * var(--juice-compact-height)) calc(6px - .5 * var(--juice-compact-height));
   cursor: grab;
+  user-select: none;
   touch-action: none;
 }
 .j-sheet-handle:active {
@@ -1354,6 +1365,15 @@
   height: 4px;
   border-radius: 999px;
   background: var(--juice-w20);
+  transition: background-color var(--juice-fade), scale var(--juice-rebound);
+}
+@media (hover: hover) {
+  .j-sheet-handle:hover .j-sheet-handle-bar { background-color: var(--juice-faint); }
+}
+.j-sheet-handle:active .j-sheet-handle-bar {
+  background-color: var(--juice-mute);
+  scale: var(--juice-press-scale);
+  transition: background-color var(--juice-press), scale var(--juice-press);
 }
 .j-sheet-body {
   min-height: 0;

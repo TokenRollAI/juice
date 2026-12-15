@@ -3,6 +3,7 @@ export * from './bridge.ts';
 export { observeContentHeight } from './auto-height.ts';
 export { attachSegmentIndicator, checkboxMark, rovingIndex, startScrubGesture, startSlideGesture } from './track.ts';
 export { handleJuicePress } from './press.ts';
+export { numberColumns, syncNumber } from './rolling.ts';
 export * from './inbox.ts';
 export * as swipe from './swipe.ts';
 export * as toastQueue from './toast-queue.ts';

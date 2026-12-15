@@ -21,7 +21,8 @@ html:has(.drawer[open]) {
 }
 .drawer::backdrop {
   background: rgb(15 15 14 / 0.19);
-  animation: shade 0.26s ease;
+  opacity: 1;
+  transition: opacity var(--juice-travel);
 }
 
 .drawer[data-side='left'] {
@@ -30,13 +31,10 @@ html:has(.drawer[open]) {
 }
 .drawer[data-present='false']::backdrop {
   opacity: 0;
-  animation: none;
-  transition: opacity 0.2s;
+  transition: opacity var(--juice-swap);
 }
-@keyframes shade {
-  from {
-    opacity: 0;
-  }
+@starting-style {
+  .drawer[open]::backdrop { opacity: 0; }
 }
 .sheet-head {
   padding: 18px 20px 18px 28px;
@@ -171,6 +169,17 @@ html:has(.drawer[open]) {
 }
 #choices [role='option'][aria-selected='true'] {
   background: var(--well);
+}
+#choices [role='option'] > svg {
+  flex: none;
+  color: var(--muted);
+  opacity: .55;
+  transition: opacity var(--juice-fade), color var(--juice-fade), translate var(--juice-travel);
+}
+#choices [role='option'][aria-selected='true'] > svg {
+  color: var(--juice-signal-ink);
+  opacity: 1;
+  translate: 3px 0;
 }
 #choices small {
   color: var(--muted);

@@ -26,11 +26,14 @@ export function accordionState(
   return { expanded, locked, disabled, toggle };
 }
 
-export function restorePanelFocus(panel: HTMLElement | null) {
+export function restorePanelFocus(panel: HTMLElement | null, nextTab?: string, heldFocus = false) {
   if (!panel) return;
   const root = panel.getRootNode() as Document | ShadowRoot;
-  if (panel.contains(root.activeElement)) {
-    const trigger = panel.getAttribute('aria-labelledby');
+  const active = root.activeElement;
+  // React can already have unmounted a focused input when the layout effect runs.
+  // An explicit move to another control always wins over this fallback.
+  if (panel.contains(active) || (heldFocus && (!active || active === panel.ownerDocument.body))) {
+    const trigger = nextTab ?? panel.getAttribute('aria-labelledby');
     if (trigger) root.getElementById(trigger)?.focus({ preventScroll: true });
   }
 }

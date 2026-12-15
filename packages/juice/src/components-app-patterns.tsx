@@ -558,28 +558,20 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
         <h4 ref={heading} id={fieldId} tabIndex={-1}>{complete && <CircleCheck />}{questions[step]}</h4>
         {step === 0 && <div className="j-app-choices" role="radiogroup" aria-labelledby={fieldId}>
           {intakeAreas.map((option, i) => (
-            <jm.adapter.div key={option} tabIndex={-1} initial={false}
-              animate={{ scale: jm.active && area === option ? 1.01 : 1 }}
-              whileTap={jm.active ? { scale: 0.98 } : undefined} transition={jm.spring('tactile')}>
-              <label data-selected={area === option}>
-                <input type="radio" name={fieldId} value={option} checked={area === option}
-                  onChange={() => chooseArea(option)} aria-keyshortcuts={String(i + 1)} />
-                <i aria-hidden="true" /><span>{option}</span><Kbd aria-hidden="true">{i + 1}</Kbd>
-              </label>
-            </jm.adapter.div>
+            <label key={option} data-juice-pressable="" data-selected={area === option}>
+              <input type="radio" name={fieldId} value={option} checked={area === option}
+                onChange={() => chooseArea(option)} aria-keyshortcuts={String(i + 1)} />
+              <i aria-hidden="true" /><span>{option}</span><Kbd aria-hidden="true">{i + 1}</Kbd>
+            </label>
           ))}
         </div>}
         {step === 1 && <div className="j-app-checks" role="group" aria-labelledby={fieldId}>
           <p>Select all that apply.</p>
           {intakeChecks.map(option => (
-            <jm.adapter.div key={option} tabIndex={-1} initial={false}
-              animate={{ scale: jm.active && checks.includes(option) ? 1.01 : 1 }}
-              whileTap={jm.active ? { scale: 0.96 } : undefined} transition={jm.spring('tactile')}>
-              <label data-selected={checks.includes(option)}>
-                <input type="checkbox" checked={checks.includes(option)} onChange={() => toggleCheck(option)} />
-                {checks.includes(option) ? <Check /> : <Plus />}{option}
-              </label>
-            </jm.adapter.div>
+            <label key={option} data-juice-pressable="" data-selected={checks.includes(option)}>
+              <input type="checkbox" checked={checks.includes(option)} onChange={() => toggleCheck(option)} />
+              {checks.includes(option) ? <Check /> : <Plus />}<span>{option}</span>
+            </label>
           ))}
         </div>}
         {step === 2 && <Rating ariaLabel="Release confidence" value={confidence} onValueChange={rate} labels={confidenceWords} />}
@@ -673,7 +665,7 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
   useJuiceAgentNode(id, 'InputButtonGroupKit', { ...preset, format, copied: result?.ok ? result.target : null }, {
     setHost, setAmount, setCurrency, setEnvironment, setFormat: chooseFormat, copyUrl: () => copy('url'), copyPreset: () => copy('preset'),
   });
-  return <section id={id} className="j-slab j-app-card">
+  return <section id={id} className="j-slab j-app-card" data-animate={jm.active ? undefined : 'off'}>
     <header className="j-app-head"><h3>Endpoint preset</h3>
       <ButtonGroup aria-label="Environment">{(['Test', 'Live'] as const).map(env =>
         <PressButton type="button" key={env} onClick={() => setEnvironment(env)} aria-pressed={environment === env}>{env}</PressButton>)}</ButtonGroup>
@@ -694,10 +686,9 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
         <InputGroupAddon>{currencySigns[currency]}</InputGroupAddon>
         <InputGroupInput id={fieldId + '-amount'} inputMode={currency === 'JPY' ? 'numeric' : 'decimal'} value={amount}
           aria-invalid={!!amount && !validAmount} onChange={e => setAmount(e.target.value)} aria-describedby={fieldId + '-status'} />
-        <InputGroupAddon><jm.adapter.span style={{ display: 'inline-flex' }} tabIndex={-1}
-          whileTap={jm.active ? { scale: 0.95 } : undefined} transition={jm.spring('snappy')}>
+        <InputGroupAddon><span style={{ display: 'inline-flex' }}>
           <select aria-label="Budget currency" value={currency} onChange={e => setCurrency(e.target.value as EndpointPreset['currency'])}>
-          {Object.keys(currencySigns).map(code => <option key={code}>{code}</option>)}</select></jm.adapter.span></InputGroupAddon>
+          {Object.keys(currencySigns).map(code => <option key={code}>{code}</option>)}</select></span></InputGroupAddon>
       </InputGroup>
     </div>
     <div className="j-app-preset-foot">

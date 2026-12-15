@@ -56,9 +56,9 @@ item('juice-tokens', 'registry:style', 'Juice tokens and Tailwind v4 theme bridg
   file('juice-tailwind.css', 'registry:style', '@layer theme, base, components, utilities;\n@import "./styles/tokens.css" layer(theme);\n@import "./styles/bridge.css" layer(theme);\n@import "./styles/base.css" layer(components);'),
 ]);
 
-const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'press.ts', 'react-compat.ts'];
+const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'segmented-motion.ts', 'press.ts', 'react-compat.ts'];
 // Emit a feature's framework-neutral logic only when the chosen component uses it.
-const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'segmented-motion']);
+const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'rolling']);
 const internalPaths = new Set([
   ...internal.map(name => './' + name),
   ...Array.from(localLogic, name => './' + name + '.ts'),
@@ -69,8 +69,9 @@ const localTargets = new Map([
   ['./components-composable.tsx', './dialog'],
 ]);
 
-function moduleTarget(path) {
+function moduleTarget(path, symbol) {
   if (!path.startsWith('.')) return path;
+  if (path === './components-composable.tsx' && symbol === 'Tabs') return './tabs';
   if (internalPaths.has(path)) return path.replace('./', './internal/').replace(/\.tsx?$/, '');
   if (localTargets.has(path)) return localTargets.get(path);
   throw new Error(`Missing registry import target for ${path}`);
@@ -113,7 +114,7 @@ function extractComponent(sourceName, roots, output) {
       if (decl.getSourceFile() !== source) continue;
       if (ts.isImportSpecifier(decl)) {
         const clause = decl.parent.parent;
-        const path = moduleTarget(clause.parent.moduleSpecifier.text);
+        const path = moduleTarget(clause.parent.moduleSpecifier.text, (decl.propertyName ?? decl.name).text);
         addImport(path, (clause.isTypeOnly ? 'type ' : '') + decl.getText(source));
         continue;
       }
@@ -149,7 +150,7 @@ function extractComponent(sourceName, roots, output) {
 }
 
 const registryModule = new Map([
-  ['./primitives', 'juice-primitives'], ['./button', 'button'], ['./dialog', 'dialog'],
+  ['./primitives', 'juice-primitives'], ['./button', 'button'], ['./dialog', 'dialog'], ['./tabs', 'tabs'],
 ]);
 function component(name, source, symbols, css, { output = name, style = name, title = symbols[0] } = {}) {
   const { code, paths } = extractComponent(source, symbols, output);
@@ -175,6 +176,7 @@ component('juice-primitives', mainSource, baseSymbols, undefined, { output: 'pri
 component('button', 'button.tsx', ['Button','IconButton'], section(foundation, 'Standard Button Primitive', 'Standard Form Fields'));
 component('text-field', forms, ['TextField'], section(foundation, 'Standard Form Fields', 'Radio & Choice Cards'));
 component('dialog', 'components-composable.tsx', ['Dialog', 'Sheet'], section(foundation, 'Composable Overlays', 'Portalled Select'));
+component('tabs', 'components-composable.tsx', ['Tabs']);
 
 item('switch', 'registry:component', 'Switch', [
   file('switch.tsx', 'registry:component', '"use client";\nexport { Switch } from "./primitives";'),

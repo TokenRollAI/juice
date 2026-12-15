@@ -44,8 +44,10 @@ it('retargets the actual indicator in local coordinates and discards old geometr
   const pill = { style: { width: '', height: '', transform: '' } };
   const day = { offsetLeft: 4, offsetTop: 4, offsetWidth: 92, offsetHeight: 34 };
   const month = { offsetLeft: 196, offsetTop: 4, offsetWidth: 110, offsetHeight: 34 };
+  const week = { offsetLeft: 101, offsetTop: 4, offsetWidth: 91, offsetHeight: 34 };
   const controls = new Map([
     ['day', day],
+    ['week', week],
     ['month', month],
   ]);
   const ready: boolean[] = [];
@@ -63,6 +65,24 @@ it('retargets the actual indicator in local coordinates and discards old geometr
     expect(y! + parseFloat(pill.style.height)).toBeLessThanOrEqual(lane.clientHeight);
   }
   track.sync('month', true);
+  // Switch to Week when the pill is crossing it at speed on the way to Day.
+  // It should settle there without overshooting or reversing a second time.
+  track.sync('day', true);
+  for (let step = 0; step < 6; step++) {
+    now += 16;
+    frame?.(now);
+  }
+  const distance = () => Math.abs(Number(pill.style.transform.match(/-?[\d.]+/)![0]) - week.offsetLeft);
+  let remaining = distance();
+  expect(remaining).toBeLessThan(4);
+  track.sync('week', true);
+  for (let step = 0; step < 40; step++) {
+    now += 16;
+    frame?.(now);
+    expect(distance()).toBeLessThanOrEqual(remaining);
+    remaining = distance();
+  }
+  expect(remaining).toBe(0);
   for (let n = 0; n < 64; n++) {
     if (n % 5 === 0) track.sync(n % 10 === 0 ? 'day' : 'month', true);
     now += 16;

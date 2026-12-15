@@ -1,7 +1,7 @@
-import { computed, defineComponent, h, ref, type PropType, type SlotsType } from 'vue';
+import { computed, defineComponent, h, ref, watch, type PropType, type SlotsType } from 'vue';
 import { pressEvents, useJuice, useJuiceAgentNode, useJuiceMotion, useModel } from './runtime.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
-import { rovingIndex } from './internal/core.ts';
+import { numberColumns, rovingIndex, syncNumber } from './internal/core.ts';
 
 export const JKbd = /* @__PURE__ */ defineComponent({
   name: 'JKbd',
@@ -160,24 +160,13 @@ export const JRollingNumber = /* @__PURE__ */ defineComponent({
       const fixed = Number.isFinite(props.value) ? props.value.toFixed(decimals) : '0';
       return fixed.replace(/^-?\d+/, value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
     });
-    const columns = computed(() => {
-      const text = formatted.value;
-      // Custom formats can use different decimal marks. Keep those keyed from the right.
-      const decimal = props.format ? -1 : text.indexOf('.');
-      const whole = decimal === -1 ? text : text.slice(0, decimal);
-      let integerPlace = whole.match(/\d/g)?.length ?? 0;
-      let fractionalPlace = 0;
-      return Array.from(text, (character, index) => {
-        if (!/\d/.test(character)) return { character, key: `sep-${index}` };
-        const key = decimal === -1 || index < decimal
-          ? `whole-${--integerPlace}`
-          : `fraction-${++fractionalPlace}`;
-        return { character, key, digit: Number(character) };
-      });
-    });
+    const columns = computed(() => numberColumns(formatted.value, !!props.format));
+    const root = ref<HTMLSpanElement | null>(null);
+    const { active } = useJuiceMotion();
+    watch([root, columns, active], () => syncNumber(root.value, active.value), { flush: 'post' });
 
     return () => h('span', {
-      class: 'j-rolling-num',
+      ref: root, class: 'j-rolling-num',
       role: 'img',
       'aria-label': `${props.prefix}${formatted.value}${props.suffix}`,
     }, [
@@ -185,7 +174,7 @@ export const JRollingNumber = /* @__PURE__ */ defineComponent({
       ...columns.value.map(({ character, key, digit }) => {
         if (digit === undefined) return h('span', { key, 'aria-hidden': 'true' }, character);
         return h('span', {
-          key, class: 'j-rolling-digit-col', 'aria-hidden': 'true',
+          key, class: 'j-rolling-digit-col', 'aria-hidden': 'true', 'data-digit': digit,
         }, [h('span', {
           class: 'j-rolling-digit-ribbon',
           style: { transform: `translateY(-${digit * 10}%)` },
