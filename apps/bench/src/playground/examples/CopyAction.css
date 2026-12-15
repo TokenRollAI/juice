@@ -29,6 +29,19 @@
 .s-copy {
   gap: 10px;
 }
+.s-copy > span {
+  transform-origin: 8px center;
+}
+.s-copy-caption {
+  display: inline-grid;
+  place-items: center;
+}
+.s-copy-caption > span {
+  grid-area: 1 / 1;
+}
+.s-copy-caption > span:first-child {
+  visibility: hidden;
+}
 .s-copy:is(:hover, :focus-visible) {
   background-color: color-mix(in oklab, var(--juice-ink) 90%, var(--juice-card));
 }

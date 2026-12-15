@@ -224,8 +224,7 @@ p {
 @media (prefers-reduced-motion: no-preference) {
   .enter,
   .site-comp-article,
-  .site-docs-article,
-  .home {
+  .site-docs-article {
     /* Leave the page's scroll anchor at its final coordinates from frame one. */
     animation: site-enter var(--juice-swap);
   }

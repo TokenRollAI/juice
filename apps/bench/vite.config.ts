@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { Features } from 'lightningcss';
 import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import vue from '@vitejs/plugin-vue';
@@ -21,6 +22,9 @@ const sourceAliases: Record<string, string> = {
 };
 
 export default defineConfig(({ command }) => ({
+  // Keep min/max-width queries readable by embedded browsers that don't
+  // understand range syntax, without rewriting unrelated selectors like :dir.
+  css: { lightningcss: { include: Features.MediaRangeSyntax } },
   plugins: [
     react(),
     vue(),

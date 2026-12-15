@@ -1,0 +1,76 @@
+/* The graphic is the pivot of the press. Swapping text must not move it,
+   including when a spinner temporarily takes its place. */
+.copy-action .j-btn-content {
+  transform-origin: 8px center;
+}
+.copy-action:dir(rtl) .j-btn-content {
+  transform-origin: calc(100% - 8px) center;
+}
+.copy-symbol,
+.copy-caption {
+  display: inline-grid;
+  place-items: center;
+}
+.copy-caption {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: clip;
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+}
+.copy-symbol > *,
+.copy-caption > span {
+  grid-area: 1 / 1;
+}
+.copy-symbol > svg {
+  opacity: 0;
+  scale: 0.84;
+  transition:
+    opacity 125ms ease-in-out,
+    scale var(--juice-rebound);
+}
+/* Hide the idle glyph during the write too. Otherwise the leading slot
+   fades it back in behind the check as the spinner fades out. */
+.copy-action[data-state='idle'] .lucide-copy,
+.copy-action[data-state='copied'] .lucide-check,
+.copy-action[data-state='failed'] .lucide-x {
+  opacity: 1;
+  scale: 1;
+}
+.copy-symbol .lucide-check path {
+  stroke-dasharray: 24;
+  /* Lucide's check starts at the upper right. Draw from the short arm. */
+  stroke-dashoffset: -24;
+  transition: stroke-dashoffset 120ms var(--juice-out);
+}
+.copy-action[data-state='copied'] .lucide-check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 210ms cubic-bezier(0.35, 0.7, 0.2, 1);
+}
+/* Travel together through one clipped line. Each result is adjacent to
+   the idle label, so a rejected write never scrolls past “Copied”. */
+.copy-caption > span {
+  translate: 0 var(--copy-shift, 0%);
+  visibility: hidden;
+  transition:
+    translate 210ms cubic-bezier(0.23, 0.74, 0.24, 1),
+    visibility 0s 210ms;
+}
+.copy-caption > [data-visible='true'] {
+  visibility: visible;
+  transition-delay: 0s;
+}
+.copy-caption > span:nth-child(2) {
+  translate: 0 calc(110% + var(--copy-shift, 0%));
+}
+.copy-caption > span:nth-child(3) {
+  translate: 0 calc(-110% + var(--copy-shift, 0%));
+}
+.copy-action[data-state='copied'] .copy-caption {
+  --copy-shift: -110%;
+}
+.copy-action[data-state='failed'] .copy-caption {
+  --copy-shift: 110%;
+}
+.copy-action[data-animate='off'] :is(.copy-symbol svg, .copy-symbol path, .copy-caption > span) {
+  transition: none;
+}

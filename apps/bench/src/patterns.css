@@ -564,7 +564,7 @@
     width: 40px;
     padding: 0;
   }
-  .pattern-tools .clip .j-btn-content > .j-swap:last-child {
+  .pattern-tools .clip .j-btn-content > .copy-caption {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -687,6 +687,19 @@
   .pattern-example .site-comp-code-toolbar {
     padding-inline: 6px;
     gap: 3px;
+  }
+  .pattern-example .site-copy-btn {
+    padding-inline: 6px;
+  }
+  .pattern-code-jump {
+    padding-inline: 6px;
+    gap: 4px;
+    min-width: 0;
+  }
+  .pattern-code-jump .site-comp-code-file {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pattern-example .site-code-line {
     padding-inline-end: 11px;

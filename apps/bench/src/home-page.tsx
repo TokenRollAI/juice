@@ -28,20 +28,19 @@ export function HomePage({
   const spring = springFor(tuning);
   const { mode, speed } = tuning;
   const tuned = mode !== initialTuning.mode || speed !== initialTuning.speed;
-  const label = presets[mode]!.name + ' · ' + speed.toFixed(2) + '×';
+  const speedLabel = speed === initialTuning.speed ? '' : ' · ' + speed.toFixed(2) + '×';
   return (
     <div className="page home">
-      <div className="hero">
+      <div className="hero juice-root" data-theme="dark">
         <div className="intro">
           <h1>
-            UI that feels
-            <br />
+            <span>UI that feels</span>{' '}
             <em>alive.</em>
           </h1>
           <p>
             Tactile components for React and Vue.
             <br />
-            Tune the motion, then try{' '}
+            Try them in{' '}
             <a
               className="mail-link"
               href="#mail"
@@ -65,7 +64,7 @@ export function HomePage({
             <CopyAction className="secondary" label="Copy for AI" text={prompt} onDenied={() => open('ai')} />
           </div>
         </div>
-        <Instrument tuning={tuning} setTuning={onTune} reduced={!jm.active} />
+        <Instrument tuning={tuning} accent={accent} setTuning={onTune} reduced={!jm.active} />
       </div>
       <MailShowcase tuning={tuning} accent={accent} />
       <InteractionGrid
@@ -77,14 +76,14 @@ export function HomePage({
               <m.button
                 className="tuned"
                 title="Reset motion"
-                aria-label={label + ', reset motion'}
+                aria-label={presets[mode]!.name + speedLabel + ', reset motion'}
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 3 }}
                 transition={{ duration: jm.active ? 0.16 : 0 }}
                 onClick={() => onTune(initialTuning)}
               >
-                <JuiceSwap state={String(mode)}>{presets[mode]!.name}</JuiceSwap> · {speed.toFixed(2)}× <X size={13} />
+                <JuiceSwap state={String(mode)}>{presets[mode]!.name}</JuiceSwap>{speedLabel} <X size={13} />
               </m.button>
             )}
           </AnimatePresence>

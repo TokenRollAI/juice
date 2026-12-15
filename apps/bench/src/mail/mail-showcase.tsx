@@ -296,6 +296,7 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
           <CopyAction
             className="mail-copy"
             label="Copy app prompt"
+            successLabel="Prompt copied"
             text={prompt}
             buttonRef={copyButton}
             onCopied={() => setManual(false)}

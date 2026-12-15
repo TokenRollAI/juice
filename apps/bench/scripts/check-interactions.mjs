@@ -5,10 +5,90 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 
+function wavePixels(field) {
+  return field.evaluate(source => {
+    const sample = document.createElement('canvas');
+    sample.width = 64;
+    sample.height = 36;
+    const ctx = sample.getContext('2d');
+    ctx.drawImage(source, 0, 0, sample.width, sample.height);
+    return sample.toDataURL();
+  });
+}
+
+async function waveMoving(field) {
+  const before = await wavePixels(field);
+  await field.evaluate(async () => {
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+  });
+  return before !== await wavePixels(field);
+}
+
+async function checkMobileWave(browser, origin) {
+  const page = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+    viewport: { width: 320, height: 568 },
+    reducedMotion: 'no-preference',
+  });
+  page.setDefaultTimeout(7000);
+  try {
+    // Exercise the bundled fallback in a WebView without small viewport units.
+    await page.route('**/*.css', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replaceAll('svh', 'unsupportedvh') });
+    });
+    // Deliver the two actual visibility changes together, as on a quick flick.
+    await page.addInitScript(() => {
+      window.IntersectionObserver = class extends IntersectionObserver {
+        constructor(callback, options) {
+          let exit;
+          super((entries, observer) => {
+            if (entries[0].target.matches('.motion-field')) {
+              if (!entries[0].isIntersecting) {
+                exit = entries[0];
+                window.waveLeft = true;
+                return;
+              }
+              if (exit) {
+                entries = [exit, ...entries];
+                window.waveReturned = true;
+                exit = undefined;
+              }
+            }
+            callback(entries, observer);
+          }, options);
+        }
+      };
+    });
+    await page.goto(origin);
+    const field = page.locator('.motion-field');
+    await field.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 750, height: 342 }]) {
+      await page.setViewportSize(viewport);
+      const canvas = await field.boundingBox();
+      const control = await page.locator('.sampler').boundingBox();
+      assert.ok(control.y - canvas.y > 100, 'No room to draw the wave above the presets');
+      assert.ok(control.y + control.height <= viewport.height, 'Presets below the fold');
+      assert.ok(await waveMoving(field), 'Static mobile canvas');
+    }
+    await page.evaluate(() => scrollTo({ top: innerHeight * 2, behavior: 'instant' }));
+    await page.waitForFunction(() => window.waveLeft);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForFunction(() => window.waveReturned);
+    await page.getByRole('button', { name: 'Snap', exact: true }).tap();
+    assert.ok(await waveMoving(field), 'Stopped after scrolling out and back');
+  } finally {
+    await page.close();
+  }
+}
+
 async function checkSampler(page) {
   const snap = page.getByRole('button', { name: 'Snap', exact: true });
   await snap.scrollIntoViewIfNeeded();
-  // The sampler is rotated. Find the real top edge, not the bounding box corner.
+  // Aim one pixel inside the actual hit area, including the rounded corner mask.
   const { x, y } = await snap.evaluate(el => {
     const rect = el.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -25,16 +105,106 @@ async function checkSampler(page) {
   await page.mouse.up();
   assert.equal(await snap.getAttribute('aria-pressed'), 'true', 'Key moved away from the pointer');
 
-  const dial = page.getByRole('slider', { name: 'Spring speed' });
-  const box = await dial.boundingBox();
-  const previous = await dial.inputValue();
-  await page.touchscreen.tap(box.x + box.width * .8, box.y + box.height / 2);
-  assert.equal(await dial.inputValue(), previous, 'Touching the dial must not jump to a track position');
-  await dial.press('ArrowRight');
-  assert.ok(Number(await dial.inputValue()) > Number(previous));
-  await dial.press('0');
-  assert.equal(await dial.inputValue(), '1');
+  const sampler = page.getByRole('region', { name: 'Motion sampler' });
+  await snap.press('ArrowRight');
+  const glide = sampler.getByRole('button', { name: 'Glide', pressed: true });
+  assert.ok(await glide.evaluate(el => el === document.activeElement));
+  await glide.press('End');
+  await sampler.getByRole('button', { name: 'Bounce', pressed: true }).waitFor();
+
+  assert.deepEqual(await sampler.getByRole('button').allTextContents(), ['Snap', 'Glide', 'Bounce']);
+  assert.equal(await sampler.getByRole('slider').count(), 0);
+
+  // Only presets are visible. Playback remains controllable by the agent.
+  const toggle = () => page.evaluate(() => window.__juiceAgent.act('motion-sampler', 'togglePlayback'));
+  const waitForPlayback = paused =>
+    page.waitForFunction(value => window.__juiceAgent.query('motion-sampler')[0].state.paused === value, paused);
+  const field = sampler.locator('canvas');
+  assert.ok(await toggle());
+  await waitForPlayback(true);
+  const frozen = await wavePixels(field);
+  await snap.click();
+  assert.equal(await wavePixels(field), frozen, 'Changing the preset redrew a paused canvas');
+  assert.equal(await waveMoving(field), false, 'Paused light field moved');
+  assert.ok(await toggle());
+  await waitForPlayback(false);
+  assert.ok(await waveMoving(field), 'Light field did not resume');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await waitForPlayback(true);
+  assert.equal(await waveMoving(field), false, 'Reduced motion must render a still frame');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await waitForPlayback(false);
 }
+
+// A stable outer width alone doesn't catch the icon shifting when a longer
+// caption exits. Follow the actual glyph through a slow write and its reset.
+async function checkCopyFeedback(page) {
+  const trigger = page.locator('.hero').getByRole('button', { name: 'Copy for AI', exact: true });
+  await page.evaluate(() => document.fonts.ready);
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.evaluate(button => {
+    const glyph = button.querySelector('.lucide-check');
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const samples = [];
+    let writes = 0;
+    let resolveWrite;
+    let frame;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: () => {
+          writes++;
+          return new Promise(resolve => { resolveWrite = resolve; });
+        },
+      },
+    });
+    function measure() {
+      const outer = button.getBoundingClientRect();
+      const icon = glyph.getBoundingClientRect();
+      samples.push([outer.x, outer.width, outer.height, icon.x + icon.width / 2]);
+      frame = requestAnimationFrame(measure);
+    }
+    window.copyProbe = {
+      finish: () => resolveWrite(),
+      stop() {
+        cancelAnimationFrame(frame);
+        if (original) Object.defineProperty(navigator, 'clipboard', original);
+        else delete navigator.clipboard;
+        return { samples, writes };
+      },
+    };
+    measure();
+  });
+  let report;
+  try {
+    await trigger.press('Enter');
+    const button = page.locator('.hero .copy-action');
+    await page.locator('.hero .copy-action[data-state="copying"]').waitFor();
+    await button.press('Enter');
+    const hidden = await button.locator('.lucide-copy').evaluate(async icon => {
+      await Promise.allSettled(icon.getAnimations().map(animation => animation.finished));
+      return getComputedStyle(icon).opacity === '0';
+    });
+    assert.ok(hidden, 'The copy glyph would reappear behind the check when the spinner fades out');
+    await page.evaluate(() => window.copyProbe.finish());
+    await page.locator('.hero .copy-action[data-state="copied"]').waitFor();
+    assert.ok(await button.evaluate(el => el === document.activeElement));
+    await trigger.waitFor();
+    await button.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)));
+  } finally {
+    report = await page.evaluate(() => {
+      const result = window.copyProbe.stop();
+      delete window.copyProbe;
+      return result;
+    });
+  }
+  const { samples, writes } = report;
+  assert.equal(writes, 1);
+  for (const sample of samples) {
+    sample.forEach((v, i) => assert.ok(Math.abs(v - samples[0][i]) < .25, 'Copy button or glyph moved'));
+  }
+}
+
 
 async function checkSearch(page) {
   const toggle = () => page.keyboard.press('Control+k');
@@ -319,14 +489,16 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.setDefaultTimeout(7000);
   const origin = server.resolvedUrls.local[0];
+  await checkMobileWave(browser, origin);
   await page.goto(origin);
   await checkSampler(page);
+  await checkCopyFeedback(page);
   await checkSearch(page);
   await checkSlots(page, origin);
   await checkSheet(page, origin);
   await checkContinuity(page, origin);
   assert.deepEqual(errors, []);
-  console.log('Sampler, search, time slot, sheet and component continuity checks passed.');
+  console.log('Sampler, copy feedback, search, time slot, sheet and component continuity checks passed.');
 } finally {
   await browser?.close();
   await server.close();

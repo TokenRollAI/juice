@@ -246,7 +246,7 @@ html:has(.drawer[open]) {
 #choices [role='option'] {
   touch-action: manipulation;
 }
-.sheet-body .clip {
+.sheet-body > .clip {
   min-width: 132px;
 }
 .sheet-body {

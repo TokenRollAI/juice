@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { Check, Copy, X } from 'lucide-react';
 import { Button, IconButton } from '@tokenroll/juice';
-import { JuiceSwap } from '@tokenroll/juice/motion';
+import './feedback.css';
 
 function useClipboard(text: string, onDenied?: () => void, onCopied?: () => void) {
   const [status, setStatus] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
@@ -46,10 +46,12 @@ export function CopyAction({
   className = 'clip',
   onDenied,
   onCopied,
+  successLabel = 'Copied',
   buttonRef,
 }: {
   text: string;
   label?: string;
+  successLabel?: string;
   name?: string;
   className?: string;
   onDenied?: () => void;
@@ -58,27 +60,39 @@ export function CopyAction({
 }) {
   const { copy, status } = useClipboard(text, onDenied, onCopied);
   const compact = className === 'site-copy-btn' || Boolean(name);
-  const state = status === 'copying' ? 'idle' : status;
+  const action = name ?? label;
+  const current = status === 'copying' ? 'idle' : status;
+  const feedback = {
+    idle: action,
+    copying: `${action}, copying`,
+    copied: `${action}, copied`,
+    failed: `${action}, copy failed`,
+  };
   return (
     <Button
       ref={buttonRef}
       type="button"
       variant={compact ? 'ghost' : className === 'secondary' ? 'secondary' : 'primary'}
-      className={className}
+      className={`copy-action ${className}`}
       data-state={status}
       onClick={copy}
-      aria-label={status === 'idle' ? name : status === 'failed' ? 'Copy failed' : undefined}
+      aria-label={feedback[status]}
       aria-live="polite"
       loading={status === 'copying'}
       leftIcon={
-        <JuiceSwap state={state}>
-          {state === 'idle' ? <Copy size={15} /> : state === 'copied' ? <Check size={15} /> : <X size={15} />}
-        </JuiceSwap>
+        <span className="copy-symbol" aria-hidden="true">
+          <Copy size={16} />
+          <Check size={16} strokeWidth={2.5} />
+          <X size={16} />
+        </span>
       }
     >
-      <JuiceSwap state={state}>
-        {state === 'idle' ? label : state === 'copied' ? 'Copied' : compact ? 'Failed' : 'Copy failed'}
-      </JuiceSwap>
+      {/* Reserve the widest caption throughout the press, reply and reset. */}
+      <span className="copy-caption" aria-hidden="true">
+        <span data-visible={current === 'idle'}>{label}</span>
+        <span data-visible={current === 'copied'}>{successLabel}</span>
+        <span data-visible={current === 'failed'}>{compact ? 'Failed' : 'Copy failed'}</span>
+      </span>
     </Button>
   );
 }
