@@ -42,6 +42,7 @@ import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlace
 import { JuicePortal } from './components-composable.tsx';
 import { inertValue } from './react-compat.ts';
 import { juiceTiming } from './motion-tokens.ts';
+import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
 
 // Keep existing local form imports working while the button can load independently.
@@ -94,8 +95,8 @@ function FieldDescription({ id, hint, error }: FieldDescriptionProps) {
   return (
     <>
       {hint != null && hint !== false && <div id={`${id}-hint`} className="j-field-hint">{hint}</div>}
-      <div id={`${id}-error`} aria-live="polite" className="j-field-error" style={{ display: error ? undefined : 'contents' }}>
-        {error}
+      <div id={`${id}-error`} aria-live="polite" className="j-field-error" data-error-open={!!error}>
+        <span>{error}</span>
       </div>
     </>
   );
@@ -576,6 +577,14 @@ const SelectContent = /* @__PURE__ */ forwardRef<HTMLDivElement, SelectContentPr
         className={clsx('j-floating-pop', 'j-menu-list', 'j-select-content', className)}
         style={style}
         onKeyDown={chainEvent(onKeyDown, (event: ReactKeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            // Consume dismissal before a surrounding form or dialog handles it.
+            event.preventDefault();
+            event.stopPropagation();
+            ctx.setOpen(false);
+            ctx.triggerRef.current?.focus({ preventScroll: true });
+            return;
+          }
           if (event.key === 'Tab') {
             ctx.setOpen(false);
             return;
@@ -1565,6 +1574,7 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
   const tagInputId = useId();
   const tagInputRef = useRef<HTMLInputElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const tagArea = useContentHeight(useJuiceMotionEnabled());
   const [tags, setTags] = useState(['react', 'vue', 'typescript']);
   const [editing, setEditing] = useState(false);
   const [draftTag, setDraftTag] = useState('');
@@ -1612,7 +1622,7 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
         <span className="j-ai-title">Release filters</span>
         <span className="j-ai-sub">{tags.length} {tags.length === 1 ? 'tag' : 'tags'}</span>
       </div>
-      <div className="j-ai-surface">
+      <div><div className="j-ai-surface" ref={tagArea}>
         <div role="group" aria-label="Tags" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
           {tags.map((tag) => (
             <Tag
@@ -1665,7 +1675,7 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
             }}>Add</Button>
           </div>
         )}
-      </div>
+      </div></div>
       <div className="j-ai-surface">
         <div className="j-field-label-row" style={{ flexWrap: 'wrap' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Calendar size={13} aria-hidden="true" /> {dates.pickingEnd ? 'Pick end date' : 'Date range'}</span>

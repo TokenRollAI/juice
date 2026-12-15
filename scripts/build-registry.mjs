@@ -58,7 +58,7 @@ item('juice-tokens', 'registry:style', 'Juice tokens and Tailwind v4 theme bridg
 
 const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'segmented-motion.ts', 'press.ts', 'react-compat.ts'];
 // Emit a feature's framework-neutral logic only when the chosen component uses it.
-const localLogic = new Set(['auto-height', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'rolling']);
+const localLogic = new Set(['auto-height', 'height-motion', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'rolling']);
 const internalPaths = new Set([
   ...internal.map(name => './' + name),
   ...Array.from(localLogic, name => './' + name + '.ts'),
@@ -67,6 +67,8 @@ const localTargets = new Map([
   ['./components.tsx', './primitives'],
   ['./button.tsx', './button'],
   ['./components-composable.tsx', './dialog'],
+  ['./components-portal-floating.tsx', './floating'],
+  ['./components-foundation-forms.tsx', './select'],
 ]);
 
 function moduleTarget(path, symbol) {
@@ -150,6 +152,7 @@ function extractComponent(sourceName, roots, output) {
 }
 
 const registryModule = new Map([
+  ['./floating', 'juice-floating'], ['./select', 'select'],
   ['./primitives', 'juice-primitives'], ['./button', 'button'], ['./dialog', 'dialog'], ['./tabs', 'tabs'],
 ]);
 function component(name, source, symbols, css, { output = name, style = name, title = symbols[0] } = {}) {
@@ -167,6 +170,7 @@ function component(name, source, symbols, css, { output = name, style = name, ti
   for (const path of paths) {
     const logic = path.replace(/^\.\/internal\//, '');
     if (localLogic.has(logic)) files.push(internalFile(logic + '.ts'));
+    if (logic === 'height-motion') files.push(internalFile('auto-height.ts'));
   }
   if (css) files.push(styles(style, `@layer components {\n${css}\n}`));
   item(name, 'registry:component', title, files, [...deps], [...packages].sort());
@@ -177,6 +181,13 @@ component('button', 'button.tsx', ['Button','IconButton'], section(foundation, '
 component('text-field', forms, ['TextField'], section(foundation, 'Standard Form Fields', 'Radio & Choice Cards'));
 component('dialog', 'components-composable.tsx', ['Dialog', 'Sheet'], section(foundation, 'Composable Overlays', 'Portalled Select'));
 component('tabs', 'components-composable.tsx', ['Tabs']);
+component('juice-floating', 'components-portal-floating.tsx',
+  ['floatingEntrance', 'floatingRest', 'useFloatingPosition', 'FloatingPlacement'],
+  cssSection(readSrc('styles-studio.css'), '.j-floating-pop {', '.j-tooltip-pill {'), { output: 'floating' });
+component('select', forms, ['SimpleSelect', 'SelectMenu'], [
+  cssSection(foundation, '.j-menu-list {', '.j-acc-item {'),
+  section(foundation, 'Portalled Select', 'Composable RadioGroup'),
+].join('\n\n'));
 
 item('switch', 'registry:component', 'Switch', [
   file('switch.tsx', 'registry:component', '"use client";\nexport { Switch } from "./primitives";'),

@@ -598,6 +598,7 @@
 }
 
 .j-ftr-link {
+  overflow-wrap: anywhere;
   border: 0;
   background: transparent;
   padding: 3px 4px;
@@ -613,13 +614,13 @@
   gap: 5px;
   cursor: pointer;
   touch-action: manipulation;
-  transition: var(--juice-feedback);
+  transition: var(--juice-selection);
 }
 
 @media (hover: hover) {
   .j-ftr-link:hover {
     color: var(--fill-on);
-    background: var(--juice-w6);
+    background: var(--juice-w4);
   }
 }
 
@@ -1465,12 +1466,18 @@
 .j-wiz-stage {
   border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
+  overflow: clip;
+}
+
+/* Only the incoming step determines the target height during a crossfade. */
+.j-wiz-content {
+  position: relative;
+  box-sizing: border-box;
   padding: 12px;
   min-height: 158px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  overflow: hidden;
 }
 
 .j-wiz-panel {
@@ -1736,10 +1743,10 @@
 
 .j-car-viewport {
   position: relative;
+  overflow: clip;
   border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   box-shadow: inset 0 0 0 1px var(--juice-edge);
-  overflow: hidden;
   touch-action: pan-y;
   outline: none;
 }
@@ -1749,7 +1756,11 @@
   outline-offset: 2px;
 }
 
+.j-car-stage { position: relative; }
 .j-car-slide {
+  top: 0;
+  width: 100%;
+  box-sizing: border-box;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -1917,6 +1928,7 @@
 }
 
 .j-car-dots {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: max(0px, 33px - var(--juice-compact-height));
@@ -1949,10 +1961,21 @@
   width: 6px;
   border-radius: 99px;
   background: var(--juice-w20);
-  transition: width var(--juice-travel), background-color var(--juice-fade);
+  transition: background-color var(--juice-state);
 }
 
-.j-car-dot-btn[data-active="true"] .j-car-dot-pill {
+/* Move one marker over stationary dots. Keep its frame the size of the hit area. */
+.j-car-dots > .j-seg-indicator { z-index: 1; }
+.j-car-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+}
+.j-car-marker::before { content: ''; height: 6px; border-radius: 99px; }
+.j-car-marker::before,
+.j-car-dots:not([data-indicator]) .j-car-dot-btn[data-active="true"] .j-car-dot-pill {
   width: 22px;
   background: var(--juice-signal);
 }

@@ -52,6 +52,14 @@
   /* Paint follows local state in both directions. Only unbounded presses bounce.
    * Travel inside a track always uses a monotone curve. */
   --juice-fade: var(--juice-duration-paint) var(--juice-ease-paint);
+  /* Persistent selection has its own clock, even during a short press. */
+  --juice-state: var(--juice-duration-shift) var(--juice-ease-disclose);
+  --juice-selection:
+    background-color var(--juice-state),
+    color var(--juice-state),
+    border-color var(--juice-state),
+    box-shadow var(--juice-state),
+    outline-color var(--juice-fade);
   --juice-press-time: var(--juice-duration-press);
   --juice-press: var(--juice-press-time) var(--juice-out);
   --juice-release: 240ms var(--juice-pop);
@@ -313,7 +321,7 @@
  * to lose a click within 5.6px of either edge. Only the contents compress. */
 :where(.j-tag, .j-tag-main, .j-tag-remove, .j-checkbox, .j-state-btn,
   .j-chip, .j-send-circle, .j-day-btn,
-  .j-time-pill, .j-sel-tool, .j-num-btn, .j-radio-card,
+  .j-time-pill, .j-sel-tool, .j-num-btn,
   .j-radio-item, .j-ai-pill-btn, .j-msg-action, .j-thinking-bar-stop,
   .j-prompt-suggestion, .j-source-chip, .j-code-copy-btn, .j-cmd-clear,
   .j-swatch-cell, .j-timeline-chip, .j-hdr-brand, .j-hdr-search-chip,
@@ -323,9 +331,8 @@
   .j-app-choices label, .j-app-checks label) {
   transition: var(--juice-feedback);
 
-  &:is(button, a, [role="button"], label[data-juice-pressable]):is(:active:hover, [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"]) {
+  &:is(button, a, [role="button"], label[data-juice-pressable]):is(:active:hover, [data-juice-press]):not([aria-pressed], [aria-checked], [data-selected], :disabled, [data-disabled="true"], [aria-disabled="true"]) {
     box-shadow: var(--juice-contact-tint), var(--juice-contact-shadow);
-    transition-duration: var(--juice-press-time);
   }
   &:where(:not([data-motion-press="true"], span.j-tag)) {
     & > :where(svg, i, span:not(.j-sr-only)) {
@@ -339,6 +346,28 @@
     }
   }
 }
+/* A toggle can be plain text. Give contact its own edge so it never replaces
+ * the selection ring, even with content compression disabled. */
+:where(.j-chip, .j-ai-pill-btn, .j-btn, .j-checkbox, .j-radio-item, .j-day-btn,
+  .j-time-pill, .j-cal-day, .j-cal-preset-btn, .j-swatch-cell, .j-wiz-option-card,
+  .j-app-buttons > button):where([aria-pressed], [aria-checked], [data-selected]),
+:where(.j-radio-card) {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--juice-contact-shadow);
+    opacity: 0;
+    transition: opacity var(--juice-fade);
+  }
+  &:is(:active:hover, [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"])::before {
+    opacity: .72;
+    transition: opacity var(--juice-press);
+  }
+}
 /* Flat rows take a tint without displacing text, charts or adjacent targets.
  * The inset follows the existing radius, including buttons with a custom fill. */
 :where(.j-press-row, .j-press-icon, .j-acc-trigger, .j-collapsible-trigger, .j-menu-item,
@@ -346,9 +375,8 @@
   .j-filter-token-val, .j-ai-row, .j-vision-box, .j-cite-pill, .j-ftr-link, .j-wiz-node,
   .j-wc-event, .j-app-switch-space, .j-app-handle, .j-app-link, .j-drag-orb) {
   transition: var(--juice-feedback);
-  &:is(button, a, [role="button"]):is(:active:hover, [data-juice-press]):not(:disabled, [aria-disabled="true"], [data-disabled="true"]) {
-    box-shadow: var(--juice-contact-tint);
-    transition-duration: var(--juice-press-time);
+  &:is(button, a, [role="button"], [data-juice-pressable]):is(:active:hover, [data-juice-press]):not(:disabled, [aria-disabled="true"], [data-disabled="true"]) {
+    box-shadow: inset 0 0 0 5em color-mix(in oklab, currentColor 4%, transparent);
   }
 }
 .j-press-icon > svg {
@@ -363,8 +391,7 @@
   transition-duration: var(--juice-press-time);
 }
 .j-car-dot-btn:is(:active:hover, [data-juice-press]):enabled {
-  background-color: var(--juice-w12);
-  transition-duration: var(--juice-press-time);
+  background-color: var(--juice-w6);
 }
 
 /* A disclosure uses one timeline. Its contents stay mounted to preserve input,
@@ -389,7 +416,8 @@
 .j-reveal > :first-child {
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* Focusing a child as the track opens must never scroll the clipping box. */
+  overflow: clip;
 }
 .j-reveal[aria-hidden="true"] { pointer-events: none; }
 /* Interpolate the angle during style calculation, alongside the grid track.
@@ -657,14 +685,17 @@
   line-height: 1.35;
 }
 @media (hover: hover) {
-  .j-chip:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"])):hover {
+  .j-chip:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"], [aria-checked="true"])):hover {
     background: var(--juice-w12);
     color: var(--fill-on);
   }
 }
-.j-chip[aria-pressed="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
+/* Keep the ink on the same side of the surface's luminance throughout a toggle. */
+.j-chip:is([aria-pressed], [aria-checked]) { transition: var(--juice-selection); }
+.j-chip:is([aria-pressed="true"], [aria-checked="true"]) {
+  background: var(--juice-signal-tint);
+  color: var(--fill-on);
+  box-shadow: inset 0 0 0 1px var(--juice-control-active);
 }
 .j-chip[aria-label] {
   min-width: var(--juice-compact-height);
@@ -829,6 +860,7 @@
   max-width: 100%;
 }
 /* Keep intrinsic widths stable. The pill and color move, the text does not reflow. */
+.j-seg:where(:not([data-orientation="vertical"])) > .j-seg-btn { flex-grow: 1; }
 .j-seg-btn {
   position: relative;
   min-width: min(3.5em, 14%);
@@ -1405,7 +1437,7 @@
 .j-swatch-dot:is(:active:hover, [data-juice-press]):enabled::before {
   box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.16), 0 0 0 2px var(--fill-slab), 0 0 0 3px var(--fill-on);
   scale: var(--j-press-scale, 0.93);
-  transition-duration: var(--juice-press-time);
+  transition: scale var(--juice-press), var(--juice-paint);
 }
 .j-swatch-group .j-swatch-dot:focus-visible {
   outline: 2px solid var(--juice-ring);
@@ -1680,6 +1712,7 @@
   font: var(--juice-type-item);
   cursor: pointer;
   text-align: start;
+  transition: var(--juice-selection);
 }
 .j-morph-summary .j-reveal-arrow { color: var(--juice-mute); }
 .j-morph-symbol {
@@ -1703,7 +1736,7 @@
 }
 .j-morph-summary .j-badge { max-width: 45%; overflow-wrap: anywhere; }
 @media (hover: hover) {
-  .j-morph-summary:hover { background: var(--juice-w12); }
+  .j-morph-summary:hover { background: color-mix(in oklab, var(--juice-w6), var(--juice-w12)); }
   .j-island-trigger:hover { background: var(--juice-w4); }
 }
 .j-morph-detail {
@@ -1833,7 +1866,6 @@
 }
 .j-metric-bar-btn:is(:active:hover, [data-juice-press]):enabled .j-metric-bar-fill {
   box-shadow: inset 0 0 0 3em color-mix(in oklab, var(--juice-signal) 58%, transparent);
-  transition-duration: var(--juice-press-time);
 }
 .j-metric-bar-label {
   font-size: 0.75rem;
@@ -2000,6 +2032,7 @@
   color: var(--juice-mute);
   opacity: 1;
 }
+.j-cmd-results { margin-bottom: 6px; }
 .j-cmd .j-cmd-list {
   display: flex;
   flex-direction: column;
@@ -2007,7 +2040,6 @@
   max-height: min(50dvh, 15rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-bottom: 6px;
 }
 .j-cmd .j-cmd-item .j-kbd,
 .j-cmd .j-cmd-item svg { flex-shrink: 0; }
@@ -2084,6 +2116,8 @@
   justify-content: space-between;
   box-sizing: border-box;
 }
+.j-split-viewport:not([data-held]) .j-split-pane { transition: clip-path var(--juice-state), var(--juice-paint); }
+.j-split-viewport:not([data-held]) :is(.j-split-divider, .j-split-knob) { transition: left var(--juice-state), var(--juice-paint); }
 .j-split-divider {
   position: absolute;
   top: 0;
@@ -2122,12 +2156,14 @@
   gap: clamp(2px, calc((100% - 6 * var(--juice-compact-height)) / 5), 6px);
 }
 .j-otp-slot {
+  box-sizing: border-box;
+  caret-color: var(--juice-ring);
   width: 100%;
   height: 44px;
   border-radius: var(--juice-r-control);
   border: 0;
   background: var(--juice-w6);
-  box-shadow: var(--juice-well-inset);
+  box-shadow: var(--juice-well-inset), inset 0 0 0 2px transparent;
   color: var(--fill-on);
   font-family: var(--juice-font-mono);
   font-size: 1.125rem;
@@ -2135,11 +2171,11 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   outline: none;
-  transition: var(--juice-paint);
+  transition: var(--juice-selection);
 }
 .j-otp-slot:focus {
   background: var(--juice-w12);
-  box-shadow: 0 0 0 2px var(--juice-ring);
+  box-shadow: var(--juice-well-inset), inset 0 0 0 2px var(--juice-ring);
 }
 .j-otp-slot[data-filled="true"] {
   background: var(--juice-w12);
@@ -2700,10 +2736,6 @@
   color: var(--juice-signal-ink);
   font-weight: 600;
 }
-.j-tree-row:is(:active, [data-juice-press]) {
-  box-shadow: var(--juice-contact-tint);
-  transition-duration: var(--juice-press-time);
-}
 @media (forced-colors: active) {
   .j-tree-row[aria-selected="true"] { border-inline-start: 4px solid Highlight; }
 }
@@ -2740,6 +2772,7 @@
   justify-content: space-between;
   container-type: inline-size;
 }
+.j-resize-box:not([data-held]) .j-resize-pane { transition: width var(--juice-state), var(--juice-paint); }
 .j-resize-pane:last-child {
   flex: 1;
   background: var(--fill-slab);
@@ -3082,6 +3115,7 @@
   gap: 2px;
   font-variant-numeric: tabular-nums;
 }
+.j-diff-code > .j-reveal { align-self: stretch; }
 .j-diff-code .j-diff-line {
   padding: 1px 6px;
   border-radius: 5px;
@@ -3157,6 +3191,7 @@
 }
 .j-transfer-item svg { flex: none; }
 .j-transfer-col {
+  box-sizing: border-box;
   border-radius: var(--juice-r-inner-card);
   background: var(--juice-w6);
   padding: 6px;
@@ -3166,6 +3201,7 @@
   min-height: 128px;
 }
 .j-transfer-item {
+  position: relative;
   padding: 4px 7px;
   border-radius: var(--juice-r-sm);
   border: 0;
@@ -3184,6 +3220,7 @@
   gap: 4px;
   overflow-wrap: anywhere;
 }
+.j-transfer-item:focus { z-index: 1; }
 @media (hover: hover) {
   .j-transfer-item:hover {
     box-shadow: 0 2px 6px -2px rgb(15 15 14 / 0.14), 0 0 0 1px var(--juice-w20);

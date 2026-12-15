@@ -364,8 +364,8 @@ export function ProgressButton({
         <span className="j-delight-caption" key={status}>{text[status]}</span>
         {failed && <span className="j-delight-retry">{text.retry}</span>}
         {pending && percentage !== null && <span className="j-delight-number">{Math.floor(percentage)}%</span>}
-        {pending && <span className="j-delight-track" aria-hidden="true" data-unknown={percentage === null || undefined}>
-          <span style={{ '--j-delight-charge': (percentage ?? 35) / 100 } as CSSProperties} />
+        {(pending || success) && <span className="j-delight-track" aria-hidden="true" data-unknown={pending && percentage === null || undefined}>
+          <span style={{ '--j-delight-charge': success ? 1 : (percentage ?? 35) / 100 } as CSSProperties} />
         </span>}
       </Button>
       {pending && onCancel && <IconButton ref={cancelRef} label={text.cancel} title={text.cancel} disabled={disabled}

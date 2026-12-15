@@ -147,6 +147,8 @@ useJuiceAgentNode('settings-rows', 'SettingsRows', () => ({
 - [text-field](https://juice.tokenroll.ai/r/text-field.json)
 - [dialog](https://juice.tokenroll.ai/r/dialog.json)
 - [tabs](https://juice.tokenroll.ai/r/tabs.json)
+- [juice-floating](https://juice.tokenroll.ai/r/juice-floating.json)
+- [select](https://juice.tokenroll.ai/r/select.json)
 - [switch](https://juice.tokenroll.ai/r/switch.json)
 - [segmented-control](https://juice.tokenroll.ai/r/segmented-control.json)
 - [juice-button](https://juice.tokenroll.ai/r/juice-button.json)

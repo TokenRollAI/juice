@@ -378,9 +378,9 @@ const TextControl = /* @__PURE__ */ defineComponent({
             class: 'j-field-error',
             id: error,
             'aria-live': 'polite',
-            style: props.error ? undefined : { display: 'contents' },
+            'data-error-open': !!props.error,
           },
-          props.error,
+          h('span', props.error),
         ),
       ]);
     };

@@ -1745,6 +1745,22 @@ function OtpSlot({ index, style, className, onChange, onFocus, onKeyDown, onPast
     if (node) slots.current.set(index, node);
     else slots.current.delete(index);
   }, [slots, index]);
+  // Animate the glyph in the existing input, including replacement of a filled
+  // digit. Remounting it would lose selection and the native autofill session.
+  const digit = value[index];
+  const motion = useJuiceMotionEnabled();
+  const previous = useRef(digit);
+  useIsomorphicLayoutEffect(() => {
+    const changed = previous.current !== digit;
+    previous.current = digit;
+    const input = slots.current.get(index);
+    if (!changed || !digit || !motion || !input?.animate || input.closest('[data-animate="off"], [data-animate="false"]')) return;
+    const effect = input.animate([
+      { color: 'color-mix(in oklab, currentColor 35%, transparent)', paddingBlockStart: '7px' },
+      {},
+    ], { duration: juiceTiming.shift.duration, easing: juiceTiming.paint.easing });
+    return () => effect.cancel();
+  }, [digit, index, motion, slots]);
   const start = Math.min(index, value.length);
   const focus = (at: number) => {
     const slot = slots.current.get(Math.min(length - 1, Math.max(0, at)));

@@ -137,7 +137,6 @@ button.j-workspace-metric {
 }
 button.j-workspace-metric:enabled:is([data-juice-press], :active) {
   background-color: var(--juice-signal-tint);
-  transition-duration: var(--juice-press-time);
 }
 button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-metric-body {
   transform: translateY(1px) scale(.975);

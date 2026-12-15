@@ -222,7 +222,6 @@
 .j-swipe-row .j-swipe-side.j-btn:is(:active, [data-juice-press]):enabled:not([aria-disabled="true"]) {
   background-color: var(--j-contact-bg);
   box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
 }
 .j-swipe-row .j-btn[data-loading="true"] > .j-btn-content { opacity: 0; transition: none; }
 .j-swipe-row .j-btn[data-loading="true"] > .j-btn-spinner { inset-inline-start: auto; }

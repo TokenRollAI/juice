@@ -118,7 +118,7 @@
   .j-wc-card .j-wc-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .j-wc-card .j-seg-btn { min-width: 36px; }
-.j-wc-card .j-seg-btn, .j-wc-card .j-btn, .j-wc-log-form select { min-height: var(--juice-control-height); }
+.j-wc-card .j-seg-btn, .j-wc-card .j-btn, .j-wc-log-form .j-select-trigger { min-height: var(--juice-control-height); }
 .j-wc-card .j-btn[data-size^="icon"] { --j-icon-size: var(--juice-target-min); }
 
 /* Markdown */
@@ -195,50 +195,116 @@
 :where(.j-wc-avatar, .j-wc-comment-copy p) {
   transition: var(--juice-paint);
 }
-.j-wc-thread-list { margin: 0 6px; }
+.j-wc-thread-head { padding: 6px 10px 12px; }
+.j-wc-total {
+  display: inline-block;
+  vertical-align: middle;
+  font: var(--juice-type-caption);
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 99px;
+  color: var(--juice-mute);
+  background: var(--juice-w6);
+}
+.j-wc-thread {
+  --avatar: 34px;
+  --indent: 40px;
+  --gutter: 11px;
+}
+.j-wc-thread-list { margin-inline: 10px; }
+.j-wc-thread-list > li { position: relative; border-top: 1px solid var(--juice-edge); }
 .j-wc-thread-list[data-nested] { margin: 0; }
-.j-wc-thread-list[data-indent] { margin-inline-start: 14px; padding-inline-start: 13px; border-inline-start: 1px solid var(--juice-w20); }
-.j-wc-comment { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; padding: 8px 0; }
+.j-wc-thread-list[data-nested] > li { border: 0; }
+.j-wc-thread-list[data-indent] { margin-inline-start: var(--indent); }
+/* Connect each reply to the parent avatar, stopping at the last elbow. */
+.j-wc-entry { position: relative; }
+.j-wc-entry:has(+ [data-indent])::before,
+.j-wc-thread-list[data-indent] > li::after,
+.j-wc-thread-list[data-indent] > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: calc(var(--avatar) / 2);
+  inset-block: calc(20px + var(--avatar)) 0;
+  border-inline-start: 1px solid var(--juice-w20);
+}
+.j-wc-thread-list[data-indent] > li::after,
+.j-wc-thread-list[data-indent] > li:not(:last-child)::before {
+  inset-inline-start: calc(var(--avatar) / 2 - var(--indent));
+  top: 0;
+}
+.j-wc-thread-list[data-indent] > li::after {
+  height: calc(16px + var(--avatar) / 2);
+  width: calc(var(--indent) - var(--avatar) / 2 - 5px);
+  border-bottom: 1px solid var(--juice-w20);
+  border-end-start-radius: 12px;
+}
+.j-wc-comment {
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  gap: var(--gutter);
+  padding: 16px 0 10px;
+}
 .j-wc-avatar {
-  width: 28px;
-  height: 28px;
+  width: var(--avatar);
+  height: var(--avatar);
   border-radius: 50%;
   font-size: .75rem;
-  font-weight: 570;
+  font-weight: 620;
+  background: color-mix(in oklab, var(--juice-signal) 14%, var(--fill-slab));
+  color: var(--fill-on);
   box-shadow: inset 0 0 0 1px var(--juice-edge);
 }
-.j-wc-thread-list[data-nested] .j-wc-avatar { background: var(--juice-w12); }
-.j-wc-byline { flex-wrap: wrap; min-height: 20px; row-gap: 1px; }
-.j-wc-byline strong, .j-wc-byline .j-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.j-wc-byline time { margin-inline-start: auto; white-space: nowrap; }
+.j-wc-thread-list[data-nested] .j-wc-avatar {
+  background: color-mix(in oklab, var(--juice-info) 14%, var(--fill-slab));
+}
+.j-wc-byline { flex-wrap: wrap; gap: 2px 8px; min-height: 22px; }
+.j-wc-byline strong { font: var(--juice-type-item); }
+.j-wc-byline span, .j-wc-byline time { font: var(--juice-type-caption); color: var(--juice-mute); }
+.j-wc-byline time { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .j-wc-comment-copy p {
-  margin: 3px 0 6px;
+  margin: 4px 0 7px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  line-height: 1.55;
   color: var(--juice-soft);
 }
-.j-wc-comment-actions .j-btn { min-height: 36px; }
-.j-wc-vote { min-width: var(--juice-target-min); }
-.j-wc-reply { width: 100%; }
+.j-wc-comment-actions .j-btn, .j-wc-new > .j-btn {
+  color: var(--juice-mute);
+  font-size: .8125rem;
+  border-radius: 99px;
+}
+.j-wc-comment-actions .j-btn-content { gap: 5px; }
+.j-wc-comment-actions .j-wc-vote { min-width: 44px; min-height: var(--juice-target-min); }
+.j-wc-reply { margin-inline-start: calc(var(--avatar) + var(--gutter)); }
+.j-wc-reply form { margin-bottom: 8px; }
+.j-wc-new { margin: 2px 10px 0; border-top: 1px solid var(--juice-edge); padding-top: 6px; }
+.j-wc-new .j-wc-reply { margin-inline-start: 0; }
+.j-wc-new > .j-btn { margin-inline-start: -6px; }
 .j-wc-comment-actions [aria-expanded="true"] { background: var(--juice-w6); color: var(--fill-on); }
-.j-wc-vote[aria-pressed="true"], .j-wc-resolve[aria-pressed="true"] {
+.j-wc-comment-actions .j-wc-vote[aria-pressed="true"], .j-wc-thread-head .j-wc-resolve[aria-pressed="true"] {
   color: var(--juice-ok-ink);
   background: var(--juice-ok-tint);
   box-shadow: none;
 }
-.j-wc-resolve { min-width: 78px; }
+.j-wc-resolve { min-width: 86px; }
 @container juice-content (min-width: 24rem) {
   .j-wc-comment-copy p { font-size: .9375rem; }
 }
+@container juice-content (max-width: 22rem) {
+  .j-wc-thread { --avatar: 28px; --indent: 32px; --gutter: 8px; }
+  .j-wc-thread-list, .j-wc-new { margin-inline: 5px; }
+  .j-wc-thread-head { padding-inline: 5px; }
+  .j-wc-reply { margin-inline-start: calc(var(--avatar) / 2 + 8px); }
+  .j-wc-byline strong { font-size: .875rem; }
+  .j-wc-byline span, .j-wc-byline time { font-size: .75rem; }
+}
 @container juice-content (max-width: 18rem) {
-  .j-wc-thread-list { margin-inline: 3px; }
-  .j-wc-thread-list[data-indent] { margin-inline-start: 10px; padding-inline-start: 9px; }
-  .j-wc-comment { gap: 6px; }
   .j-wc-byline time { margin-inline-start: 0; }
+  .j-wc-total { display: none; }
 }
 
 /* Activity log */
-.j-wc-log-form select { margin-inline-end: auto; padding: 4px; background: var(--juice-w12); }
+.j-wc-log-form .j-select-trigger { margin-inline-end: auto; width: auto; min-width: 7rem; }
 :where(.j-wc-node, .j-wc-event svg, .j-wc-event small, .j-wc-detail-inner p) {
   transition: var(--juice-paint);
 }

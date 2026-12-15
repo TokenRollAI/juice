@@ -1720,12 +1720,12 @@
       "id": "floating-inspector-sheet",
       "actions": [
         {
-          "label": "Inspect TokenButton",
+          "label": "Inspect Text field",
           "action": "selectTarget",
-          "payload": "TokenButton"
+          "payload": "Text field"
         },
         {
-          "label": "Toggle Rule Filter",
+          "label": "Toggle verification",
           "action": "toggleRuleMode"
         },
         {

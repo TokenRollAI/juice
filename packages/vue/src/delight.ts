@@ -354,8 +354,8 @@ export const JProgressButton = defineComponent({
           h('span', { key: props.status, class: 'j-delight-caption' }, text[props.status]),
           failed && h('span', { class: 'j-delight-retry' }, text.retry),
           pending && percentage !== null && h('span', { class: 'j-delight-number' }, Math.floor(percentage) + '%'),
-          pending && h('span', { class: 'j-delight-track', 'aria-hidden': true, 'data-unknown': percentage === null || undefined },
-            h('span', { style: { '--j-delight-charge': (percentage ?? 35) / 100 } })),
+          (pending || success) && h('span', { class: 'j-delight-track', 'aria-hidden': true, 'data-unknown': pending && percentage === null || undefined },
+            h('span', { style: { '--j-delight-charge': success ? 1 : (percentage ?? 35) / 100 } })),
         ]),
         pending && props.onCancel && h(JButton, {
           disabled: props.disabled, variant: 'ghost', size: 'icon', class: 'j-icon-btn j-delight-cancel',

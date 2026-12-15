@@ -377,11 +377,10 @@
 
 /* A held pointer, a short touch and a virtual click share one visual state.
  * Keep the selected value (aria-pressed) independent from momentary contact. */
-.j-btn:is(:active:hover, [data-juice-press]):not(:disabled, [disabled], [aria-disabled="true"]) {
+.j-btn[aria-pressed] { transition: var(--juice-selection), opacity var(--juice-fade), text-decoration-color var(--juice-fade); }
+.j-btn:is(:active:hover, [data-juice-press]):not([aria-pressed], :disabled, [disabled], [aria-disabled="true"]) {
   background-color: var(--j-contact-bg);
   box-shadow: var(--j-contact-edge);
-  transition-duration: var(--juice-press-time);
-  transition-timing-function: var(--juice-out);
 }
 .j-btn:is(:active:hover, [data-juice-press]):not(:disabled, [disabled], [aria-disabled="true"], [data-motion-press="true"]) > .j-btn-content {
   translate: 0 var(--j-press-depth, 1px);
@@ -394,7 +393,7 @@
   text-decoration-color: currentColor;
   color: var(--fill-on);
 }
-.j-btn:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]):is(:active:hover, [data-juice-press]):not(:disabled, [disabled], [aria-disabled="true"]) {
+.j-btn:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]):is(:active:hover, [data-juice-press]):not([aria-pressed], :disabled, [disabled], [aria-disabled="true"]) {
   color: var(--fill-on);
 }
 @media (forced-colors: active) {
@@ -546,10 +545,11 @@
 /* ── Standard Form Fields (.j-field, .j-input-box) ───────────────── */
 
 .j-field {
+  --j-field-gap: var(--juice-space-6);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--juice-space-6);
+  gap: var(--j-field-gap);
 }
 .j-field-label-row {
   display: flex;
@@ -577,6 +577,20 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   color: var(--juice-danger-ink);
+}
+
+/* Reserve no gap for an empty live region. Keep a line box while the
+   message clears so the next field can return without a jump. */
+.j-field .j-field-error[data-error-open] {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--juice-state), margin-block-start var(--juice-state), color var(--juice-fade);
+}
+.j-field-error[data-error-open] > span { min-height: 0; overflow: clip; }
+.j-field-error[data-error-open] > span:empty::before { content: ''; display: block; height: 1lh; }
+.j-field .j-field-error[data-error-open="false"] {
+  margin-block-start: calc(-1 * var(--j-field-gap));
+  grid-template-rows: 0fr;
 }
 
 .j-input-box {
@@ -700,6 +714,8 @@
 /* ── Radio & Choice Cards (.j-radio-card, .j-radio-dot) ──────────── */
 
 .j-radio-card {
+  transition: var(--juice-selection);
+  box-shadow: inset 0 0 0 1.5px transparent;
   box-sizing: border-box;
   min-height: var(--juice-target-min);
   display: flex;
@@ -719,7 +735,7 @@
 }
 @media (hover: hover) {
   .j-radio-card:hover {
-    background: var(--juice-w12);
+    background: color-mix(in oklab, var(--juice-w6), var(--juice-w12));
   }
 }
 .j-radio-card[data-checked="true"] {
@@ -754,6 +770,11 @@
   place-items: center;
   flex-shrink: 0;
   transition: var(--juice-feedback);
+}
+.j-radio-card .j-radio-dot { transition: var(--juice-selection), scale var(--juice-rebound); }
+.j-radio-card:is(:active, [data-juice-press]):not([data-disabled]) .j-radio-dot {
+  scale: var(--j-press-scale, .92);
+  transition: var(--juice-selection), scale var(--juice-press);
 }
 .j-radio-card[data-checked="true"] .j-radio-dot,
 .j-radio-item[data-checked="true"] .j-radio-dot,
@@ -1987,6 +2008,7 @@
 }
 
 .j-pagination {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1995,6 +2017,24 @@
   font-variant-numeric: tabular-nums;
 }
 .j-pagination:dir(rtl) .j-icon-btn svg { transform: scaleX(-1); }
+.j-page-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.j-page-indicator,
+.j-pagination:not([data-indicator]) .j-pagination-btn[aria-current] {
+  background: var(--juice-signal-tint);
+  box-shadow: inset 0 0 0 1px var(--juice-control-active);
+  border-radius: calc(var(--juice-r-sm) + 1px);
+}
+.j-pagination .j-pagination-btn[aria-current] {
+  --j-hover-bg: transparent;
+  color: var(--fill-on);
+}
+@media (forced-colors: active) {
+  .j-pagination-btn[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
+}
 .j-pagination-btn {
   min-width: max(30px, var(--juice-compact-height));
   padding-inline: 6px;

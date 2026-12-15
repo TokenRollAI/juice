@@ -19,6 +19,8 @@ import {
   X,
 } from 'lucide-react';
 import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion, useIsomorphicLayoutEffect } from './behaviors.tsx';
+import { inertValue } from './react-compat.ts';
+import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
 import { clsx } from 'clsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
@@ -127,7 +129,7 @@ export function ToolApprovalGate({
         <strong>{tool}</strong>
         <pre style={codeBlock}>{command}</pre>
       </div>
-      <div style={{ minHeight: 74, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
+      <div style={{ minHeight: 'calc(var(--juice-segment-height) + var(--juice-target-min) + 14px)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
         {status === 'pending' ? (
           <>
             <SegmentedControl role="group" aria-label="Execution mode" options={APPROVAL_MODES} value={mode} onChange={setMode} />
@@ -496,6 +498,7 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
   const [draft, setDraft] = useState('');
   const motion = useJuiceMotion();
   const input = useRef<HTMLInputElement>(null);
+  const memoryList = useContentHeight(motion.active);
   const nextMemoryId = useRef(INITIAL_MEMORIES.length + 1);
   const orderedMemories = [...memories].sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
@@ -520,7 +523,7 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
     const field = input.current;
     const focused = field?.ownerDocument.activeElement;
     const row = focused?.closest<HTMLElement>('[data-memory]');
-    if (field && row?.dataset.memory === memoryId && row.parentElement === field.form?.parentElement) {
+    if (field && row?.dataset.memory === memoryId && row.parentElement === memoryList.current) {
       const neighbor = row.nextElementSibling?.matches('[data-memory]') ? row.nextElementSibling : row.previousElementSibling;
       (neighbor?.querySelector<HTMLButtonElement>('button[aria-pressed]') ?? field).focus({ preventScroll: true });
     }
@@ -544,6 +547,7 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
         <span className="j-ai-title"><Bookmark size={14} aria-hidden="true" /> Agent Memory</span>
         <Badge>{memories.filter((memory) => memory.pinned).length} pinned</Badge>
       </div>
+      <div><div ref={memoryList} style={{ display: 'grid', gap: 8 }}>
       {orderedMemories.map((memory) => (
         <motion.adapter.div key={memory.id} data-memory={memory.id} className="j-ai-row j-ai-memory"
           layout={motion.active ? 'position' : false} transition={motion.spring('fluid', { bounded: true })}>
@@ -573,6 +577,7 @@ export function AgentMemoryStore({ id = 'agent-memory-store' }: { id?: string } 
         </motion.adapter.div>
       ))}
       {memories.length === 0 && <div className="j-ai-surface j-ai-sub">No saved rules.</div>}
+      </div></div>
       <form
         style={{ display: 'grid', gap: 6 }}
         onSubmit={(event) => {
@@ -613,6 +618,7 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
   const { active: animate } = useJuiceMotion();
   const [run, setRun] = useState<{ status: TerminalStatus; attempt: number }>({ status: 'running', attempt: 0 });
   const { status, attempt } = run;
+  const log = useContentHeight(animate);
   const exitCode = status === 'running' ? null : status === 'passed' ? 0 : 1;
 
   useEffect(() => {
@@ -663,10 +669,10 @@ export function TerminalStreamCard({ id = 'terminal-stream-card' }: { id?: strin
           </span>
         )}
       </div>
-      <div className="j-ai-mono-box" role="log" data-result={status}>
+      <div><div ref={log} className="j-ai-mono-box" role="log" data-result={status}>
         <strong>$ {TEST_COMMAND}</strong>
         {lines.map((line) => <span key={line} className="j-ai-swap">{line}</span>)}
-      </div>
+      </div></div>
       <div style={actions}>
         <button type="button" className="j-ai-pill-btn" onClick={runPass}>Pass</button>
         <button type="button" className="j-ai-pill-btn" onClick={runFail}>Fail (Exit 1)</button>
@@ -765,6 +771,7 @@ export function McpServerRoster({ id = 'mcp-server-roster' }: { id?: string } = 
   const { playSound } = useJuice();
   const [enabledServers, setEnabledServers] = useState<readonly string[]>(MCP_SERVER_NAMES);
   const servers = MCP_SERVERS.map((server) => ({ ...server, enabled: enabledServers.includes(server.name) }));
+  const showEnableAll = enabledServers.length < MCP_SERVERS.length;
   const activeTools = servers.reduce((total, server) => total + (server.enabled ? server.tools : 0), 0);
 
   const setServerEnabled = (name: string, enabled: boolean) => {
@@ -812,11 +819,15 @@ export function McpServerRoster({ id = 'mcp-server-roster' }: { id?: string } = 
           </span>
         </div>
       ))}
-      {enabledServers.length < MCP_SERVERS.length && (
-        <div style={actions}>
-          <button type="button" className="j-ai-pill-btn" onClick={enableAll}>Enable All</button>
-        </div>
-      )}
+      <div className="j-reveal" data-open={showEnableAll} aria-hidden={!showEnableAll}
+        inert={showEnableAll ? undefined : inertValue} style={{ marginTop: -8 }}>
+        <div><div style={{ ...actions, paddingTop: 8 }}>
+          <button type="button" className="j-ai-pill-btn" onClick={event => {
+            event.currentTarget.closest('.j-ai-card')?.querySelector<HTMLElement>('[role="switch"][aria-checked="false"]')?.focus({ preventScroll: true });
+            enableAll();
+          }}>Enable All</button>
+        </div></div>
+      </div>
     </div>
   );
 }

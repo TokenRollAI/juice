@@ -93,6 +93,23 @@ Keep the trigger in place. A disclosure opens in 340ms and closes in 270ms. Use 
 
 Update the semantic state immediately. Animate the visible transition without delaying a click, moving focus or replacing a button. Use `--juice-paint` for colors, border, outline and shadow, `--juice-feedback` for additional opacity or filter changes and `--juice-tap` for presses. Name the properties that move. A short tap can end between frames. Keep the visual contact for at least 104ms on a quick release. Cancel it immediately when a gesture is interrupted. Press-in takes 64ms. The paint and travel tokens use 180ms and 260ms respectively. Free movement uses the Bounce return curve on supporting browsers, with a 240ms fallback.
 
+Choose motion by what the person is doing. Keep one owner for each animated property.
+
+| Interaction | Visible behavior |
+| --- | --- |
+| Press or hover | Reserve the 64ms press curve for local compression. Use a quiet tint for flat rows. Keep the selected border visible throughout contact. |
+| Persistent selection | Use `--juice-selection` for the surface and `--juice-state` for individual properties. Both use 260ms with a gentle start and no overshoot. Keep both targets mounted so a reversal starts at the current color or size. |
+| Spatial selection | Move one indicator between stable targets in a sidebar, pagination or carousel. Preserve focus and retarget from the visible position on reversal. Independent toggles can change in place. |
+| Theme changes | Keep text and its surface readable together. Use a tonal selection or reveal a complete palette as a layer when light and dark swap places. |
+| Preview | Keep the current preview across gaps. Revert on group exit, blur or Escape. A commit cancels pending previews. |
+| Direct manipulation | Follow the pointer without easing. Use `continuous` on `useScrubDrag` for free dividers, retaining discrete keys and sound. Reserve snapping for actual discrete values. |
+| Reported progress | Move linearly toward the latest measurement. Finish and fade the bar on success. Never infer task completion from the fill. |
+| Disclosure | Reserve border space across states. Clip the opening track and focus with `preventScroll` so the browser cannot shift the contents during expansion. |
+
+For panels with different amounts of content, let the incoming panel set the height. Measure the inner content with `useContentHeight` and animate its unpadded wrapper. Exclude exiting controls from focus and assistive technology.
+
+Verify quick reversals, keyboard and touch paths, and disabled motion in the [browser checks](apps/bench/scripts/check-interactions.mjs).
+
 Press feedback has three distinct jobs.
 
 1. Acknowledge a pointer, a key or an assistive click. Compress the content inside the original hit area. Keep color and inset contrast when reduced motion is active.

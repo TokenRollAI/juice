@@ -2307,8 +2307,8 @@ export default function Example() {
     caption: 'Inspect a component and copy its source path.',
     summary: 'Side inspector panel showing a component source path, copy action and property checks.',
     agentActions: [
-      { label: 'Inspect TokenButton', action: 'selectTarget', payload: 'TokenButton' },
-      { label: 'Toggle Rule Filter', action: 'toggleRuleMode' },
+      { label: 'Inspect Text field', action: 'selectTarget', payload: 'Text field' },
+      { label: 'Toggle verification', action: 'toggleRuleMode' },
       { label: 'Copy Source Path', action: 'copySource' },
     ],
     reactCode: `import { InspectorSheet } from '@tokenroll/juice';

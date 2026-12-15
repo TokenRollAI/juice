@@ -18,6 +18,9 @@ import {
   useJuiceMotionEnabled,
 } from './behaviors.tsx';
 import { juiceTiming } from './motion-tokens.ts';
+import { useContentHeight } from './height-motion.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
+import { SimpleSelect } from './components-foundation-forms.tsx';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import { DropdownMenu } from './components-composable.tsx';
@@ -204,9 +207,14 @@ export function SortableList({
   const root = useRef<HTMLElement>(null);
   const hintId = useId();
   const [picked, setPicked] = useState<string | null>(null);
-  const [over, setOver] = useState<DropTarget | null>(null);
+  const [drag, setDrag] = useState<{ x: number; y: number; over: DropTarget | null } | null>(null);
+  const over = drag?.over;
+  const dragging = !!drag;
+  const lanesRef = useContentHeight(jm.active, false);
   const [announcement, setAnnouncement] = useState('');
-  const pointer = useRef<{ id: number; task: string; x: number; y: number; dragging: boolean } | null>(null);
+  const pointer = useRef<{
+    id: number; task: string; x: number; y: number; dragging: boolean; origin: DOMRect; bounds: DOMRect;
+  } | null>(null);
   const previousRects = useRef(new Map<string, DOMRect>());
   const focusAfter = useRef<string | null>(null);
 
@@ -221,7 +229,7 @@ export function SortableList({
     flips.current = [];
     for (const row of rows()) {
       const key = row.dataset.task!;
-      if (focusAfter.current === key) row.querySelector<HTMLButtonElement>('.j-app-handle')?.focus();
+      if (focusAfter.current === key) row.querySelector<HTMLButtonElement>('.j-app-handle')?.focus({ preventScroll: true });
       const before = previousRects.current.get(key);
       if (!before || !jm.active || !row.animate) continue;
       const after = row.getBoundingClientRect();
@@ -230,7 +238,7 @@ export function SortableList({
     }
     previousRects.current.clear();
     focusAfter.current = null;
-  }, [tasks, jm.active, mode]);
+  }, [tasks, jm.active, mode, dragging]);
 
   function move(taskId: string, target: DropTarget, focus = false) {
     const task = tasks.find(t => t.id === taskId);
@@ -265,7 +273,7 @@ export function SortableList({
   function changeMode(next: SortMode) {
     if (next !== 'board' && next !== 'list') return;
     if (next !== mode) captureLayout();
-    setPicked(null); setOver(null); pointer.current = null;
+    setPicked(null); setDrag(null); pointer.current = null;
     setMode(next); playSound('latch');
   }
 
@@ -290,8 +298,12 @@ export function SortableList({
     }
   }
 
-  function hit(event: PointerEvent): DropTarget | null {
-    const node = document.elementFromPoint(event.clientX, event.clientY);
+  function hit(event: PointerEvent, origin: DOMRect): DropTarget | null {
+    // The row stays in flow while its painted face moves. Dropping in the
+    // original slot is a no-op, not an instruction to append to the lane.
+    if (event.clientX >= origin.left && event.clientX <= origin.right &&
+        event.clientY >= origin.top && event.clientY <= origin.bottom) return null;
+    const node = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY);
     const lane = node?.closest<HTMLElement>('[data-task-lane]');
     if (!lane || !root.current?.contains(lane)) return null;
     const row = node?.closest<HTMLElement>('[data-task]');
@@ -304,18 +316,24 @@ export function SortableList({
     if (!p || p.id !== event.pointerId) return;
     if (!p.dragging && Math.hypot(event.clientX - p.x, event.clientY - p.y) < 5) return;
     if (!p.dragging) { p.dragging = true; setPicked(p.task); playSound('lift'); }
-    setOver(hit(event));
+    const { origin, bounds } = p;
+    setDrag({
+      x: mode === 'list' ? 0 : Math.max(bounds.left - origin.left, Math.min(event.clientX - p.x, bounds.right - origin.right)),
+      y: Math.max(bounds.top - origin.top, Math.min(event.clientY - p.y, bounds.bottom - origin.bottom)),
+      over: hit(event, origin),
+    });
   }
   function finishPointer(event: PointerEvent, cancel: boolean) {
     const p = pointer.current;
     if (!p || event.pointerId !== p.id) return;
     pointer.current = null;
-    if (p.dragging && !cancel) {
-      const target = hit(event);
+    if (p.dragging) {
+      captureLayout();
+      const target = cancel ? null : hit(event, p.origin);
       if (target) move(p.task, target, true);
-      playSound('drop');
+      if (!cancel) playSound('drop');
     }
-    setOver(null); setPicked(null);
+    setDrag(null); setPicked(null);
   }
 
   useJuiceAgentNode(id, 'SortableList', { mode, tasks, picked }, {
@@ -332,21 +350,25 @@ export function SortableList({
           </PressButton>))}</ButtonGroup>
       </header>
       <span id={hintId} className="j-app-sr">Press Space to pick up or drop. Use up and down arrows to reorder, or left and right arrows to change lanes in board view.</span>
-      <div className="j-app-lanes" data-mode={mode}>
+      <div><div className="j-app-lanes" ref={lanesRef} data-mode={mode}>
         {(mode === 'list' ? ['all' as const] : lanes).map(lane => {
           const visible = lane === 'all' ? tasks : tasks.filter(t => t.lane === lane);
           return <div key={lane} className="j-app-lane" data-task-lane={lane} data-drop={over?.lane === lane && !over.targetId || undefined}>
             {lane !== 'all' && <h4>{lane}<small>{visible.length}</small></h4>}
             <div role="list" aria-label={lane === 'all' ? 'Priorities' : lane}>
               {visible.map((task, index) => <jm.adapter.div key={task.id} role="listitem" className="j-app-task" data-task={task.id}
-                initial={false} animate={{ y: jm.active && picked === task.id ? -2 : 0 }} transition={jm.spring('snappy')}
+                initial={false} animate={{ y: jm.active && !dragging && picked === task.id ? -2 : 0 }} transition={jm.spring('snappy')}
+                style={drag && picked === task.id ? { translate: `${drag.x}px ${drag.y}px`, pointerEvents: 'none' } : undefined}
                 data-picked={picked === task.id || undefined}
                 data-edge={over?.targetId === task.id && picked !== task.id ? (over.after ? 'after' : 'before') : undefined}>
                 <button type="button" className="j-app-handle" title={`Reorder ${task.title}`}
                   aria-label={`Reorder ${task.title}`} aria-pressed={picked === task.id} aria-describedby={hintId}
                   onKeyDown={e => keyMove(e, task)} onPointerDown={e => {
                     if (e.button !== 0 || !e.isPrimary || pointer.current) return;
-                    pointer.current = { id: e.pointerId, task: task.id, x: e.clientX, y: e.clientY, dragging: false };
+                    const row = e.currentTarget.closest<HTMLElement>('[data-task]');
+                    if (!row || !lanesRef.current) return;
+                    pointer.current = { id: e.pointerId, task: task.id, x: e.clientX, y: e.clientY, dragging: false,
+                      origin: row.getBoundingClientRect(), bounds: lanesRef.current.getBoundingClientRect() };
                     e.currentTarget.setPointerCapture(e.pointerId);
                   }}><GripVertical /></button>
                 <div className="j-app-task-name"><small>{String(index + 1).padStart(2, '0')} · {task.id}</small><strong>{task.title}</strong></div>
@@ -361,7 +383,7 @@ export function SortableList({
             {!visible.length && <p className="j-app-empty">{mode === 'board' ? 'Drop a task here' : 'Queue is empty'}</p>}
           </div>;
         })}
-      </div>
+      </div></div>
       <span className="j-app-sr" role="status" aria-live="polite">{announcement}</span>
     </section>
   );
@@ -414,12 +436,12 @@ export function AppSidebar({
   workspace, defaultWorkspace = 'Relay', onWorkspaceChange,
 }: AppSidebarProps = {}) {
   const { playSound } = useJuice();
-  const jm = useJuiceMotion();
-  const layoutId = useId();
   const [current, setCurrent] = useControllableState({ value: route, defaultValue: defaultRoute, onChange: onRouteChange });
   const [compact, setCompact] = useControllableState({ value: collapsed, defaultValue: defaultCollapsed, onChange: onCollapsedChange });
   const [space, setSpace] = useControllableState({ value: workspace, defaultValue: defaultWorkspace, onChange: onWorkspaceChange });
   const active = routes.find(item => item.id === current) ?? routes[0];
+  const [buttons] = useState(() => new Map<AppRoute, HTMLButtonElement>());
+  const { animate, rail, pill, ready } = useSegmentedIndicator(buttons, active.id, 'tactile');
   const files = workspaceFiles[space];
   const records = files[active.id];
   function navigate(next: AppRoute) {
@@ -433,8 +455,11 @@ export function AppSidebar({
     navigate, toggleCollapsed: toggle, setWorkspace: switchSpace,
   });
   return (
-    <section id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} className="j-slab j-app-card j-app-shell" aria-label="Workspace navigation preview" data-compact={compact}>
-      <div className="j-app-nav" role="navigation" aria-label="Application">
+    <section id={id} {...pressEvents} data-animate={animate ? undefined : 'off'} className="j-slab j-app-card j-app-shell" aria-label="Workspace navigation preview" data-compact={compact}>
+      <div className="j-app-nav" role="navigation" aria-label="Application" data-indicator={ready || undefined}>
+        <span ref={rail} className="j-seg-indicator" aria-hidden="true" style={{ visibility: ready ? undefined : 'hidden' }}>
+          <span ref={pill} className="j-app-active-nav" />
+        </span>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger className="j-app-switch-space" title={`Switch workspace, ${space}`} aria-label={`${space} · Switch workspace`}>
             <span className="j-app-workmark"><Layers size={17} /></span>
@@ -456,10 +481,11 @@ export function AppSidebar({
             const badge = r.id === 'inbox' || r.id === 'runners' ? files[r.id].length : undefined;
             const label = badge === undefined ? r.title : `${r.title}, ${badge}`;
             return <button key={r.id} type="button" className="j-press-row" title={compact ? label : undefined} aria-label={compact ? label : undefined}
-              aria-current={current === r.id ? 'page' : undefined} onClick={() => navigate(r.id)}>
-              {current === r.id && (jm.active
-                ? <jm.adapter.span className="j-app-active-nav" layoutId={layoutId} transition={jm.spring('tactile', { bounded: true })} />
-                : <span className="j-app-active-nav" />)}
+              ref={button => {
+                if (button) buttons.set(r.id, button);
+                else buttons.delete(r.id);
+              }}
+              aria-current={active.id === r.id ? 'page' : undefined} onClick={() => navigate(r.id)}>
               <r.icon />
               {!compact && <><span>{r.title}</span>{badge !== undefined && <small>{badge}</small>}</>}
             </button>;
@@ -504,13 +530,14 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
   const [form, setForm] = useControllableState({ value, defaultValue, onChange: onValueChange });
   const { step, area, checks, confidence } = form;
   const jm = useJuiceMotion();
+  const stage = useContentHeight(jm.active);
   const heading = useRef<HTMLHeadingElement>(null);
   const previous = useRef(step);
   const fieldId = useId();
   const complete = step === 3;
   const ready = [!!area, checks.length > 0, confidence !== null][step];
   useEffect(() => {
-    if (previous.current !== step) heading.current?.focus();
+    if (previous.current !== step) heading.current?.focus({ preventScroll: true });
     previous.current = step;
   }, [step]);
 
@@ -552,35 +579,37 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
       <jm.adapter.span style={{ display: 'block', height: '100%', background: 'currentColor', transformOrigin: 'left' }}
         initial={false} animate={{ scaleX: Math.min(step + 1, 3) / 3 }} transition={jm.spring('fluid', { bounded: true })} />
     </div>
-    <jm.adapter.AnimatePresence initial={false}>
-      <jm.adapter.div key={step} className="j-app-intake" initial={jm.active ? { x: step > previous.current ? 16 : -16, opacity: 0 } : false}
-        animate={{ x: 0, opacity: 1 }} transition={jm.spring('fluid')}>
-        <h4 ref={heading} id={fieldId} tabIndex={-1}>{complete && <CircleCheck />}{questions[step]}</h4>
-        {step === 0 && <div className="j-app-choices" role="radiogroup" aria-labelledby={fieldId}>
-          {intakeAreas.map((option, i) => (
-            <label key={option} data-juice-pressable="" data-selected={area === option}>
-              <input type="radio" name={fieldId} value={option} checked={area === option}
-                onChange={() => chooseArea(option)} aria-keyshortcuts={String(i + 1)} />
-              <i aria-hidden="true" /><span>{option}</span><Kbd aria-hidden="true">{i + 1}</Kbd>
-            </label>
-          ))}
-        </div>}
-        {step === 1 && <div className="j-app-checks" role="group" aria-labelledby={fieldId}>
-          <p>Select all that apply.</p>
-          {intakeChecks.map(option => (
-            <label key={option} data-juice-pressable="" data-selected={checks.includes(option)}>
-              <input type="checkbox" checked={checks.includes(option)} onChange={() => toggleCheck(option)} />
-              {checks.includes(option) ? <Check /> : <Plus />}<span>{option}</span>
-            </label>
-          ))}
-        </div>}
-        {step === 2 && <Rating ariaLabel="Release confidence" value={confidence} onValueChange={rate} labels={confidenceWords} />}
-        {complete && <dl className="j-app-receipt">
-          <dt>Service</dt><dd>{area}</dd><dt>Checks</dt><dd>{checks.join(' · ')}</dd>
-          <dt>Confidence</dt><dd>{confidence && confidenceWords[confidence - 1]} · {confidence} / 5</dd>
-        </dl>}
-      </jm.adapter.div>
-    </jm.adapter.AnimatePresence>
+    <div><div ref={stage} className="j-app-intake">
+      <jm.adapter.AnimatePresence initial={false}>
+        <jm.adapter.div key={step} initial={jm.active ? { x: step > previous.current ? 16 : -16, opacity: .65 } : false}
+          animate={{ x: 0, opacity: 1 }} transition={jm.spring('fluid')}>
+          <h4 ref={heading} id={fieldId} tabIndex={-1}>{complete && <CircleCheck />}{questions[step]}</h4>
+          {step === 0 && <div className="j-app-choices" role="radiogroup" aria-labelledby={fieldId}>
+            {intakeAreas.map((option, i) => (
+              <label key={option} data-juice-pressable="" data-selected={area === option}>
+                <input type="radio" name={fieldId} value={option} checked={area === option}
+                  onChange={() => chooseArea(option)} aria-keyshortcuts={String(i + 1)} />
+                <i aria-hidden="true" /><span>{option}</span><Kbd aria-hidden="true">{i + 1}</Kbd>
+              </label>
+            ))}
+          </div>}
+          {step === 1 && <div className="j-app-checks" role="group" aria-labelledby={fieldId}>
+            <p>Select all that apply.</p>
+            {intakeChecks.map(option => (
+              <label key={option} data-juice-pressable="" data-selected={checks.includes(option)}>
+                <input type="checkbox" checked={checks.includes(option)} onChange={() => toggleCheck(option)} />
+                {checks.includes(option) ? <Check /> : <Plus />}<span>{option}</span>
+              </label>
+            ))}
+          </div>}
+          {step === 2 && <Rating ariaLabel="Release confidence" value={confidence} onValueChange={rate} labels={confidenceWords} />}
+          {complete && <dl className="j-app-receipt">
+            <dt>Service</dt><dd>{area}</dd><dt>Checks</dt><dd>{checks.join(' · ')}</dd>
+            <dt>Confidence</dt><dd>{confidence && confidenceWords[confidence - 1]} · {confidence} / 5</dd>
+          </dl>}
+        </jm.adapter.div>
+      </jm.adapter.AnimatePresence>
+    </div></div>
     <div className="j-app-intake-foot">
       {complete ? <button className="j-app-control" type="button" onClick={reset}><RotateCcw />Reset</button> : <>
         <button className="j-app-control" type="button" onClick={back} disabled={step === 0}><ArrowLeft />Back</button>
@@ -603,6 +632,8 @@ function CopyIcon({ copied }: { copied: boolean }) {
 
 type PresetFormat = 'JSON' | 'TOML';
 const currencySigns = { USD: '$', EUR: '€', JPY: '¥' } as const;
+const currencyOptions = (Object.keys(currencySigns) as (keyof typeof currencySigns)[]).map(value => ({ value, label: value }));
+const formatOptions = (['JSON', 'TOML'] as const).map(value => ({ value, label: value }));
 export type EndpointPreset = { host: string; amount: string; currency: keyof typeof currencySigns; environment: 'Test' | 'Live' };
 export type InputButtonGroupKitProps = ShowcaseProps & {
   value?: EndpointPreset; defaultValue?: EndpointPreset; onValueChange?: (value: EndpointPreset) => void;
@@ -686,9 +717,10 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
         <InputGroupAddon>{currencySigns[currency]}</InputGroupAddon>
         <InputGroupInput id={fieldId + '-amount'} inputMode={currency === 'JPY' ? 'numeric' : 'decimal'} value={amount}
           aria-invalid={!!amount && !validAmount} onChange={e => setAmount(e.target.value)} aria-describedby={fieldId + '-status'} />
-        <InputGroupAddon><span style={{ display: 'inline-flex' }}>
-          <select aria-label="Budget currency" value={currency} onChange={e => setCurrency(e.target.value as EndpointPreset['currency'])}>
-          {Object.keys(currencySigns).map(code => <option key={code}>{code}</option>)}</select></span></InputGroupAddon>
+        <InputGroupAddon>
+          <SimpleSelect size="sm" aria-label="Budget currency" value={currency}
+            options={currencyOptions} onValueChange={next => change({ currency: next })} />
+        </InputGroupAddon>
       </InputGroup>
     </div>
     <div className="j-app-preset-foot">
@@ -698,8 +730,8 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
         <PressButton disabled={!validURL || !validAmount} onClick={() => copy('preset')}>
           <CopyIcon copied={result?.ok === true && result.target === 'preset'} />Copy {format}
         </PressButton>
-        <label title="Export format"><ChevronDown /><select value={format} aria-label="Export format" onChange={e => chooseFormat(e.target.value as PresetFormat)}>
-          <option>JSON</option><option>TOML</option></select></label>
+        <SimpleSelect size="sm" aria-label="Export format" value={format}
+          options={formatOptions} onValueChange={setFormat} />
       </ButtonGroup>
     </div>
   </section>;
