@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Bold,
   Calendar,
@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   useControllableState,
+  useIsomorphicLayoutEffect,
   useJuice,
   useJuiceAgentNode,
   useJuiceMotion,
@@ -33,11 +34,13 @@ import {
   useScrubDrag,
 } from './behaviors.tsx';
 import { Button, IconButton } from './button.tsx';
+import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
+import { juiceTiming } from './motion-tokens.ts';
 import { rovingIndex } from './track.ts';
 import { inertValue } from './react-compat.ts';
 import { DualRangeSlider } from './components-radix-primitives.tsx';
-import { Sheet, Tabs } from './components-composable.tsx';
+import { OtpInput, Sheet, Tabs } from './components-composable.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber } from './components.tsx';
 
 // ---------------------------------------------------------------------------
@@ -61,25 +64,8 @@ export function OtpField({
     defaultValue: defaultCode,
     onChange: onCodeChange,
   });
-  const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = useMemo(() => Array.from({ length: 6 }, (_, i) => code[i] ?? ''), [code]);
+  const group = useRef<HTMLDivElement>(null);
   const isComplete = code.length === 6;
-
-  const updateDigit = (index: number, char: string) => {
-    const clean = char.replace(/\D/g, '').slice(-1);
-    const nextArr = [...digits];
-    nextArr[index] = clean;
-    const nextCode = nextArr.join('');
-    setCode(nextCode);
-    if (clean) {
-      if (nextCode.length === 6) {
-        playSound('paid');
-      } else {
-        playSound('tick');
-        inputsRef.current[Math.min(5, index + 1)]?.focus();
-      }
-    }
-  };
 
   const fillDemoCode = (val = '428910') => {
     const clean = val.replace(/\D/g, '').slice(0, 6);
@@ -110,41 +96,23 @@ export function OtpField({
         <Badge tone={isComplete ? 'ok' : 'neutral'}>{isComplete ? 'Verified' : `${code.length}/6`}</Badge>
       </div>
 
-      <div className="j-otp-grid" role="group" aria-label="One-time passcode">
-        {digits.map((d, idx) => (
-          <input
-            key={idx}
-            ref={(el) => {
-              inputsRef.current[idx] = el;
-            }}
-            type="text"
-            inputMode="numeric"
-            maxLength={1}
-            aria-label={`Digit ${idx + 1}`}
-            value={d}
-            data-filled={d ? 'true' : undefined}
-            className="j-otp-slot"
-            onChange={(e) => updateDigit(idx, e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Backspace' && !d && idx > 0) {
-                playSound('tap');
-                const nextArr = [...digits];
-                nextArr[idx - 1] = '';
-                setCode(nextArr.join(''));
-                inputsRef.current[idx - 1]?.focus();
-              } else if (e.key === 'ArrowLeft' && idx > 0) {
-                inputsRef.current[idx - 1]?.focus();
-              } else if (e.key === 'ArrowRight' && idx < 5) {
-                inputsRef.current[idx + 1]?.focus();
-              }
-            }}
-            onPaste={(e) => {
-              e.preventDefault();
-              fillDemoCode(e.clipboardData.getData('text'));
-            }}
-          />
-        ))}
-      </div>
+      <OtpInput.Root aria-label="One-time passcode" value={code} onValueChange={next => {
+        setCode(next);
+        playSound(next.length === 6 ? 'paid' : 'tick');
+      }}>
+        <div ref={group} className="j-otp-grid">
+          {Array.from({ length: 6 }, (_, index) => (
+            <OtpInput.Slot key={index} index={index} aria-label={`Digit ${index + 1}`}
+              onPaste={event => {
+                const text = event.clipboardData.getData('text');
+                if (text.replace(/\D/g, '').length >= 6) {
+                  event.preventDefault();
+                  fillDemoCode(text);
+                }
+              }} />
+          ))}
+        </div>
+      </OtpInput.Root>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <button type="button" className="j-chip" onClick={() => fillDemoCode('428910')}>
@@ -156,7 +124,7 @@ export function OtpField({
           onClick={() => {
             playSound('tap');
             setCode('');
-            inputsRef.current[0]?.focus();
+            group.current?.querySelector('input')?.focus({ preventScroll: true });
           }}
         >
           Clear
@@ -609,6 +577,7 @@ export { SwipeCard } from './components-swipe.tsx';
 
 export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) {
   const { playSound } = useJuice();
+  const sample = useContentHeight(useJuiceMotionEnabled());
   const [formats, setFormats] = useState<string[]>(['bold']);
   const [aiMode, setAiMode] = useState(false);
   const [text, setText] = useState('Concentric tokens replace 1px borders with color-mix ramps.');
@@ -727,8 +696,8 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
           </Button>
         ))}
       </div>
-      <div className="j-sel-preview" dir="auto" aria-live="polite" aria-atomic="true">
-        {content}
+      <div aria-live="polite" aria-atomic="true">
+        <div ref={sample} className="j-sel-preview" dir="auto">{content}</div>
       </div>
     </div>
   );
@@ -1021,8 +990,10 @@ export function ResizableSplit({
   const max = 100 - min;
   const ratio = Number.isFinite(requestedRatio) ? Math.max(min, Math.min(max, requestedRatio)) : 42;
 
+  const left = Math.round(ratio);
   const scrub = useScrubDrag({
     value: ratio,
+    continuous: true,
     panY: true,
     min,
     max,
@@ -1053,7 +1024,7 @@ export function ResizableSplit({
       <div
         className="j-resize-box"
         aria-label="Resizable workspace panels"
-        aria-valuetext={`Navigation ${ratio}%, main ${100 - ratio}%`}
+        aria-valuetext={`Navigation ${left}%, main ${100 - left}%`}
         aria-description="Drag the divider or use the arrow keys. Double-click to split evenly."
         {...scrub.scrubProps}
         onDoubleClick={() => {
@@ -1071,7 +1042,7 @@ export function ResizableSplit({
         />
         <div className="j-resize-pane" style={{ width: `calc((100% - var(--j-divider)) * ${ratio / 100})` }}>
           <span>Nav</span>
-          <strong>{ratio}%</strong>
+          <strong>{left}%</strong>
         </div>
         <div
           title="Double-click to split evenly"
@@ -1082,7 +1053,7 @@ export function ResizableSplit({
         </div>
         <div className="j-resize-pane">
           <span>Main</span>
-          <strong>{100 - ratio}%</strong>
+          <strong>{100 - left}%</strong>
         </div>
       </div>
     </div>
@@ -1458,11 +1429,11 @@ export function CodeDiffReveal({
 
       <div className="j-diff-code">
         <div className="j-diff-line">.j-slab {'{'}</div>
-        {!applied && (
-          <div className="j-diff-line" data-kind="del">
+        <div className="j-reveal" data-open={!applied} aria-hidden={applied}>
+          <div><div className="j-diff-line" data-kind="del">
             - border: 1px solid #d0d5dd;
-          </div>
-        )}
+          </div></div>
+        </div>
         <div className="j-diff-line" data-kind={applied ? undefined : 'add'}>
           {applied ? '  ' : '+ '}border-radius: 20px;
         </div>
@@ -1477,8 +1448,8 @@ export function CodeDiffReveal({
         className="j-chip"
         style={{
           justifyContent: 'center',
-          background: applied ? 'var(--juice-w6)' : 'var(--fill-on)',
-          color: applied ? 'var(--juice-soft)' : 'var(--fill-slab)',
+          background: 'var(--fill-on)',
+          color: 'var(--fill-slab)',
         }}
         onClick={toggle}
       >
@@ -1594,14 +1565,60 @@ export function SkeletonMorph({
 
 export function TransferList({ id = 'transfer-list' }: { id?: string }) {
   const { playSound } = useJuice();
+  const animate = useJuiceMotionEnabled();
   const [connected, setConnected] = useState<string[]>(['GitHub', 'Cloudflare']);
   const allSources = ['GitHub', 'Cloudflare', 'Postgres', 'Linear'];
   const available = allSources.filter((s) => !connected.includes(s));
+  const columns = useRef<HTMLDivElement>(null);
+  const layout = useRef(new Map<string, { x: number; y: number; height: number }>());
+  const focused = useRef<string | undefined>(undefined);
+
+  function measure(root: HTMLElement) {
+    const origin = root.getBoundingClientRect();
+    return Array.from(root.querySelectorAll<HTMLElement>('[data-transfer]'), node => {
+      const box = node.getBoundingClientRect();
+      return { node, key: node.dataset.transfer!, x: box.x - origin.x, y: box.y - origin.y, height: box.height };
+    });
+  }
+
+  // A transfer remounts the item under its new parent. Capture its visible
+  // position (including any interrupted move) and focus before that happens.
+  function update(next: Parameters<typeof setConnected>[0]) {
+    const root = columns.current;
+    if (root) {
+      focused.current = root.querySelector<HTMLElement>(':focus')?.dataset.transfer;
+      if (animate && !root.closest('[data-animate="off"], [data-animate="false"]')) {
+        for (const { key, x, y, height } of measure(root)) layout.current.set(key, { x, y, height });
+      }
+    }
+    setConnected(next);
+  }
+
+  useIsomorphicLayoutEffect(() => {
+    const root = columns.current;
+    if (!root || (!layout.current.size && !focused.current)) return;
+    const animations: Animation[] = [];
+    for (const { key, node, x, y, height } of measure(root)) {
+      if (focused.current === key) node.focus({ preventScroll: true });
+      const before = layout.current.get(key);
+      if (!animate || !before || !node.animate) continue;
+      if (node.matches('button')) {
+        const dx = before.x - x, dy = before.y - y;
+        if (dx || dy) animations.push(node.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], juiceTiming.shift));
+      } else if (before.height !== height) {
+        animations.push(node.animate([{ height: before.height + 'px' }, { height: height + 'px' }], juiceTiming.shift));
+      }
+    }
+    layout.current.clear();
+    focused.current = undefined;
+    return () => animations.forEach(animation => animation.cancel());
+  }, [connected, animate]);
 
   const move = (item: string) => {
+    if (!allSources.includes(item)) return false;
     const isConn = connected.includes(item);
     playSound(isConn ? 'tap' : 'pop');
-    setConnected((prev) => (isConn ? prev.filter((x) => x !== item) : [...prev, item]));
+    update(prev => prev.includes(item) ? prev.filter(x => x !== item) : [...prev, item]);
   };
 
   useJuiceAgentNode(
@@ -1612,7 +1629,7 @@ export function TransferList({ id = 'transfer-list' }: { id?: string }) {
       toggleSource: (s: string) => move(String(s)),
       connectAll: () => {
         playSound('paid');
-        setConnected(allSources);
+        update(allSources);
       },
     },
   );
@@ -1624,21 +1641,21 @@ export function TransferList({ id = 'transfer-list' }: { id?: string }) {
         <Badge tone="ok">{connected.length} Connected</Badge>
       </div>
 
-      <div className="j-transfer-cols">
-        <div className="j-transfer-col">
+      <div ref={columns} className="j-transfer-cols">
+        <div className="j-transfer-col" data-transfer="available">
           <div>Available ({available.length})</div>
           {available.map((item) => (
-            <button key={item} type="button" className="j-transfer-item" onClick={() => move(item)}>
+            <button key={item} type="button" className="j-transfer-item" data-transfer={item} aria-pressed={false} onClick={() => move(item)}>
               <span>{item}</span>
               <Plus size={12} />
             </button>
           ))}
         </div>
 
-        <div className="j-transfer-col">
+        <div className="j-transfer-col" data-transfer="active">
           <div>Active ({connected.length})</div>
           {connected.map((item) => (
-            <button key={item} type="button" className="j-transfer-item" onClick={() => move(item)}>
+            <button key={item} type="button" className="j-transfer-item" data-transfer={item} aria-pressed={true} onClick={() => move(item)}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <Database size={11} />
                 <span>{item}</span>

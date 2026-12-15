@@ -2,11 +2,13 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  ArrowBigUp, ArrowDownRight, ArrowUpRight, Bold, Check,
-  ChevronDown, CircleCheck, Code, GitPullRequest, Heading2, Italic,
-  Link as LinkIcon, List, MessageSquare, Quote, Tag, TriangleAlert,
+  ArrowDownRight, ArrowUpRight, Bold, Check,
+  ChevronDown, ChevronUp, CircleCheck, Code, GitPullRequest, Heading2, Italic,
+  Link as LinkIcon, List, MessageSquare, Quote, Reply, Tag, TriangleAlert,
 } from 'lucide-react';
 import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotionEnabled } from './behaviors.tsx';
+import { SimpleSelect } from './components-foundation-forms.tsx';
+import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import { Badge, RollingNumber, SegmentedControl } from './components.tsx';
@@ -120,6 +122,7 @@ export function RichTextEditor({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
+  const editor = useContentHeight(useJuiceMotionEnabled());
   const field = useRef<HTMLTextAreaElement>(null);
   const selection = useRef<[number, number] | null>(null);
   const counts = useMemo(() => ({
@@ -195,7 +198,7 @@ export function RichTextEditor({
         <h3>{title}</h3>
         <SegmentedControl aria-label="Editor mode" options={editorModes} value={mode} onChange={setMode} />
       </header>
-      <div className="j-wc-editor">
+      <div className="j-wc-editor"><div ref={editor}>
         {mode === 'write' ? <>
           <div className="j-wc-tools" role="group" aria-label="Markdown formatting">
             {(Object.keys(formats) as MarkdownFormat[]).map(key => {
@@ -219,7 +222,7 @@ export function RichTextEditor({
               }
             }} />
         </> : <MarkdownPreview value={markdown} />}
-      </div>
+      </div></div>
       <footer className="j-wc-foot">
         <span className="j-wc-meta">{counts.words} {counts.words === 1 ? 'word' : 'words'} · {counts.characters} chars</span>
         <Button size="sm" variant="primary" className="j-wc-save" onClick={save}
@@ -384,54 +387,62 @@ export function CommentThread({
     if (!children?.length) return null;
     return <ol className="j-wc-thread-list" data-nested={depth > 0 || undefined} data-indent={depth > 0 && depth < 3 || undefined}>
       {children.map(item => <li key={item.id}>
-        <article className="j-wc-comment">
-          <span className="j-wc-avatar" aria-hidden="true">
-            {item.author.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase()}
-          </span>
-          <div className="j-wc-comment-copy">
-            <div className="j-wc-byline"><strong>{item.author}</strong>{item.role && <Badge>{item.role}</Badge>}
-              <time className="j-wc-meta" dateTime={now !== null && Number.isFinite(item.postedAt) ? new Date(item.postedAt).toISOString() : undefined}>
-                {relativeTime(item.postedAt, now)}
-              </time>
+        <div className="j-wc-entry">
+          <article className="j-wc-comment">
+            <span className="j-wc-avatar" aria-hidden="true">
+              {item.author.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase()}
+            </span>
+            <div className="j-wc-comment-copy">
+              <div className="j-wc-byline"><strong>{item.author}</strong>{item.role && <span>{item.role}</span>}
+                <time className="j-wc-meta" dateTime={now !== null && Number.isFinite(item.postedAt) ? new Date(item.postedAt).toISOString() : undefined}>
+                  {relativeTime(item.postedAt, now)}
+                </time>
+              </div>
+              <p>{item.body}</p>
+              <div className="j-wc-comment-actions">
+                <Button variant="secondary" size="xs" className="j-wc-vote" aria-pressed={!!item.upvoted}
+                  aria-label={`Upvote comment by ${item.author}, ${item.votes} votes`} onClick={() => upvote(item.id)}>
+                  <ChevronUp size={14} aria-hidden="true" /><span aria-hidden="true"><RollingNumber value={item.votes} /></span>
+                </Button>
+                {!resolved && <Button size="xs" variant="ghost" aria-controls={editorId(item.id)} aria-expanded={replyTo === item.id}
+                  onClick={event => {
+                    replyButton.current = event.currentTarget;
+                    if (replyTo === item.id) closeReply();
+                    else openReply(item.id);
+                  }}><Reply size={13} aria-hidden="true" />Reply</Button>}
+              </div>
             </div>
-            <p>{item.body}</p>
-            <div className="j-wc-comment-actions">
-              <Button variant="secondary" size="xs" className="j-wc-vote" aria-pressed={!!item.upvoted}
-                aria-label={`Upvote comment by ${item.author}, ${item.votes} votes`} onClick={() => upvote(item.id)}>
-                <ArrowBigUp size={14} /><span aria-hidden="true"><RollingNumber value={item.votes} /></span>
-              </Button>
-              {!resolved && <Button size="xs" variant="ghost" aria-controls={editorId(item.id)} aria-expanded={replyTo === item.id}
-                onClick={event => {
-                  replyButton.current = event.currentTarget;
-                  if (replyTo === item.id) closeReply();
-                  else openReply(item.id);
-                }}>Reply</Button>}
-            </div>
-          </div>
-        </article>
-        {replyPanel(item.id)}
+          </article>
+          {replyPanel(item.id)}
+        </div>
         {branch(item.id, depth + 1)}
       </li>)}
     </ol>;
   }
   return (
     <section id={id} className="j-slab j-wc-card" aria-label={title} data-animate={motionEnabled ? undefined : 'off'}>
-      <header className="j-wc-head"><h3>{title}</h3><div className="j-wc-actions">
-        <Button ref={resolveButton} size="xs" variant="secondary" pressed={resolved} className="j-wc-resolve"
-          onClick={() => resolve(!resolved)}><CircleCheck size={13} />{resolved ? 'Resolved' : 'Resolve'}</Button>
-        <Button ref={foldButton} size="icon-sm" variant="ghost" aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
-          aria-expanded={!collapsed} aria-controls={threadId} onClick={() => collapse(!collapsed)}>
-          <ChevronDown size={16} aria-hidden="true" className="j-reveal-arrow" /></Button>
-      </div></header>
+      <header className="j-wc-head j-wc-thread-head">
+        <h3>{title} <span className="j-wc-total">{comments.length}</span></h3>
+        <div className="j-wc-actions">
+          <Button ref={resolveButton} size="xs" variant="secondary" pressed={resolved} className="j-wc-resolve"
+            onClick={() => resolve(!resolved)}><CircleCheck size={13} />{resolved ? 'Resolved' : 'Resolve'}</Button>
+          <Button ref={foldButton} size="icon-sm" variant="ghost" aria-label={collapsed ? 'Expand thread' : 'Collapse thread'}
+            aria-expanded={!collapsed} aria-controls={threadId} onClick={() => collapse(!collapsed)}>
+            <ChevronDown size={16} aria-hidden="true" className="j-reveal-arrow" /></Button>
+        </div>
+      </header>
       <ContentFold className="j-wc-thread" id={threadId} open={!collapsed}>
         {branch()}
-        {!comments.length && <div className="j-wc-empty"><MessageSquare size={22} /><p>No comments yet.</p>
-          {!resolved && <Button size="sm" aria-controls={editorId(null)} aria-expanded={replyTo === null}
+        {!comments.length && <p className="j-wc-summary">No comments yet.</p>}
+        {!resolved && <div className="j-wc-new">
+          <Button size="sm" variant="ghost" aria-controls={editorId(null)} aria-expanded={replyTo === null}
             onClick={event => {
               replyButton.current = event.currentTarget;
               if (replyTo === null) closeReply();
               else openReply(null);
-            }}>Add comment</Button>}
+            }}>
+            <MessageSquare size={14} aria-hidden="true" />Add comment
+          </Button>
           {replyPanel(null)}
         </div>}
       </ContentFold>
@@ -450,10 +461,11 @@ const kindInfo = {
   review: { label: 'Review', icon: GitPullRequest, tone: 'signal' },
   incident: { label: 'Incident', icon: TriangleAlert, tone: 'warn' },
 } as const;
-const activityFilters = [
-  { value: 'all', label: 'All' }, { value: 'release', label: 'Releases' },
+const eventCategories = [
+  { value: 'release', label: 'Releases' },
   { value: 'review', label: 'Reviews' }, { value: 'incident', label: 'Incidents' },
 ] as const;
+const activityFilters = [{ value: 'all', label: 'All' }, ...eventCategories] as const;
 const sampleEvents: TimelineEvent[] = [
   { id: 'reader-24', kind: 'release', title: 'Reader 2.4 shipped', time: '14:32 UTC', detail: 'Production · v2.4.0 · Deployed by Dev Patel. Reading positions now sync across devices.' },
   { id: 'nav-review', kind: 'review', title: 'Keyboard review approved', time: '13:18 UTC', detail: 'Pull request #284 · Linnea Holm verified focus order across all reader controls.' },
@@ -473,6 +485,7 @@ export function ActivityTimeline({
   const { playSound } = useJuice();
   const motionEnabled = useJuiceMotionEnabled();
   const uid = useId();
+  const results = useContentHeight(motionEnabled);
   const formId = uid + '-form';
   const [events, setEvents] = useControllableState({ value: controlledEvents, defaultValue: defaultEvents, onChange: onEventsChange });
   const [filter, setFilter] = useControllableState({ value: controlledFilter, defaultValue: defaultFilter, onChange: onFilterChange });
@@ -482,7 +495,7 @@ export function ActivityTimeline({
   const [kind, setKind] = useState<ActivityKind>('release');
   const openButton = useRef<HTMLButtonElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (composing) titleInput.current?.focus(); }, [composing]);
+  useEffect(() => { if (composing) titleInput.current?.focus({ preventScroll: true }); }, [composing]);
   function disclose(eventId: string | null) {
     if (eventId !== null && !events.some(event => event.id === eventId)) return;
     setExpanded(eventId);
@@ -526,14 +539,14 @@ export function ActivityTimeline({
           onSubmit={event => { event.preventDefault(); logEvent({ kind, title: eventTitle }); }}>
           <input ref={titleInput} aria-label="Event title" placeholder="Event title" value={eventTitle} onChange={event => setEventTitle(event.target.value)} />
           <div className="j-wc-actions">
-            <select aria-label="Event category" value={kind} onChange={event => setKind(event.target.value as ActivityKind)}>
-              {activityFilters.slice(1).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <SimpleSelect size="sm" aria-label="Event category" options={eventCategories}
+              value={kind} onValueChange={setKind} />
             <Button size="xs" variant="ghost" onClick={closeForm}>Cancel</Button>
             <Button size="xs" type="submit" disabled={!eventTitle.trim()}>Add event</Button>
           </div>
         </form>
       </ContentFold>
+      <div><div ref={results}>
       <ol className="j-wc-events">{visible.map(event => {
         const { label, icon: Icon, tone } = kindInfo[event.kind];
         const open = expanded === event.id;
@@ -551,6 +564,7 @@ export function ActivityTimeline({
         </li>;
       })}</ol>
       {!visible.length && <p className="j-wc-summary">No {filter === 'all' ? 'events' : activityFilters.find(item => item.value === filter)?.label.toLowerCase()} logged.</p>}
+      </div></div>
     </section>
   );
 }

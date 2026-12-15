@@ -330,6 +330,7 @@ export function useScrubDrag({
   min = 0,
   max = 100,
   step = 1,
+  continuous = false,
   disabled = false,
   panY = false,
   onChange,
@@ -339,6 +340,8 @@ export function useScrubDrag({
   min?: number;
   max?: number;
   step?: number;
+  /** Track the pointer continuously. Keep step for keys and sound detents. */
+  continuous?: boolean;
   disabled?: boolean;
   /** Set with touch-action: pan-y to preserve vertical scrolling through this track. */
   panY?: boolean;
@@ -347,7 +350,7 @@ export function useScrubDrag({
 }) {
   const [held, setHeld] = useState(false);
   const trackRef = useRef<HTMLElement | null>(null);
-  const lastSoundStepRef = useRef<number>(value);
+  const lastPointerValue = useRef(value);
   const gesture = useRef<ReturnType<typeof startScrubGesture> | null>(null);
 
   const clampAndSnap = useCallback(
@@ -366,14 +369,15 @@ export function useScrubDrag({
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0) return;
       const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-      const next = clampAndSnap(min + ratio * (max - min));
-      if (next !== lastSoundStepRef.current) {
-        lastSoundStepRef.current = next;
-        onScrubSound?.();
-        onChange(next);
-      }
+      const raw = min + ratio * (max - min);
+      const next = continuous ? Number(raw.toFixed(4)) : clampAndSnap(raw);
+      const previous = lastPointerValue.current;
+      if (next === previous) return;
+      lastPointerValue.current = next;
+      if (!continuous || clampAndSnap(next) !== clampAndSnap(previous)) onScrubSound?.();
+      onChange(next);
     },
-    [clampAndSnap, disabled, max, min, onChange, onScrubSound],
+    [clampAndSnap, continuous, disabled, max, min, onChange, onScrubSound],
   );
 
   const onPointerDown = useCallback(
@@ -381,7 +385,7 @@ export function useScrubDrag({
       if (disabled || e.button !== 0 || gesture.current !== null) return;
       gesture.current = startScrubGesture(e, panY);
       // A reset or controlled update between drags can change the starting step.
-      lastSoundStepRef.current = value;
+      lastPointerValue.current = value;
       e.currentTarget.setPointerCapture?.(e.pointerId);
       setHeld(true);
       const x = gesture.current.read(e);
@@ -423,7 +427,6 @@ export function useScrubDrag({
       if (next === null) return;
       e.preventDefault();
       if (next !== value) {
-        lastSoundStepRef.current = next;
         onScrubSound?.();
         onChange(next);
       }

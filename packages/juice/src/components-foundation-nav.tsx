@@ -19,6 +19,7 @@ import { clsx } from 'clsx';
 import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotionEnabled, useRovingFocus } from './behaviors.tsx';
 import { breadcrumbTrail, movePageFocus, paginationState, type BreadcrumbItem as NavigationItem, type PaginationLabels } from './navigation.ts';
 import { inertValue } from './react-compat.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
 import { pressEvents } from './press.ts';
 import { Badge, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
 import { Accordion, Dialog } from './components-composable.tsx';
@@ -140,14 +141,14 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
 
   function focusItem(item: MenuItem) {
     setActive(item);
-    items.current[item]?.focus();
+    items.current[item]?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     if (!open || !pendingFocus.current) return;
     const target = pendingFocus.current;
     pendingFocus.current = null;
-    items.current[target]?.focus();
+    items.current[target]?.focus({ preventScroll: true });
   }, [open]);
 
   const { onKeyDown } = useRovingFocus({ items: MENU_ITEMS, active, onSelect: focusItem });
@@ -606,8 +607,14 @@ export function Pagination({
 }) {
   const { current, previous, next, items, navLabel, prevLabel, nextLabel, pageLabel, ellipsisText } =
     paginationState(page, pageCount, siblingCount, labels);
+  const [buttons] = useState(() => new Map<string, HTMLButtonElement>());
+  const { animate, rail, pill, ready } = useSegmentedIndicator(buttons, String(current));
   return (
-    <nav aria-label={navLabel} className={clsx('j-pagination', className)} style={style}>
+    <nav aria-label={navLabel} className={clsx('j-pagination', className)} style={style}
+      data-indicator={ready || undefined} data-animate={animate ? undefined : 'off'}>
+      <span className="j-seg-indicator" ref={rail} aria-hidden="true" style={{ visibility: ready ? undefined : 'hidden' }}>
+        <span className="j-page-indicator" ref={pill} />
+      </span>
       <IconButton
         variant="ghost"
         label={prevLabel}
@@ -629,7 +636,11 @@ export function Pagination({
             key={item}
             size="sm"
             className="j-pagination-btn"
-            variant={item === current ? 'primary' : 'ghost'}
+            variant="ghost"
+            ref={button => {
+              if (button) buttons.set(String(item), button);
+              else buttons.delete(String(item));
+            }}
             aria-label={pageLabel(item)}
             aria-current={item === current ? 'page' : undefined}
             data-page={item}

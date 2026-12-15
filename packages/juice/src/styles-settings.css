@@ -154,7 +154,7 @@
   line-height: 1.5;
 }
 .j-settings-form .j-field {
-  gap: 7px;
+  --j-field-gap: 7px;
 }
 .j-settings-form .j-field-label-row,
 .j-settings-digest {

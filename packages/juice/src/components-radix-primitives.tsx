@@ -1192,10 +1192,9 @@ function RovingButtons({ role, label, orientation, children }: {
   );
 }
 
-function toggleAppearance(pressed: boolean, disabled?: boolean): CSSProperties {
+function toggleAppearance(disabled?: boolean): CSSProperties {
   return {
     justifyContent: 'center', minWidth: 'var(--juice-compact-height)', paddingInline: 5,
-    background: pressed ? 'var(--fill-on)' : undefined, color: pressed ? 'var(--fill-slab)' : undefined,
     opacity: disabled ? 0.5 : undefined,
   };
 }
@@ -1208,7 +1207,7 @@ export function Toggle({ pressed, defaultPressed = false, onPressedChange, disab
   const [active, setActive] = useControllableState({ value: pressed, defaultValue: defaultPressed, onChange: onPressedChange });
   return (
     <RovingButton className="j-chip" aria-label={ariaLabel} aria-pressed={active} disabled={disabled}
-      data-state={active ? 'on' : 'off'} style={toggleAppearance(active, disabled)} onClick={() => {
+      data-state={active ? 'on' : 'off'} style={toggleAppearance(disabled)} onClick={() => {
         playSound(active ? 'tap' : 'latch');
         setActive(!active);
       }}>
@@ -1273,7 +1272,7 @@ export function ToggleGroupItem({ value, children, disabled, 'aria-label': ariaL
   return (
     <RovingButton className="j-chip" role={single ? 'radio' : undefined} aria-checked={single ? active : undefined}
       aria-pressed={single ? undefined : active} aria-label={ariaLabel} data-state={active ? 'on' : 'off'}
-      disabled={isDisabled} style={toggleAppearance(active, isDisabled)} onClick={() => {
+      disabled={isDisabled} style={toggleAppearance(isDisabled)} onClick={() => {
         playSound(active ? 'tap' : 'latch');
         group.toggle(value);
       }}>

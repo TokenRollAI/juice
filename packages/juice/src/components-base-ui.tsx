@@ -665,6 +665,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [status, setStatus] = useState<'idle' | 'submitted' | 'error'>('idle');
 
+  const saveButton = useRef<HTMLButtonElement>(null);
   const dirtySlug = slug !== INITIAL_SLUG;
   const dirtyOrigin = origin !== INITIAL_ORIGIN;
   const errorEntries = Object.entries(errors).filter(
@@ -785,12 +786,13 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
           </Field.Root>
         </Fieldset.Root>
 
-        {errorEntries.length > 0 && (
-          <div
+        <div className="j-reveal" data-open={!!errorEntries.length} aria-hidden={!errorEntries.length}
+          inert={errorEntries.length ? undefined : inertValue} style={{ alignSelf: 'stretch', marginTop: -8 }}>
+          <div><div
             role="status"
             className="j-alert"
             data-tone="danger"
-            style={{ padding: '7px 9px', fontSize: '0.8125rem', alignItems: 'center' }}
+            style={{ marginTop: 8, padding: '7px 9px', fontSize: '0.8125rem', alignItems: 'center' }}
           >
             <span>Check the highlighted fields.</span>
             <button
@@ -799,17 +801,17 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
               data-size="xs"
               data-variant="ghost"
               aria-label="Clear form errors"
-              onClick={clearErrors}
+              onClick={() => { saveButton.current?.focus({ preventScroll: true }); clearErrors(); }}
               style={{ height: 22, padding: '0 6px' }}
             >
               <RotateCcw size={11} aria-hidden="true" />
               Clear
             </button>
-          </div>
-        )}
+          </div></div>
+        </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button type="submit" className="j-btn" data-size="sm" data-variant="primary" style={{ flex: 1 }}>
+          <button ref={saveButton} type="submit" className="j-btn" data-size="sm" data-variant="primary" style={{ flex: 1 }}>
             Save route
           </button>
           <button

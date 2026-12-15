@@ -1,6 +1,6 @@
 {
   "name": "@tokenroll/juice-vue",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Vue 3 tactile UI components, micro-interactions, headless composables, and AI agent blocks for Juice UI.",
   "license": "MIT",
   "type": "module",

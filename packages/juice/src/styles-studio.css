@@ -233,6 +233,24 @@
 
 /* ── 3. Swatch Grid Picker (Hover Preview & Rollback Matrix) ───────── */
 
+.j-palette-preview {
+  display: grid;
+  border-radius: var(--juice-r-inner);
+  overflow: clip;
+}
+.j-palette-preview > div {
+  grid-area: 1 / 1;
+  display: grid;
+  gap: 18px;
+  padding: 12px 14px;
+}
+.j-palette-preview > [aria-hidden] { pointer-events: none; user-select: none; }
+.j-palette-preview > div + div { animation: j-palette-reveal var(--juice-swap); }
+@keyframes j-palette-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
 .j-swatch-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -240,6 +258,7 @@
 }
 
 .j-swatch-cell {
+  transition: var(--juice-selection);
   border: 0;
   border-radius: 10px;
   background: var(--juice-w6);
@@ -329,6 +348,8 @@
 }
 
 .j-inspect-prop-card {
+  border: 1.5px dashed transparent;
+  transition: var(--juice-selection);
   padding: 8px 10px;
   border-radius: 11px;
   background: var(--juice-w6);
@@ -340,7 +361,7 @@
   overflow-wrap: anywhere;
 }
 .j-inspect-prop-card[data-variant="dashed"] {
-  border: 1.5px dashed var(--juice-faint);
+  border-color: var(--juice-faint);
   background: transparent;
 }
 

@@ -215,6 +215,55 @@
       ]
     },
     {
+      "name": "juice-floating",
+      "type": "registry:component",
+      "title": "floatingEntrance",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json"
+      ],
+      "dependencies": [],
+      "files": [
+        {
+          "path": "components/juice/floating.tsx",
+          "target": "components/juice/floating.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/juice-floating.css",
+          "target": "components/juice/styles/juice-floating.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "select",
+      "type": "registry:component",
+      "title": "SimpleSelect",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/dialog.json",
+        "https://juice.tokenroll.ai/r/juice-floating.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/select.tsx",
+          "target": "components/juice/select.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/select.css",
+          "target": "components/juice/styles/select.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
       "name": "switch",
       "type": "registry:component",
       "title": "Switch",
@@ -595,6 +644,16 @@
           "type": "registry:component"
         },
         {
+          "path": "components/juice/internal/height-motion.ts",
+          "target": "components/juice/internal/height-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/auto-height.ts",
+          "target": "components/juice/internal/auto-height.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "components/juice/styles/rich-text-editor.css",
           "target": "components/juice/styles/rich-text-editor.css",
           "type": "registry:style"
@@ -635,7 +694,8 @@
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
         "https://juice.tokenroll.ai/r/button.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/select.json"
       ],
       "dependencies": [
         "lucide-react"
@@ -645,6 +705,16 @@
           "path": "components/juice/activity-timeline.tsx",
           "target": "components/juice/activity-timeline.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/height-motion.ts",
+          "target": "components/juice/internal/height-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/auto-height.ts",
+          "target": "components/juice/internal/auto-height.ts",
+          "type": "registry:lib"
         },
         {
           "path": "components/juice/styles/activity-timeline.css",
@@ -770,6 +840,16 @@
           "path": "components/juice/sortable-list.tsx",
           "target": "components/juice/sortable-list.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/height-motion.ts",
+          "target": "components/juice/internal/height-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/auto-height.ts",
+          "target": "components/juice/internal/auto-height.ts",
+          "type": "registry:lib"
         },
         {
           "path": "components/juice/styles/app-patterns.css",

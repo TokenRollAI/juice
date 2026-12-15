@@ -273,7 +273,13 @@
   gap: 5px;
 }
 .j-delight-progress[data-cancel] .j-delight-track { inset-inline-end: calc(var(--j-cancel-size) + 7px); }
-.j-delight-progress .j-delight-track > span { transition: transform 155ms var(--juice-out); }
+/* Each report retargets the current fill. Easing out between batches would
+   repeatedly stop the bar. Only a confirmed success finishes and fades it. */
+.j-delight-progress .j-delight-track > span { transition: transform var(--juice-duration-shift) linear; }
+.j-delight-progress[data-status="success"] .j-delight-track {
+  opacity: 0;
+  transition: inset-inline-end var(--juice-travel), opacity var(--juice-fade) var(--juice-duration-shift);
+}
 .j-delight-progress .j-delight-track[data-unknown] > span {
   transition: none;
   animation: j-delight-wait 980ms var(--juice-in-out) infinite alternate;

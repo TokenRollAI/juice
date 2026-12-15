@@ -16,6 +16,7 @@ import { clsx } from 'clsx';
 import { checkboxMark, rovingIndex, startSlideGesture } from './track.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
 import { numberColumns, syncNumber } from './rolling.ts';
+import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import {
@@ -1514,7 +1515,7 @@ export function CommandPalette({
   }, [items, query]);
   const ids = useMemo(() => Array.from(groups.values()).flat().map(item => item.id), [groups]);
   const currentActive = ids.includes(activeId) ? activeId : ids[0];
-  const list = useRef<HTMLDivElement>(null);
+  const list = useContentHeight(useJuiceMotionEnabled());
   const { onKeyDown } = useRovingFocus({
     items: ids, active: currentActive ?? '', onSelect: next => {
       setActiveId(next);
@@ -1555,7 +1556,7 @@ export function CommandPalette({
           }}
         />
       </div>
-      <div ref={list} id={id + '-list'} className="j-cmd-list" role="listbox" aria-label="Commands">
+      <div className="j-cmd-results"><div ref={list} id={id + '-list'} className="j-cmd-list" role="listbox" aria-label="Commands">
         {Array.from(groups, ([group, commands]) => (
           <div role="group" aria-label={group} key={group}>
             <div className="j-menu-label" aria-hidden="true">{group}</div>
@@ -1577,7 +1578,7 @@ export function CommandPalette({
           </div>
         ))}
         {!ids.length && <div className="j-select-empty">No matching commands</div>}
-      </div>
+      </div></div>
       <div className="j-cmd-input-row">
         {lastExecuted ? (
           <>
@@ -1608,33 +1609,43 @@ export function SplitCompare({
   defaultSplit?: number;
 }) {
   const { playSound } = useJuice();
-  const [split, setSplit] = useControllableState({
+  const [requestedSplit, setSplit] = useControllableState({
     value: controlledSplit,
     defaultValue: defaultSplit,
   });
+  const min = 12;
+  const max = 88;
+  const split = Number.isFinite(requestedSplit) ? Math.max(min, Math.min(max, requestedSplit)) : 54;
 
   const scrub = useScrubDrag({
     panY: true,
     value: split,
-    min: 12,
-    max: 88,
+    continuous: true,
+    min,
+    max,
     step: 2,
     onChange: setSplit,
     onScrubSound: () => playSound('scrub'),
   });
 
-  useJuiceAgentNode(id, 'SplitCompare', { split }, { setSplit: (v: number) => setSplit(Number(v)) });
+  useJuiceAgentNode(id, 'SplitCompare', { split }, {
+    setSplit: (v: number) => {
+      if (!Number.isFinite(v) || v < min || v > max) return false;
+      setSplit(v);
+    },
+  });
 
   return (
     <div id={id} className="j-slab j-split-card">
       <div
-        ref={(el) => {
-          scrub.trackRef.current = el;
-        }}
         className="j-split-viewport"
         aria-label="Before and after UI craft comparison"
+        aria-valuetext={`${Math.round(split)}% before, ${100 - Math.round(split)}% after`}
         {...scrub.scrubProps}
       >
+        {/* The value is a percentage of the image. Restrict only pointer travel. */}
+        <span aria-hidden="true" ref={el => { scrub.trackRef.current = el; }}
+          style={{ position: 'absolute', inset: `0 ${100 - max}% 0 ${min}%`, pointerEvents: 'none' }} />
         {/* Right / Base Layer: Juice Concentric Craft */}
         <div
           className="j-split-pane"
@@ -1661,7 +1672,7 @@ export function SplitCompare({
             <span style={{ font: 'var(--juice-type-heading)', fontVariantNumeric: 'tabular-nums' }}>99.4%</span>
           </div>
           <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', textAlign: 'right' }}>
-            color-mix(in srgb, var(--fill-on) 6.5%, var(--fill-slab))
+            Tonal fill
           </div>
         </div>
 
@@ -1669,7 +1680,7 @@ export function SplitCompare({
         <div
           className="j-split-pane"
           style={{
-            clipPath: `inset(0 ${100 - scrub.percent}% 0 0)`,
+            clipPath: `inset(0 ${100 - split}% 0 0)`,
             background: 'var(--juice-w12)',
             color: 'var(--fill-on)',
           }}
@@ -1690,11 +1701,11 @@ export function SplitCompare({
             <span style={{ font: 'var(--juice-type-label)' }}>Bordered card</span>
             <span style={{ font: 'var(--juice-type-heading)', fontVariantNumeric: 'tabular-nums' }}>99.4%</span>
           </div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>Drag handle to compare →</div>
+          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>Dashed border</div>
         </div>
 
-        <div className="j-split-divider" style={{ left: `${scrub.percent}%` }} />
-        <div className="j-split-knob" style={{ left: `${scrub.percent}%` }}>
+        <div className="j-split-divider" style={{ left: `${split}%` }} />
+        <div className="j-split-knob" style={{ left: `${split}%` }}>
           <MoveHorizontal size={14} />
         </div>
       </div>

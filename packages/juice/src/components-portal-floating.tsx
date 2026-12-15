@@ -271,6 +271,8 @@ function AnchoredLayer({
   const jm = useJuiceMotion();
   const present = useContext(PopoverVisibility);
   const localRef = useRef<HTMLDivElement>(null);
+  const previousPlacement = useRef(placement);
+  const travel = useRef<Animation | undefined>(undefined);
   const ref = surfaceRef ?? localRef;
   const doc = anchor.ownerDocument;
   const [fullscreenHost, setFullscreenHost] = useState(() => doc.fullscreenElement);
@@ -310,7 +312,20 @@ function AnchoredLayer({
         : `${side === 'left' ? '100%' : '0%'} ${originY}px`;
     };
 
+    // Animate only a change of requested placement. Scroll, resize and
+    // collision corrections still follow the anchor synchronously.
+    const before = interactive && jm.active && previousPlacement.current !== placement && surface.style.left
+      ? surface.getBoundingClientRect() : null;
+    previousPlacement.current = placement;
+    travel.current?.cancel();
     update();
+    if (before && surface.animate) {
+      const after = surface.getBoundingClientRect();
+      travel.current = surface.animate([
+        { translate: `${before.left - after.left}px ${before.top - after.top}px` },
+        { translate: '0px 0px' },
+      ], juiceTiming.shift);
+    }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     observer?.observe(anchor);
     observer?.observe(surface);
@@ -322,7 +337,7 @@ function AnchoredLayer({
       win.removeEventListener('resize', update);
       win.removeEventListener('scroll', update, true);
     };
-  }, [anchor, doc, fill, gap, host, placement, present, ref, theme]);
+  }, [anchor, doc, fill, gap, host, interactive, jm.active, placement, present, ref, theme]);
 
   const inset = viewportInset * 2;
   const {
@@ -1082,9 +1097,11 @@ function usePreviewDelay(onPreview: (id: string | null) => void) {
 
   return {
     show,
-    schedule(id: string) {
+    cancel() { window.clearTimeout(timer.current); },
+    // Keep the last preview across gutters. A new entry cancels rollback.
+    schedule(id: string | null) {
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => show(id), 150);
+      timer.current = window.setTimeout(() => show(id), id === null ? 100 : 150);
     },
   };
 }
@@ -1237,7 +1254,11 @@ export function HoverPreviewList({ id = 'hover-preview-list' }: { id?: string } 
           ))}
         </div>
       </div>
-      <div className="j-menu-list" role="group" aria-label="Routing options">
+      <div className="j-menu-list" role="group" aria-label="Routing options"
+        onPointerLeave={() => delay.schedule(null)}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) previewOption(null);
+        }}>
         {previewOptions.map((option) => (
           <button
             key={option.id}
@@ -1252,11 +1273,10 @@ export function HoverPreviewList({ id = 'hover-preview-list' }: { id?: string } 
             data-highlighted={selected === option.id}
             onClick={() => selectOption(option.id)}
             onFocus={() => previewOption(option.id)}
-            onBlur={() => previewOption(null)}
             onPointerEnter={(event) => {
               if (event.pointerType !== 'touch') delay.schedule(option.id);
             }}
-            onPointerLeave={() => previewOption(null)}
+            onPointerLeave={() => delay.cancel()}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && previewed !== null) {
                 event.stopPropagation();
@@ -2065,7 +2085,7 @@ export function SwatchGridPicker<P extends SwatchPalette = SwatchPalette>({
         }}
         onPointerLeave={(event) => {
           cellOnPointerLeave?.(event);
-          if (!event.defaultPrevented && event.pointerType !== 'touch') delay.show(null);
+          if (!event.defaultPrevented && event.pointerType !== 'touch') delay.cancel();
         }}
         onFocus={(event) => {
           cellOnFocus?.(event);
@@ -2117,6 +2137,11 @@ export function SwatchGridPicker<P extends SwatchPalette = SwatchPalette>({
     }
   };
 
+  // Gutters between cells belong to the same preview session.
+  const leaveGrid = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.defaultPrevented && event.pointerType !== 'touch') delay.schedule(null);
+  };
+
   if (role === 'radiogroup' || role === 'listbox') {
     return (
       <div
@@ -2125,6 +2150,7 @@ export function SwatchGridPicker<P extends SwatchPalette = SwatchPalette>({
         className="j-swatch-grid"
         style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
         onBlur={handleContainerBlur}
+        onPointerLeave={leaveGrid}
         onKeyDown={handleContainerKeyDown}
       >
         {palettes.map((palette) => renderPaletteButton(palette))}
@@ -2143,6 +2169,7 @@ export function SwatchGridPicker<P extends SwatchPalette = SwatchPalette>({
       aria-label={accessibleLabel}
       style={{ ...stack, gap: 5 }}
       onBlur={handleContainerBlur}
+      onPointerLeave={leaveGrid}
       onKeyDown={handleContainerKeyDown}
     >
       {rows.map((items, rowIndex) => {
@@ -2197,6 +2224,12 @@ export function SwatchPreviewMatrix({ id = 'swatch-preview-matrix' }: { id?: str
   const [preview, setPreview] = useState<string | null>(null);
   const palette = demoPalettes.find((item) => item.id === (preview ?? saved)) ?? demoPalettes[0];
 
+  // Keep ink and paper together. Interpolating them separately makes text
+  // disappear midway between light and dark palettes.
+  const [layers, setLayers] = useState([palette]);
+  const last = layers[layers.length - 1]!;
+  if (palette !== last) setLayers([last, palette]);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(storageKey);
@@ -2230,31 +2263,29 @@ export function SwatchPreviewMatrix({ id = 'swatch-preview-matrix' }: { id?: str
 
   return (
     <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <div
-        data-previewing={preview !== null}
-        style={{
-          ...stack,
-          gap: 18,
-          borderRadius: 'var(--juice-r-inner)',
-          padding: '12px 14px',
-          background: palette.colors[0],
-          color: palette.colors[1],
-        }}
-      >
-        <div style={between}>
-          <span style={{ font: 'var(--juice-type-caption)' }}>Palette</span>
-          <span style={{ ...row, fontSize: '0.75rem' }}>
-            {preview ? <Eye size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
-            {preview ? 'Preview' : 'Selected'}
-          </span>
-        </div>
-        <div style={{ ...between, alignItems: 'baseline' }}>
-          <strong style={{ font: 'var(--juice-type-title)', letterSpacing: '-.034em' }}>{palette.label}</strong>
-          <span aria-label={`Accent ${palette.colors[2]}`} style={{ ...row, ...mono }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: palette.colors[2] }} />
-            {palette.colors[2].toUpperCase()}
-          </span>
-        </div>
+      <div className="j-palette-preview" data-previewing={preview !== null}>
+        {layers.map((sample, index) => {
+          const isPreview = sample.id !== saved;
+          return (
+            <div key={sample.id} aria-hidden={index === 0 && layers.length > 1 || undefined}
+              style={{ background: sample.colors[0], color: sample.colors[1] }}>
+              <div style={between}>
+                <span style={{ font: 'var(--juice-type-caption)' }}>Palette</span>
+                <span style={{ ...row, fontSize: '0.75rem' }}>
+                  {isPreview ? <Eye size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
+                  {isPreview ? 'Preview' : 'Selected'}
+                </span>
+              </div>
+              <div style={{ ...between, alignItems: 'baseline' }}>
+                <strong style={{ font: 'var(--juice-type-title)', letterSpacing: '-.034em' }}>{sample.label}</strong>
+                <span aria-label={`Accent ${sample.colors[2]}`} style={{ ...row, ...mono }}>
+                  <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: sample.colors[2] }} />
+                  {sample.colors[2].toUpperCase()}
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
       <SwatchGridPicker
         label="Palette swatches"

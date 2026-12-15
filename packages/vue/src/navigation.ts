@@ -1,10 +1,11 @@
 import {
-  cloneVNode, defineComponent, h,
+  cloneVNode, computed, defineComponent, h, onMounted, onUpdated, ref,
   type HTMLAttributes, type PropType, type SlotsType, type VNodeChild,
 } from 'vue';
 import { navigation } from './internal/core.ts';
 import { icon, JButton, JIconButton } from './forms.ts';
-import { pressEvents, useModel } from './runtime.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
+import { pressEvents, useJuiceMotion, useModel } from './runtime.ts';
 
 type NavElement<C extends new () => { $props: object }> = C & (new () => InstanceType<C> & {
   $props: InstanceType<C>['$props'] & Omit<HTMLAttributes, keyof InstanceType<C>['$props']>;
@@ -79,6 +80,21 @@ const Pagination = /* @__PURE__ */ defineComponent({
   setup(props, { emit }) {
     const page = useModel(() => props.modelValue, props.defaultPage, value => emit('update:modelValue', value));
 
+    const pages = computed(() => navigation.paginationState(page.value, props.pageCount, props.siblingCount, props.labels));
+    const rail = ref<HTMLElement | null>(null);
+    const pill = ref<HTMLElement | null>(null);
+    const buttons = new Map<string, HTMLButtonElement>();
+    const { active } = useJuiceMotion();
+    function syncPages() {
+      buttons.clear();
+      rail.value?.parentElement?.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(button => {
+        buttons.set(button.dataset.page!, button);
+      });
+    }
+    onMounted(syncPages);
+    onUpdated(syncPages);
+    const ready = useSegmentedIndicator(rail, pill, buttons, computed(() => String(pages.value.current)), active);
+
     function step(label: string, target: number | undefined, path: string) {
       return h(JIconButton, {
         label, variant: 'ghost', disabled: target === undefined,
@@ -87,13 +103,20 @@ const Pagination = /* @__PURE__ */ defineComponent({
     }
 
     return () => {
-      const state = navigation.paginationState(page.value, props.pageCount, props.siblingCount, props.labels);
-      return h('nav', { class: 'j-pagination', 'aria-label': state.navLabel }, [
+      const state = pages.value;
+      return h('nav', {
+        class: 'j-pagination', 'aria-label': state.navLabel,
+        'data-indicator': ready.value || undefined, 'data-animate': active.value ? undefined : 'off',
+      }, [
+        h('span', { class: 'j-seg-indicator', ref: rail, 'aria-hidden': true,
+          style: { visibility: ready.value ? undefined : 'hidden' } }, [
+          h('span', { class: 'j-page-indicator', ref: pill }),
+        ]),
         step(state.prevLabel, state.previous, 'm15 18-6-6 6-6'),
         ...state.items.map((item, index) => item === 'ellipsis'
           ? h('span', { key: 'ellipsis-' + index, class: 'j-pagination-ellipsis', 'aria-hidden': true }, state.ellipsisText)
           : h(JButton, {
-              key: item, size: 'sm', class: 'j-pagination-btn', variant: state.current === item ? 'primary' : 'ghost',
+              key: item, size: 'sm', class: 'j-pagination-btn', variant: 'ghost',
               'aria-label': state.pageLabel(item),
               'aria-current': state.current === item ? 'page' : undefined,
               'data-page': item,

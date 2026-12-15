@@ -51,8 +51,10 @@ import {
   useRovingFocus,
 } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
+import { useContentHeight } from './height-motion.ts';
 import { juiceTiming } from './motion-tokens.ts';
 import { pressEvents } from './press.ts';
+import { useSegmentedIndicator } from './segmented-motion.ts';
 import { Button } from './button.tsx';
 import { JuicePortal } from './components-composable.tsx';
 import { floatingEntrance, floatingRest, useFloatingPosition } from './components-portal-floating.tsx';
@@ -734,7 +736,6 @@ export function SiteFooter({
                   key={item.id}
                   type="button"
                   className="j-ftr-link"
-                  style={{ color: lastLink === item.label ? 'var(--fill-on)' : 'var(--juice-soft)', overflowWrap: 'anywhere' }}
                   data-active={lastLink === item.label ? 'true' : undefined}
                   onClick={() => clickLink(item.id, item.label)}
                 >
@@ -1795,7 +1796,7 @@ export function StepWizard({
     [],
   );
 
-  const stageRef = useRef<HTMLDivElement>(null);
+  const stageRef = useContentHeight(jm.active);
   const focusInvalid = useRef(false);
   const panelKey = completed ? 'done' : String(step);
   useIsomorphicLayoutEffect(() => {
@@ -1947,14 +1948,13 @@ export function StepWizard({
         })}
       </div>
 
-      <div ref={stageRef} className="j-wiz-stage" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'center' }}>
-        <jm.adapter.AnimatePresence initial={false} mode="sync">
+      <div className="j-wiz-stage"><div ref={stageRef} className="j-wiz-content">
+        <jm.adapter.AnimatePresence initial={false} mode="popLayout">
           <PanelWrap
             key={panelKey} data-wizard-panel={panelKey} className="j-wiz-panel"
-            style={{ gridArea: '1 / 1', minWidth: 0 }}
-            initial={jm.active ? { opacity: 0, x: stepDir * 18 } : false}
+            initial={jm.active ? { opacity: .16, x: stepDir * 18 } : false}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, transition: { duration: jm.active ? juiceTiming.paint.duration / 1000 : 0, ease: [0.22, 1, 0.36, 1] } }}
             transition={jm.spring('fluid')}
           >
             {completed ? (
@@ -2134,7 +2134,7 @@ export function StepWizard({
             )}
           </PanelWrap>
         </jm.adapter.AnimatePresence>
-      </div>
+      </div></div>
 
       <div className="j-wiz-footer">
         {completed ? (
@@ -2314,7 +2314,6 @@ export function Carousel({
 }: CarouselProps = {}) {
   const { playSound } = useJuice();
   const jm = useJuiceMotion();
-  const dotGroupId = useId();
   const total = Math.max(1, slides.length);
 
   const [rawIndex, setIndex] = useControllableState<number>({
@@ -2323,8 +2322,21 @@ export function Carousel({
     onChange: onIndexChange,
   });
 
-  const currentIndex = ((rawIndex % total) + total) % total;
-  const [dir, setDir] = useState<1 | -1>(1);
+  const currentIndex = Number.isInteger(rawIndex) ? ((rawIndex % total) + total) % total : 0;
+  const stage = useContentHeight(jm.active, false);
+  const [travel, setTravel] = useState({ target: currentIndex, direction: 1 });
+  const [strip, setStrip] = useState({ slot: 0, index: currentIndex, pages: new Map([[0, currentIndex]]) });
+  // One transform carries every visible page. Even a rapid reversal cannot
+  // separate the outgoing page from the incoming one.
+  if (strip.index !== currentIndex) {
+    const direction = travel.target === currentIndex ? travel.direction : Math.sign(currentIndex - strip.index);
+    const slot = jm.active ? strip.slot + direction : 0;
+    const pages = jm.active ? new Map(strip.pages) : new Map<number, number>();
+    // Autoplay can advance again before a spring finishes.
+    for (const key of pages.keys()) if (Math.abs(slot - key) > 4) pages.delete(key);
+    pages.set(slot, currentIndex);
+    setStrip({ slot, index: currentIndex, pages });
+  }
   const [dragX, setDragX] = useState<number | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -2338,7 +2350,8 @@ export function Carousel({
         ? ((nextIdx % total) + total) % total
         : Math.min(total - 1, Math.max(0, nextIdx));
       if (target === currentIndex) return;
-      setDir(nextIdx >= currentIndex ? 1 : -1);
+      const rtl = stage.current && getComputedStyle(stage.current).direction === 'rtl';
+      setTravel({ target, direction: (nextIdx >= currentIndex) !== rtl ? 1 : -1 });
       setIndex(target);
       playSound(sound);
     },
@@ -2354,6 +2367,8 @@ export function Carousel({
   }, [autoPlay, currentIndex, dragX, focused, hovered, intervalMs, jm.active, loop, next, paused, total]);
 
   const slide = slides[currentIndex] ?? slides[0];
+  const [dots] = useState(() => new Map<string, HTMLButtonElement>());
+  const { rail, pill, ready } = useSegmentedIndicator(dots, slide?.id, 'tactile');
 
   useJuiceAgentNode(
     id,
@@ -2367,14 +2382,30 @@ export function Carousel({
       next,
       prev,
       goTo: (idx?: number) => {
-        if (typeof idx === 'number') goTo(idx, 'tap');
+        if (typeof idx === 'number' && Number.isInteger(idx)) goTo(idx, 'tap');
       },
     },
   );
 
-  const MotionDiv = jm.adapter.div;
+
+  useIsomorphicLayoutEffect(() => {
+    const activeDot = slide && dots.get(slide.id);
+    if (activeDot?.parentElement?.contains(activeDot.ownerDocument.activeElement)) {
+      activeDot.focus({ preventScroll: true });
+    }
+  }, [dots, slide?.id]);
+
+  const MotionDiv = jm.active ? jm.adapter.div : 'div';
   const canPrev = total > 1 && (loop || currentIndex > 0);
   const canNext = total > 1 && (loop || currentIndex < total - 1);
+
+  const pages = jm.active ? new Map(strip.pages) : new Map([[strip.slot, currentIndex]]);
+  if (dragX && jm.active) {
+    const side = Math.sign(dragX);
+    const rtl = stage.current && getComputedStyle(stage.current).direction === 'rtl';
+    const neighbor = currentIndex + (rtl ? side : -side);
+    if (loop || (neighbor >= 0 && neighbor < total)) pages.set(strip.slot - side, (neighbor + total) % total);
+  }
 
   const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = dragStartRef.current;
@@ -2382,19 +2413,21 @@ export function Carousel({
     dragStartRef.current = null;
     setDragX(null);
     if (event.type !== 'pointerup') return;
-    const distance = event.clientX - start.x;
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+    const distance = (event.clientX - start.x) * (rtl ? -1 : 1);
     if (distance <= -36) next();
     if (distance >= 36) prev();
   };
 
   return (
-    <div id={id} className={clsx('j-slab j-wb-card', className)}
+    <div id={id} className={clsx('j-slab j-wb-card', className)} data-animate={jm.active ? undefined : 'off'}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(e) => setFocused(e.currentTarget.contains(e.relatedTarget))}
       onKeyDown={(e) => {
-        if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
-        else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+        const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+        if (e.key === 'ArrowRight') { e.preventDefault(); rtl ? prev() : next(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); rtl ? next() : prev(); }
         else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
         else if (e.key === 'End') { e.preventDefault(); goTo(total - 1); }
       }}>
@@ -2446,22 +2479,31 @@ export function Carousel({
         }}
         onPointerMove={(event) => {
           if (dragStartRef.current?.pointerId !== event.pointerId) return;
-          setDragX(Math.max(-80, Math.min(80, (event.clientX - dragStartRef.current.x) * 0.45)));
+          const dx = event.clientX - dragStartRef.current.x;
+          setDragX(Math.max(-85, Math.min(85, dx / event.currentTarget.clientWidth * 100)));
         }}
         onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
       >
-        <jm.adapter.AnimatePresence initial={false}>
-          {slide && <MotionDiv
-              key={slide.id}
-              className="j-car-slide"
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${currentIndex + 1} of ${slides.length}: ${slide.title}`}
-              initial={jm.active ? { opacity: 0, x: dir * 28 } : false}
-              animate={{ opacity: 1, x: jm.active ? dragX ?? 0 : 0 }}
-              transition={jm.spring(dragX === null ? 'fluid' : 'instant')}
-              style={{ transition: 'none' }}
-            >
+        <MotionDiv className="j-car-stage" ref={stage} {...(jm.active && {
+          initial: false,
+          animate: { x: `${-strip.slot * 100 + (dragX ?? 0)}%` },
+          transition: jm.spring(dragX === null ? 'tactile' : 'instant', { bounded: true }),
+          onAnimationComplete: () => {
+            if (strip.pages.size > 1 && dragX === null) {
+              setStrip(previous => previous === strip
+                ? { ...previous, pages: new Map([[previous.slot, previous.index]]) } : previous);
+            }
+          },
+        })}>
+          {Array.from(pages, ([slot, index]) => {
+            const slide = slides[index];
+            if (!slide) return null;
+            const active = slot === strip.slot;
+            return <div key={slot} className="j-car-slide" data-slide={slide.id}
+              style={{ left: jm.active ? `${slot * 100}%` : 0, position: active ? 'relative' : 'absolute' }}
+              role="group" aria-roledescription="slide" aria-hidden={!active || undefined}
+              inert={active ? undefined : inertValue}
+              aria-label={`${index + 1} of ${slides.length}: ${slide.title}`}>
               <div className="j-car-visual">
                 <span className="j-car-visual-tag">{slide.indexLabel}</span>
                 <SlideGraphic visual={slide.visual} />
@@ -2478,13 +2520,17 @@ export function Carousel({
                 <h3 className="j-car-slide-title">{slide.title}</h3>
                 <p className="j-car-slide-desc">{slide.description}</p>
               </div>
-            </MotionDiv>}
-        </jm.adapter.AnimatePresence>
+            </div>;
+          })}
+        </MotionDiv>
         {!slide && <div className="j-msel-empty">No slides available</div>}
       </div>
 
       <div className="j-car-dots-row">
-        <div className="j-car-dots" role="tablist" aria-label="Slide indicators">
+        <div className="j-car-dots" role="tablist" aria-label="Slide indicators" data-indicator={ready || undefined}>
+          <span ref={rail} aria-hidden="true" className="j-seg-indicator" style={{ visibility: ready ? undefined : 'hidden' }}>
+            <span ref={pill} className="j-car-marker" />
+          </span>
           {slides.map((item, idx) => {
             const isActive = idx === currentIndex;
             return (
@@ -2495,15 +2541,15 @@ export function Carousel({
                 aria-selected={isActive}
                 aria-label={`Go to slide ${idx + 1}: ${item.title}`}
                 className="j-car-dot-btn"
+                ref={button => {
+                  if (button) dots.set(item.id, button);
+                  else dots.delete(item.id);
+                }}
+                tabIndex={isActive ? 0 : -1}
                 data-active={isActive ? 'true' : undefined}
                 onClick={() => goTo(idx, 'tap')}
               >
-                {isActive ? (
-                  <jm.adapter.span className="j-car-dot-pill"
-                    layoutId={jm.active ? `j-car-dot-${dotGroupId}` : undefined}
-                    transition={jm.spring('tactile', { bounded: true })}
-                    style={{ width: 22, background: 'var(--juice-signal)', transition: 'none' }} />
-                ) : <span className="j-car-dot-pill" />}
+                <span className="j-car-dot-pill" />
               </button>
             );
           })}
