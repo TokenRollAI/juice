@@ -11,10 +11,10 @@ const envelope = Array.from({ length: 103 }, (_, i) => Math.sin((Math.PI * i) / 
 
 // Keep the phase and the animation clock alive across tuning changes. Only
 // render visible frames, and never advance by an entire backgrounded tab.
-function Scope({ mode, speed, run, pulse, reduced }: Tuning & { run: boolean; pulse: number; reduced: boolean }) {
+function Scope({ mode, speed, run, pulse }: Tuning & { run: boolean; pulse: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const settings = useRef({ mode, speed, pulse });
-  const staticMode = reduced ? mode : undefined;
+  const staticMode = run ? undefined : mode;
   const wave = useRef({ time: 0, frequency: frequency[mode] as number, speed });
   useLayoutEffect(() => {
     settings.current = { mode, speed, pulse };
@@ -32,7 +32,7 @@ function Scope({ mode, speed, run, pulse, reduced }: Tuning & { run: boolean; pu
       const dt = last ? Math.min(50, now - last) : 0;
       last = now;
       const target = settings.current;
-      const blend = reduced ? 1 : 1 - Math.exp(-dt / 90);
+      const blend = run ? 1 - Math.exp(-dt / 90) : 1;
       current.speed += (target.speed - current.speed) * blend;
       current.frequency += (frequency[target.mode]! - current.frequency) * blend;
       current.time += dt * 0.0016 * current.speed;
@@ -77,7 +77,7 @@ function Scope({ mode, speed, run, pulse, reduced }: Tuning & { run: boolean; pu
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [run, reduced, staticMode]);
+  }, [run, staticMode]);
   return <canvas ref={ref} width={840} height={226} aria-hidden="true" />;
 }
 
@@ -95,9 +95,17 @@ export function Instrument({
   const [pulse, setPulse] = useState(0);
   const { mode, speed } = tuning;
   const run = !paused && !reduced;
-  const drag = useRef<{ x: number; y: number; speed: number } | null>(null);
+  const drag = useRef<{ pointer: number; x: number; y: number; speed: number } | null>(null);
   const setSpeed = (value: number) =>
     setTuning((current) => ({ ...current, speed: Math.max(0.5, Math.min(2, Math.round(value * 20) / 20)) }));
+  function finishDrag(input: HTMLInputElement, cancel: boolean) {
+    const start = drag.current;
+    if (!start) return;
+    drag.current = null;
+    if (cancel) setSpeed(start.speed);
+    setAdjusting(false);
+    if (input.hasPointerCapture(start.pointer)) input.releasePointerCapture(start.pointer);
+  }
   const select = (index: number) => {
     setTuning((current) => ({ ...current, mode: index }));
     setPulse(performance.now());
@@ -149,7 +157,7 @@ export function Instrument({
               {speed.toFixed(2)}×
             </span>
           </div>
-          <Scope {...tuning} run={run} reduced={reduced} pulse={pulse} />
+          <Scope {...tuning} run={run} pulse={pulse} />
         </div>
         <div className="keys">
           <div className="dial">
@@ -169,44 +177,64 @@ export function Instrument({
               value={speed}
               aria-label="Spring speed"
               aria-valuetext={speed.toFixed(2) + ' times'}
-              title="Drag up or right to increase speed. Double-click to reset."
-              onChange={(e) => setSpeed(+e.target.value)}
+              title="Drag up or right to increase speed. Escape cancels. Double-click or press 0 to reset."
+              aria-keyshortcuts="0"
+              onChange={(e) => {
+                // A native range can jump to the absolute touch point before
+                // the first move. The dial uses relative motion for pointers.
+                if (!drag.current) setSpeed(+e.target.value);
+              }}
               onDoubleClick={() => setSpeed(1)}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+                if (e.key === 'Escape' && drag.current) {
+                  e.preventDefault();
+                  finishDrag(e.currentTarget, true);
+                } else if (e.key === '0' && !drag.current) {
+                  e.preventDefault();
+                  setSpeed(1);
+                }
+              }}
               onPointerDown={(e) => {
-                if (!e.isPrimary || e.button !== 0) return;
+                if (!e.isPrimary || e.button !== 0 || drag.current) return;
                 e.preventDefault();
                 setAdjusting(true);
                 e.currentTarget.focus({ preventScroll: true });
                 e.currentTarget.setPointerCapture(e.pointerId);
-                drag.current = { x: e.clientX, y: e.clientY, speed };
+                drag.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY, speed };
               }}
               onPointerMove={(e) => {
                 const start = drag.current;
-                if (start && e.currentTarget.hasPointerCapture(e.pointerId))
+                if (start?.pointer === e.pointerId && e.currentTarget.hasPointerCapture(e.pointerId))
                   setSpeed(start.speed + (e.clientX - start.x + start.y - e.clientY) / 140);
               }}
-              onLostPointerCapture={() => {
-                drag.current = null;
-                setAdjusting(false);
+              onPointerUp={(e) => {
+                if (drag.current?.pointer === e.pointerId) finishDrag(e.currentTarget, false);
               }}
+              onLostPointerCapture={(e) => {
+                if (drag.current?.pointer === e.pointerId) finishDrag(e.currentTarget, true);
+              }}
+              onBlur={(e) => finishDrag(e.currentTarget, true)}
             />
           </div>
           <div className="pads">
             {presets.map(({ name, path }, i) => (
               <button className="key" key={name} type="button" aria-pressed={i === mode} onClick={() => select(i)}>
-                <span className="lamp" />
-                <svg
-                  viewBox="0 0 26 19"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d={path} />
-                </svg>
-                {name}
+                <span className="key-cap">
+                  <span className="lamp" />
+                  <svg
+                    viewBox="0 0 26 19"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d={path} />
+                  </svg>
+                  {name}
+                </span>
               </button>
             ))}
           </div>
@@ -217,9 +245,11 @@ export function Instrument({
             disabled={reduced}
             onClick={() => pause(!paused)}
           >
-            <JuiceSwap state={String(run)}>
-              {run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
-            </JuiceSwap>
+            <span className="key-cap">
+              <JuiceSwap state={String(run)}>
+                {run ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}
+              </JuiceSwap>
+            </span>
           </button>
         </div>
       </div>

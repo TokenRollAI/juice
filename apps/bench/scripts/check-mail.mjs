@@ -68,7 +68,11 @@ try {
         await page.keyboard.press('Enter');
       } else {
         // The inset around the visible button still belongs to the touch target.
+        await input.evaluate(el => {
+          el.addEventListener('blur', () => { el.dataset.blurred = 'true'; }, { once: true });
+        });
         await page.touchscreen.tap(target.x + 2, target.y + target.height / 2);
+        assert.equal(await input.getAttribute('data-blurred'), null, 'Clearing triggered validation on the old value');
       }
       assert.equal(await input.inputValue(), '');
       assert.ok(await input.evaluate(el => el === document.activeElement));
@@ -105,6 +109,23 @@ try {
     await button(/^Mailboxes/).click();
     await page.getByRole('menuitem', { name: /^Inbox/ }).click();
     await checkFolder('Inbox', 8);
+    // Keep the last message reachable through two overlapping transitions.
+    await row.press('End');
+    const last = active.locator('.mail-row').last();
+    const id = await last.getAttribute('data-letter');
+    await page.keyboard.press('Enter');
+    await button('Archive message').press('Enter');
+    await active.locator('.mail-undo:focus').waitFor();
+    await page.keyboard.press('Enter');
+    await checkFolder('Inbox', 8);
+    await page.waitForFunction(letter => {
+      const row = document.activeElement;
+      const list = row.closest('.mail-rows');
+      if (!list || row.dataset.letter !== letter) return false;
+      const bounds = row.getBoundingClientRect();
+      const viewport = list.getBoundingClientRect();
+      return bounds.top >= viewport.top - 1 && bounds.bottom <= viewport.bottom + 1;
+    }, id);
     assert.equal(await active.count(), 1);
     assert.deepEqual(errors, []);
     await page.close();

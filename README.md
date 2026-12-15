@@ -195,6 +195,7 @@ pnpm build:offline   # optional standalone playground at .tmp/juice-ui/Juice-UI.
 pnpm typecheck
 pnpm test
 pnpm check:mail      # exercise the built inbox in a local Chrome installation
+pnpm check:interactions  # exercise pointer, keyboard and touch transitions in Chrome
 pnpm check:examples  # compile the copied React, CLI, shadcn and Vue files
 pnpm check:adoption  # pack both libraries and verify browser styles, SSR imports and strict types
 ```

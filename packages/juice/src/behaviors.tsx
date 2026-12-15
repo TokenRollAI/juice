@@ -809,11 +809,22 @@ export function useJuicePress({
   const [contact, setContact] = useState(false);
 
   const pressing = useRef(false);
+  const end = useCallback(() => {
+    if (!pressing.current) return;
+    pressing.current = false;
+    setPressed(false);
+    onPressEnd?.();
+  }, [onPressEnd]);
   const showContact = useCallback((event: SyntheticEvent<HTMLElement>) => {
-    if (disabled || !observeJuicePress(event, () => setContact(false))) return false;
+    if (disabled || !observeJuicePress(event, () => {
+      // Window blur and lost pointer capture can end contact without a
+      // corresponding keyup, pointerup or blur on the button itself.
+      end();
+      setContact(false);
+    })) return false;
     setContact(true);
     return true;
-  }, [disabled]);
+  }, [disabled, end]);
   const start = useCallback((event: SyntheticEvent<HTMLElement>) => {
     if (pressing.current || !showContact(event)) return;
     pressing.current = true;
@@ -821,13 +832,6 @@ export function useJuicePress({
     if (sound !== false) playSound(sound);
     onPressStart?.();
   }, [showContact, sound, playSound, onPressStart]);
-
-  const end = useCallback(() => {
-    if (!pressing.current) return;
-    pressing.current = false;
-    setPressed(false);
-    onPressEnd?.();
-  }, [onPressEnd]);
 
   useEffect(() => {
     if (disabled) end();

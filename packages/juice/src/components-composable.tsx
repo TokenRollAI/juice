@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
+import { animate, useMotionValue, type MotionValue } from 'motion/react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import {
   assignRef,
@@ -219,12 +220,13 @@ type Layer = {
   depth: number;
   kind: 'dialog' | 'sheet' | 'menu' | 'popover';
   side?: Side;
+  sheetY?: MotionValue<string>;
 };
 const LayerContext = createContext<Layer | null>(null);
 
-function LayerRoot({ kind, side, open, defaultOpen = false, onOpenChange, pending = false,
+function LayerRoot({ kind, side, sheetY, open, defaultOpen = false, onOpenChange, pending = false,
   dismissOnEscape = true, dismissOnOutsideClick = true, children,
-}: OpenProps & Pick<Layer, 'kind' | 'side'>) {
+}: OpenProps & Pick<Layer, 'kind' | 'side' | 'sheetY'>) {
   const parent = useContext(LayerContext);
   const [visible, change] = useControllableState({ value: open, defaultValue: defaultOpen, onChange: onOpenChange });
   const trigger = useRef<HTMLElement>(null);
@@ -235,7 +237,7 @@ function LayerRoot({ kind, side, open, defaultOpen = false, onOpenChange, pendin
   const setOpen = useCallback((next: boolean) => { if (next || !pending) change(next); }, [change, pending]);
   return (
     <LayerContext.Provider value={{
-      id, open: visible, setOpen, pending, trigger, anchor, surface, initialFocus,
+      id, open: visible, setOpen, pending, trigger, anchor, surface, initialFocus, sheetY,
       escape: dismissOnEscape, outside: dismissOnOutsideClick, parent, depth: (parent?.depth ?? -1) + 1, kind, side,
     }}>
       {children}
@@ -312,6 +314,10 @@ const LayerTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TriggerProps>
 });
 
 const focusableSelector = 'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+function tabbablesIn(node: HTMLElement) {
+  return Array.from(node.querySelectorAll<HTMLElement>(focusableSelector))
+    .filter(el => el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[inert],[hidden]') && !el.matches(':disabled'));
+}
 const menuItemSelector = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
 const menuItems = (node: HTMLElement) => itemsIn(node, '[role="menu"]', menuItemSelector);
 const openLayers = new WeakMap<Document, HTMLElement[]>();
@@ -360,8 +366,7 @@ function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
     openLayers.set(doc, stack);
     stack.push(node);
 
-    const tabbables = () => Array.from(node.querySelectorAll<HTMLElement>(focusableSelector))
-      .filter(el => el.tabIndex >= 0 && el.getClientRects().length && !el.closest('[inert],[hidden]'));
+    const tabbables = () => tabbablesIn(node);
 
     const openFocusEvent = createCancelableEvent('openAutoFocus');
     latest.current.callbacks.onOpenAutoFocus?.(openFocusEvent);
@@ -374,7 +379,7 @@ function useLayerInteraction(layer: Layer, callbacks: LayerCallbacks = {}) {
 
     const top = () => stack.at(-1) === node;
     const keydown = (event: globalThis.KeyboardEvent) => {
-      if (!top() || event.defaultPrevented) return;
+      if (!top() || event.defaultPrevented || event.isComposing) return;
       const { layer: current, callbacks: cbs } = latest.current;
       if (event.key === 'Escape') {
         const targetEl = event.target instanceof Element ? event.target : null;
@@ -458,7 +463,8 @@ type ModalLabels = { setTitle: (id?: string) => void; setDescription: (id?: stri
 const LabelContext = createContext<ModalLabels | null>(null);
 function DialogRoot(props: OpenProps) { return <LayerRoot kind="dialog" {...props} />; }
 function SheetRoot({ side = 'right', ...props }: OpenProps & { side?: Side }) {
-  return <LayerRoot kind="sheet" side={side} {...props} />;
+  const sheetY = useMotionValue('0%');
+  return <LayerRoot kind="sheet" side={side} sheetY={sheetY} {...props} />;
 }
 
 function Overlay(props: DivProps) {
@@ -525,6 +531,7 @@ const ModalContent = /* @__PURE__ */ presentSurface<ModalContentProps>(/* @__PUR
         style={{
           zIndex: 1001 + layer.depth * 2,
           ...(!edge && { translate: '-50% -50%', transform: 'none' }),
+          ...(edge === 'bottom' && layer.sheetY && { y: layer.sheetY }),
           ...style,
           animation: 'none',
         }}
@@ -579,48 +586,55 @@ function SheetBody({ className, ...props }: DivProps) {
   return <div {...props} className={clsx('j-sheet-body', className)} />;
 }
 
-function SheetHandle({ className, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, ...props }: DivProps) {
+function SheetHandle({ className, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, ...props }: DivProps) {
   const layer = useSlot(LayerContext, 'Sheet.Handle');
-  const dragRef = useRef<{ pointerId: number; startY: number; startTime: number; deltaY: number } | null>(null);
-
-  const resetSurface = (node: HTMLDivElement | null) => {
-    if (!node) return;
-    node.style.transition = '';
-    node.style.transform = '';
-  };
+  const jm = useJuiceMotion();
+  const { sheetY } = layer;
+  const dragRef = useRef<{ pointerId: number; startY: number; startTime: number; height: number; offset: number } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!layer.open) dragRef.current = null;
+  }, [layer.open]);
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     onPointerDown?.(event);
-    if (event.defaultPrevented || layer.side !== 'bottom' || layer.pending) return;
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
-    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, startTime: Date.now(), deltaY: 0 };
+    const panel = layer.surface.current;
+    if (!sheetY || panel?.dataset.side !== 'bottom' || event.defaultPrevented || layer.pending) return;
+    const height = panel.offsetHeight;
+    if (!height) return;
+    if (!event.isPrimary || event.button !== 0 || dragRef.current) return;
+    // Gesture, entrance and exit share one position, even on a second grab.
+    sheetY.stop();
+    const offset = parseFloat(sheetY.get()) * height / 100;
+    dragRef.current = { pointerId: event.pointerId, startY: event.clientY, startTime: event.timeStamp, height, offset };
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    if (layer.surface.current) {
-      layer.surface.current.style.transition = 'none';
-    }
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     onPointerMove?.(event);
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const deltaY = Math.max(0, event.clientY - drag.startY);
-    drag.deltaY = deltaY;
-    if (layer.surface.current) {
-      layer.surface.current.style.transform = deltaY > 0 ? `translateY(${deltaY}px)` : '';
-    }
+    if (event.defaultPrevented || !drag || drag.pointerId !== event.pointerId) return;
+    const delta = Math.max(0, Math.min(drag.height, drag.offset + event.clientY - drag.startY));
+    sheetY?.set(`${100 * delta / drag.height}%`);
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
     const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag || drag.pointerId !== event.pointerId || !sheetY) return;
     dragRef.current = null;
-    const elapsed = Math.max(1, Date.now() - drag.startTime);
-    const velocity = drag.deltaY / elapsed;
-    resetSurface(layer.surface.current);
-    if (!cancelled && !layer.pending && (drag.deltaY >= 80 || velocity >= 0.55)) {
+    const delta = event.clientY - drag.startY;
+    const velocity = delta / Math.max(1, event.timeStamp - drag.startTime);
+    const settle = () => {
+      const panel = layer.surface.current;
+      if (!panel || panel.hasAttribute('inert') || dragRef.current) return;
+      if (jm.active) animate(sheetY, '0%', jm.spring('sheet', { bounded: true }));
+      else sheetY.jump('0%');
+    };
+    if (!cancelled && !event.defaultPrevented && !layer.pending && (delta >= 80 || (delta >= 10 && velocity >= 0.55))) {
       layer.setOpen(false);
-    }
+      // Let the exit own the release frame. Return only if a controlled
+      // parent keeps the sheet open after this event.
+      queueMicrotask(settle);
+    } else settle();
   };
 
   return (
@@ -633,6 +647,7 @@ function SheetHandle({ className, onPointerDown, onPointerMove, onPointerUp, onP
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => { onPointerUp?.(e); finishDrag(e, false); }}
       onPointerCancel={(e) => { onPointerCancel?.(e); finishDrag(e, true); }}
+      onLostPointerCapture={(e) => { onLostPointerCapture?.(e); finishDrag(e, true); }}
     >
       <span className="j-sheet-handle-bar" aria-hidden="true" />
     </div>
@@ -685,7 +700,7 @@ export type PopoverContentProps = DivProps & LayerCallbacks & {
 };
 
 const PopoverContent = /* @__PURE__ */ presentSurface<PopoverContentProps>(/* @__PURE__ */ forwardRef<HTMLDivElement, PopoverContentProps>(function PopoverContent(
-  { side = 'bottom', align = 'center', sideOffset = 8, placement, className, style,
+  { side = 'bottom', align = 'center', sideOffset = 8, placement, className, style, onKeyDown,
     onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown, ...props },
   forwardedRef,
 ) {
@@ -712,6 +727,23 @@ const PopoverContent = /* @__PURE__ */ presentSurface<PopoverContentProps>(/* @_
         id={layer.id}
         data-juice-floating="true"
         className={clsx('j-floating-pop', 'j-popover-content', className)}
+        onKeyDown={chainEvent(onKeyDown, (event: KeyboardEvent<HTMLDivElement>) => {
+          if (event.key !== 'Tab' || layer.pending || !event.currentTarget.contains(event.target as Node)) return;
+          const targets = tabbablesIn(event.currentTarget);
+          const current = targets.indexOf(event.target as HTMLElement);
+          const next = targets[current + (event.shiftKey ? -1 : 1)];
+          // Keep the close action reachable on systems that skip buttons
+          // when tabbing from an input at the end of the document.
+          if (next) {
+            event.preventDefault();
+            next.focus();
+            return;
+          }
+          // Restore the trigger before the browser advances to its next sibling,
+          // so a portalled popover keeps the same Tab order as an inline one.
+          if (event.shiftKey) event.preventDefault();
+          layer.setOpen(false);
+        })}
         inert={open ? undefined : inertValue}
         aria-hidden={!open || undefined}
         initial={jm.active ? floatingEntrance : false}
@@ -769,6 +801,10 @@ const MenuContent = /* @__PURE__ */ presentSurface<MenuContentProps>(/* @__PURE_
   const preferred = placement ?? (submenu ? 'right-start' : 'bottom-start');
   const { surface, trigger, open } = layer;
   const typeahead = useRef({ value: '', at: 0 });
+  useIsomorphicLayoutEffect(() => {
+    // Exit presence keeps this instance alive during a quick reopen.
+    if (!open) typeahead.current = { value: '', at: 0 };
+  }, [open]);
 
   useFloatingPosition(open, trigger, surface, preferred, sideOffset);
   const jm = useJuiceMotion();
@@ -1362,8 +1398,19 @@ function TabPanel({ value, keepMounted, children, ...props }: DivProps & { value
   const tabs = useSlot(TabsContext, 'Tabs.Panel');
   const id = itemId(tabs.id, value);
   const active = value === tabs.value;
+  const panel = useRef<HTMLDivElement>(null);
+  const heldFocus = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (active) return;
+    if (tabs.value !== undefined) {
+      restorePanelFocus(panel.current, itemId(tabs.id, tabs.value) + '-tab', heldFocus.current);
+    }
+    heldFocus.current = false;
+  }, [active, tabs.id, tabs.value]);
   return (
-    <div {...props} role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab'} tabIndex={0} hidden={!active}
+    <div {...props} ref={panel} role="tabpanel" id={id + '-panel'} aria-labelledby={id + '-tab'} tabIndex={0} hidden={!active}
+      onFocusCapture={event => { heldFocus.current = true; props.onFocusCapture?.(event); }}
+      onBlurCapture={event => { heldFocus.current = false; props.onBlurCapture?.(event); }}
       style={active ? props.style : { ...props.style, display: 'none' }}>
       {(active || (keepMounted ?? tabs.keepMounted)) && children}
     </div>

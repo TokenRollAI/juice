@@ -1154,7 +1154,7 @@ export function CalendarRangePicker({
   }
 
   return (
-    <div id={id} className={clsx('j-slab j-wb-card j-cal', className)} data-width="compact">
+    <div id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} className={clsx('j-slab j-wb-card j-cal', className)} data-width="compact">
       <div className="j-wb-head">
         <span className="j-wb-title">
           <Calendar size={14} aria-hidden="true" style={{ color: 'var(--juice-signal)' }} />
@@ -1173,20 +1173,16 @@ export function CalendarRangePicker({
 
       <div className="j-cal-presets" role="group" aria-label="Quick date presets">
         {presets.map((p) => (
-          <jm.adapter.button
+          <button
             key={p.id}
-            data-motion-press="true"
-            whileTap={jm.active ? { scale: 0.96 } : undefined}
-            transition={jm.spring('snappy')}
-            style={{ transform: 'none' }}
             type="button"
             className="j-cal-preset-btn"
             aria-pressed={activePreset === p.id}
             data-active={activePreset === p.id ? 'true' : undefined}
             onClick={() => applyPreset(p.id)}
           >
-            {p.label}
-          </jm.adapter.button>
+            <span>{p.label}</span>
+          </button>
         ))}
       </div>
 

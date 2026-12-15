@@ -184,14 +184,31 @@ export function attachSegmentIndicator(
       return;
     }
 
-    // Both the lane and the buttons are positioned relative to the segmented root.
-    // Offsets exclude the button's press transform and work in both directions.
-    target = contain([button.offsetLeft, button.offsetTop, button.offsetWidth, button.offsetHeight], bounds);
+    // Offsets stay in the track's own coordinates even inside a scaled preview.
+    // Keep subpixel flex widths when viewport geometry agrees with those offsets.
+    const local: Box = [button.offsetLeft, button.offsetTop, button.offsetWidth, button.offsetHeight];
+    const origin = lane.getBoundingClientRect?.();
+    if (origin) {
+      const rect = button.getBoundingClientRect();
+      const precise: Box = [rect.left - origin.left, rect.top - origin.top, rect.width, rect.height];
+      if (axes.every(axis => Math.abs(precise[axis] - local[axis]) <= 0.5)) {
+        for (const axis of axes) local[axis] = precise[axis];
+      }
+    }
+    target = contain(local, bounds);
     if (!position || !animate || resized) {
       cancel();
       position = target;
     } else {
       position = contain(position, bounds);
+      // A rapid retarget must not sail past a nearer tab or continue in the
+      // old direction. A critically damped spring approaches monotonically
+      // for initial velocities between zero and rate * remaining distance.
+      for (const axis of axes) {
+        const limit = rate * (target[axis] - position[axis]);
+        if (velocity[axis] * limit <= 0) velocity[axis] = 0;
+        else if (Math.abs(velocity[axis]) > Math.abs(limit)) velocity[axis] = limit;
+      }
       if (frame === undefined && position.some((value, index) => value !== target[index])) {
         lastTime = view.performance.now();
         frame = view.requestAnimationFrame(tick);

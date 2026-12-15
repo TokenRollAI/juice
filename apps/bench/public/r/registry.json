@@ -73,6 +73,11 @@
           "type": "registry:lib"
         },
         {
+          "path": "components/juice/internal/segmented-motion.ts",
+          "target": "components/juice/internal/segmented-motion.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "components/juice/internal/press.ts",
           "target": "components/juice/internal/press.ts",
           "type": "registry:lib"
@@ -103,8 +108,8 @@
           "type": "registry:component"
         },
         {
-          "path": "components/juice/internal/segmented-motion.ts",
-          "target": "components/juice/internal/segmented-motion.ts",
+          "path": "components/juice/internal/rolling.ts",
+          "target": "components/juice/internal/rolling.ts",
           "type": "registry:lib"
         }
       ]
@@ -169,7 +174,8 @@
         "https://juice.tokenroll.ai/r/juice-core.json"
       ],
       "dependencies": [
-        "clsx"
+        "clsx",
+        "motion@14"
       ],
       "files": [
         {
@@ -181,6 +187,30 @@
           "path": "components/juice/styles/dialog.css",
           "target": "components/juice/styles/dialog.css",
           "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "tabs",
+      "type": "registry:component",
+      "title": "Tabs",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json"
+      ],
+      "dependencies": [
+        "clsx"
+      ],
+      "files": [
+        {
+          "path": "components/juice/tabs.tsx",
+          "target": "components/juice/tabs.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/disclosure.ts",
+          "target": "components/juice/internal/disclosure.ts",
+          "type": "registry:lib"
         }
       ]
     },
@@ -405,6 +435,7 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/tabs.json",
         "https://juice.tokenroll.ai/r/juice-primitives.json"
       ],
       "dependencies": [],

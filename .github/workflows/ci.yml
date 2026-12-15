@@ -44,6 +44,9 @@ jobs:
       - name: Exercise the production mail demo in Chrome
         run: pnpm check:mail
 
+      - name: Exercise keyboard and touch interactions in Chrome
+        run: pnpm check:interactions
+
       - name: Verify the examples users can copy
         run: pnpm check:examples
 

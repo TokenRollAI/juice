@@ -700,25 +700,26 @@ export const PromptComposer = forwardRef<HTMLDivElement, PromptComposerProps>(fu
         <div className="j-composer-tools-leading">{leadingTools}</div>
         <div className="j-composer-tools-trailing">
           {trailingTools}
-          <jm.adapter.button type="button" className="j-btn j-composer-action" data-size="sm"
+          <button type="button" {...pressEvents} className="j-btn j-composer-action" data-size="sm"
             data-variant={showStop ? 'danger' : queueing ? 'secondary' : 'primary'}
-            aria-label={actionLabel} disabled={showStop ? disabled : !canSend} data-motion-press="true"
-            whileTap={jm.active ? { scale: 0.95 } : undefined} transition={jm.spring('snappy')}
+            aria-label={actionLabel} disabled={showStop ? disabled : !canSend} data-animate={jm.active ? undefined : 'off'}
             onClick={showStop ? () => { playSound('tap'); onStop?.(); } : submit}>
-            <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 14, height: 14 }}>
-              <jm.adapter.AnimatePresence initial={false}>
-                <jm.adapter.span key={showStop ? 'stop' : 'send'} style={{ gridArea: '1 / 1', display: 'flex' }}
-                  initial={jm.active ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  transition={{ duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] }}>
-                  {showStop ? <Square size={12} /> : <ArrowUp size={13} />}
-                </jm.adapter.span>
-              </jm.adapter.AnimatePresence>
+            <span className="j-btn-content">
+              <span aria-hidden="true" style={{ display: 'grid', placeItems: 'center', width: 14, height: 14 }}>
+                <jm.adapter.AnimatePresence initial={false}>
+                  <jm.adapter.span key={showStop ? 'stop' : 'send'} style={{ gridArea: '1 / 1', display: 'flex' }}
+                    initial={jm.active ? { opacity: 0 } : false} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    transition={{ duration: jm.active ? 0.16 : 0, ease: [0.22, 1, 0.36, 1] }}>
+                    {showStop ? <Square size={12} /> : <ArrowUp size={13} />}
+                  </jm.adapter.span>
+                </jm.adapter.AnimatePresence>
+              </span>
+              <span aria-hidden="true" style={{ display: 'grid' }}>
+                {[...new Set([sendLabel, stopLabel, ...(queueing ? [queueLabel] : [])])].map(label =>
+                  <span key={label} style={{ gridArea: '1 / 1', visibility: label === actionLabel ? 'visible' : 'hidden' }}>{label}</span>)}
+              </span>
             </span>
-            <span aria-hidden="true" style={{ display: 'grid' }}>
-              {[...new Set([sendLabel, stopLabel, ...(queueing ? [queueLabel] : [])])].map(label =>
-                <span key={label} style={{ gridArea: '1 / 1', visibility: label === actionLabel ? 'visible' : 'hidden' }}>{label}</span>)}
-            </span>
-          </jm.adapter.button>
+          </button>
         </div>
       </div>
     </div>

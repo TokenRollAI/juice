@@ -34,10 +34,11 @@ import {
 } from './behaviors.tsx';
 import { Button, IconButton } from './button.tsx';
 import { pressEvents } from './press.ts';
+import { rovingIndex } from './track.ts';
 import { inertValue } from './react-compat.ts';
 import { DualRangeSlider } from './components-radix-primitives.tsx';
-import { Sheet } from './components-composable.tsx';
-import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
+import { Sheet, Tabs } from './components-composable.tsx';
+import { Badge, Checkbox, Kbd, RollingNumber } from './components.tsx';
 
 // ---------------------------------------------------------------------------
 // 13. OtpField (OneTimeCode — 6-Digit Auto-Advance & Paste Verification)
@@ -297,56 +298,78 @@ export function TimeSlotPicker({
   defaultSlot?: string;
 }) {
   const { playSound } = useJuice();
-  const [day, setDay] = useState(defaultDay);
-  const [slot, setSlot] = useState(defaultSlot);
+  const animate = useJuiceMotionEnabled();
+  const [day, setDay] = useState(() => DAYS.find(d => d.id === defaultDay) ?? DAYS[2]);
+  const [slot, setSlot] = useState(() => SLOTS.find(s => s === defaultSlot) ?? SLOTS[2]);
   const [booked, setBooked] = useState(false);
 
-  useJuiceAgentNode(
-    id,
-    'TimeSlotPicker',
-    { day, slot, booked },
-    {
-      selectDay: (d: string) => {
-        playSound('tick');
-        setDay(String(d));
-        setBooked(false);
-      },
-      selectSlot: (s: string) => {
-        playSound('tap');
-        setSlot(String(s));
-        setBooked(false);
-      },
-      book: () => {
-        playSound('paid');
-        setBooked(true);
-      },
-    },
-  );
+  function selectDay(value: string) {
+    const next = DAYS.find(d => d.id === value);
+    if (!next) return false;
+    if (day === next) return;
+    playSound('tick');
+    setDay(next);
+    setBooked(false);
+  }
+  function selectSlot(value: string) {
+    const next = SLOTS.find(s => s === value);
+    if (!next) return false;
+    if (slot === next) return;
+    playSound('tap');
+    setSlot(next);
+    setBooked(false);
+  }
+  function book() {
+    if (booked) return;
+    playSound('paid');
+    setBooked(true);
+  }
+  function reschedule() {
+    if (!booked) return;
+    playSound('tap');
+    setBooked(false);
+  }
+  useJuiceAgentNode(id, 'TimeSlotPicker', { day: day.id, slot, booked }, { selectDay, selectSlot, book, reschedule });
+
+  // Each group is one Tab stop. Up/down in the two-column grid stays in
+  // the same visual column. Horizontal movement follows the reading direction.
+  function move(event: React.KeyboardEvent<HTMLDivElement>, columns: number) {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+    const group = event.currentTarget;
+    const buttons = Array.from(group.querySelectorAll('button'));
+    const index = buttons.indexOf(event.target as HTMLButtonElement);
+    if (index < 0) return;
+    const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    const rtl = !vertical && group.ownerDocument.defaultView?.getComputedStyle(group).direction === 'rtl';
+    const next = vertical
+      ? (index + (event.key === 'ArrowUp' ? -columns : columns) + buttons.length) % buttons.length
+      : rovingIndex(event.key, index, buttons.length, 'horizontal', rtl);
+    if (next === undefined) return;
+    event.preventDefault();
+    buttons[next]?.focus();
+    buttons[next]?.click();
+  }
 
   return (
-    <div id={id} className="j-slab j-slot-card">
+    <div id={id} {...pressEvents} className="j-slab j-slot-card" data-animate={animate ? undefined : 'off'}>
       <div className="j-slab-heading">
-        <span>
-          <Calendar size={14} />
-          <span>Review · Nov</span>
-        </span>
-        <Badge tone={booked ? 'ok' : 'signal'}>{booked ? 'Booked' : `${day.toUpperCase()} ${slot}`}</Badge>
+        <span><Calendar size={14} aria-hidden="true" />Review</span>
+        <Badge tone={booked ? 'ok' : 'signal'}>
+          {booked ? <><Check size={13} aria-hidden="true" />Booked</> : `${day.day}, Nov ${day.date}`}
+        </Badge>
       </div>
 
-      <div className="j-day-strip" role="tablist" aria-label="Select day">
-        {DAYS.map((d) => (
+      <div className="j-day-strip" role="radiogroup" aria-label="Day in November" onKeyDown={event => move(event, 1)}>
+        {DAYS.map(d => (
           <button
             key={d.id}
             type="button"
-            role="tab"
-            aria-selected={day === d.id}
-            data-active={day === d.id ? 'true' : undefined}
+            role="radio"
+            aria-checked={day === d}
+            tabIndex={day === d ? 0 : -1}
+            data-active={day === d || undefined}
             className="j-day-btn"
-            onClick={() => {
-              playSound('tick');
-              setDay(d.id);
-              setBooked(false);
-            }}
+            onClick={() => selectDay(d.id)}
           >
             <span>{d.day}</span>
             <span>{d.date}</span>
@@ -354,18 +377,17 @@ export function TimeSlotPicker({
         ))}
       </div>
 
-      <div className="j-time-grid">
-        {SLOTS.map((s) => (
+      <div className="j-time-grid" role="radiogroup" aria-label="Time" onKeyDown={event => move(event, 2)}>
+        {SLOTS.map(s => (
           <button
             key={s}
             type="button"
-            data-selected={slot === s ? 'true' : undefined}
+            role="radio"
+            aria-checked={slot === s}
+            tabIndex={slot === s ? 0 : -1}
+            data-selected={slot === s || undefined}
             className="j-time-pill"
-            onClick={() => {
-              playSound('tap');
-              setSlot(s);
-              setBooked(false);
-            }}
+            onClick={() => selectSlot(s)}
           >
             <span>{s}</span>
             <span>PST</span>
@@ -373,24 +395,15 @@ export function TimeSlotPicker({
         ))}
       </div>
 
-      <button
-        type="button"
-        className="j-state-btn"
-        data-state={booked ? 'success' : 'idle'}
-        onClick={() => {
-          playSound(booked ? 'tap' : 'paid');
-          setBooked((b) => !b);
-        }}
-      >
-        {booked ? (
-          <>
-            <Check size={14} />
-            <span>Confirmed · Tap to reschedule</span>
-          </>
-        ) : (
-          <span>Hold Slot · {slot} PST</span>
-        )}
+      <button type="button" className="j-state-btn" data-state={booked ? 'success' : 'idle'} onClick={booked ? reschedule : book}>
+        <span className="j-slot-actions">
+          <span aria-hidden={booked}>Confirm {slot} PST</span>
+          <span aria-hidden={!booked}><RefreshCw size={14} aria-hidden="true" />Reschedule</span>
+        </span>
       </button>
+      <span className="j-sr-only" role="status">
+        {booked && `Booked for ${day.day}, November ${day.date} at ${slot} PST.`}
+      </span>
     </div>
   );
 }
@@ -1203,7 +1216,7 @@ export function DrawerSheet({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <strong>Production environment</strong><Badge tone="ok">Healthy</Badge>
         </div>
-        <Sheet.Trigger className="j-state-btn" style={{ marginTop: 12 }}>Open Rollback Sheet</Sheet.Trigger>
+        <Sheet.Trigger className="j-state-btn" style={{ marginTop: 12 }}><span>Open Rollback Sheet</span></Sheet.Trigger>
         <Sheet.Portal>
           <Sheet.Overlay />
           <Sheet.Content style={{ width: 'min(36rem, 100%)', marginInline: 'auto', boxSizing: 'border-box' }}>
@@ -1231,75 +1244,34 @@ export function DrawerSheet({
 // ---------------------------------------------------------------------------
 
 export function TabsMorph({ id = 'tabs-morph' }: { id?: string }) {
-  const [tab, setTab] = useState<'overview' | 'bindings' | 'logs'>('overview');
-
-  useJuiceAgentNode(id, 'TabsMorph', { tab }, { setTab: (t: 'overview' | 'bindings' | 'logs') => setTab(t) });
-
-  const jm = useJuiceMotion();
-  const MotionDiv = jm.adapter?.div;
-
-  const panelBody = (
-    <>
-      {tab === 'overview' && (
-        <>
-          <div className="j-tabs-summary">
-            <span>Requests</span>
-            <Badge tone="ok">99.98% SLA</Badge>
-          </div>
-          <div className="j-tabs-value">
-            <RollingNumber value={48290} /> <span>req/s</span>
-          </div>
-        </>
-      )}
-      {tab === 'bindings' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, font: 'var(--juice-type-compact)' }}>
-          <div className="j-tabs-summary">
-            <span>D1 · MAIN_DB</span>
-            <Kbd>Connected</Kbd>
-          </div>
-          <div className="j-tabs-summary">
-            <span>KV · SESSION_STORE</span>
-            <Kbd>Connected</Kbd>
-          </div>
-        </div>
-      )}
-      {tab === 'logs' && (
-        <div style={{ fontFamily: 'var(--juice-font-mono)', fontSize: '0.8125rem', color: 'var(--juice-soft)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div>20:18:02 GET /api/bench 200 4ms</div>
-          <div>20:18:04 POST /api/act 200 7ms</div>
-        </div>
-      )}
-    </>
-  );
+  const [tab, setTab] = useState('overview');
+  useJuiceAgentNode(id, 'TabsMorph', { tab }, {
+    setTab(value: string) {
+      if (value !== 'overview' && value !== 'bindings' && value !== 'logs') return false;
+      setTab(value);
+    },
+  });
 
   return (
-    <div id={id} className="j-slab j-tabs-card">
-      <SegmentedControl
-        options={[
-          { value: 'overview', label: 'Overview' },
-          { value: 'bindings', label: 'Bindings' },
-          { value: 'logs', label: 'Logs' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-
-      <div className="j-tabs-panel">
-        {MotionDiv ? (
-          <MotionDiv
-            key={tab}
-            initial={jm.active ? { opacity: 0, y: 5 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={jm.spring('snappy')}
-            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-          >
-            {panelBody}
-          </MotionDiv>
-        ) : (
-          panelBody
-        )}
-      </div>
-    </div>
+    <Tabs.Root id={id} className="j-slab j-tabs-card" value={tab} onValueChange={setTab} keepMounted>
+      <Tabs.List aria-label="Service details">
+        <Tabs.Trigger value="overview">Overview</Tabs.Trigger>
+        <Tabs.Trigger value="bindings">Bindings</Tabs.Trigger>
+        <Tabs.Trigger value="logs">Logs</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Panel value="overview" className="j-tabs-panel">
+        <div className="j-tabs-summary">Requests <Badge tone="ok">99.98% SLA</Badge></div>
+        <div className="j-tabs-value"><RollingNumber value={48290} /> <span>req/s</span></div>
+      </Tabs.Panel>
+      <Tabs.Panel value="bindings" className="j-tabs-panel j-tabs-bindings">
+        <div className="j-tabs-summary">D1 · MAIN_DB <Badge tone="ok">Connected</Badge></div>
+        <div className="j-tabs-summary">KV · SESSION_STORE <Badge tone="ok">Connected</Badge></div>
+      </Tabs.Panel>
+      <Tabs.Panel value="logs" className="j-tabs-panel">
+        <code>20:18:02 GET /api/bench 200 4ms</code>
+        <code>20:18:04 POST /api/act 200 7ms</code>
+      </Tabs.Panel>
+    </Tabs.Root>
   );
 }
 
@@ -1478,7 +1450,7 @@ export function CodeDiffReveal({
   useJuiceAgentNode(id, 'CodeDiffReveal', { applied }, { apply: () => setApplied(true), revert: () => setApplied(false), toggle });
 
   return (
-    <div id={id} className="j-slab j-diff-card">
+    <div id={id} {...pressEvents} className="j-slab j-diff-card">
       <div className="j-slab-heading">
         <span>tokens.css · #19</span>
         <Badge tone={applied ? 'ok' : 'warn'}>{applied ? 'Applied' : '+2 -1 lines'}</Badge>

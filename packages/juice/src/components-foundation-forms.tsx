@@ -167,9 +167,11 @@ export const TextField = /* @__PURE__ */ forwardRef<HTMLInputElement, TextFieldP
             label={clearLabel ?? `Clear ${label ?? rest['aria-label'] ?? 'input'}`}
             variant="ghost"
             size="xs"
+            // Keep focus through a tap so blur validation never sees the old value.
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               setValue('');
-              inputRef.current?.focus();
+              inputRef.current?.focus({ preventScroll: true });
             }}
           >
             <X size={16} aria-hidden="true" />
@@ -1091,8 +1093,6 @@ function SelectComponent<T extends string = string>(props: LegacySelectProps<T> 
 export const Select = /* @__PURE__ */ Object.assign(SelectComponent, SelectMenu);
 
 const radioCardStyles = `
-  .j-radio-card > .j-radio-dot > .j-radio-dot-inner { visibility: hidden; }
-  .j-radio-card:has(> input:checked) .j-radio-dot-inner { visibility: visible; }
   .j-radio-card:has(> input:focus-visible) {
     outline: 2px solid var(--juice-signal);
     outline-offset: 2px;
@@ -1119,6 +1119,9 @@ export function RadioCard({
     <>
       <style href="juice-foundation-radio-card" precedence="default">{radioCardStyles}</style>
       <label
+        {...pressEvents}
+        data-juice-pressable=""
+        data-disabled={disabled || undefined}
         className={clsx('j-radio-card', className)}
         data-checked={controlledChecked ? true : undefined}
         style={{ position: 'relative' }}

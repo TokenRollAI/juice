@@ -44,7 +44,8 @@ export type {
 } from './internal/core.ts';
 
 function button(label: string, className: string, onClick: () => void, attrs = {}) {
-  return h('button', { type: 'button', class: className, ...pressEvents, onClick, ...attrs }, label);
+  return h('button', { type: 'button', class: className, ...pressEvents, onClick, ...attrs },
+    label ? [h('span', label)] : undefined);
 }
 
 const stateLabels: Record<ActionButtonStage, [string, BadgeTone]> = {

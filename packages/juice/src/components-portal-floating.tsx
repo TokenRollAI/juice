@@ -670,6 +670,23 @@ export type TooltipOptions = {
   delay?: number;
 };
 
+// A hovered hint can belong to a different control from the focused one.
+// Consume Escape before its containing dialog can dismiss the whole task.
+function useTooltipEscape(anchor: HTMLElement | null, open: boolean, dismiss: () => void) {
+  useEffect(() => {
+    if (!open || !anchor) return;
+    const doc = anchor.ownerDocument;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      if (event.composedPath().includes(anchor)) return; // handled by the trigger
+      event.preventDefault();
+      dismiss();
+    };
+    doc.addEventListener('keydown', onKeyDown, true);
+    return () => doc.removeEventListener('keydown', onKeyDown, true);
+  }, [anchor, open, dismiss]);
+}
+
 export function useTooltip(
   label: ReactNode,
   kbdOrOptions?: string | (TooltipOptions & { kbd?: string }),
@@ -699,15 +716,7 @@ export function useTooltip(
 
   useEffect(() => clearTimer, [clearTimer]);
 
-  useEffect(() => {
-    if (!visible || !anchor) return;
-    const doc = anchor.ownerDocument;
-    const dismiss = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') setDismissed(true);
-    };
-    doc.addEventListener('keydown', dismiss);
-    return () => doc.removeEventListener('keydown', dismiss);
-  }, [anchor, visible]);
+  useTooltipEscape(anchor, visible, () => setDismissed(true));
 
   const triggerProps = {
     'aria-describedby': visible ? id : undefined,
@@ -747,7 +756,7 @@ export function useTooltip(
       setFocused(false);
     },
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
-      if (event.key !== 'Escape' || !visible) return;
+      if (event.key !== 'Escape' || !visible || event.defaultPrevented || event.nativeEvent.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
       setDismissed(true);
@@ -756,11 +765,13 @@ export function useTooltip(
 
   return [
     triggerProps,
-    visible && anchor ? (
-      <AnchoredLayer anchor={anchor} placement={placement} id={id} tooltip>
-        {label}
-        {kbd && <Kbd className="j-tooltip-kbd">{kbd}</Kbd>}
-      </AnchoredLayer>
+    anchor ? (
+      <FloatingPresence open={visible}>
+        <AnchoredLayer anchor={anchor} placement={placement} id={id} tooltip>
+          {label}
+          {kbd && <Kbd className="j-tooltip-kbd">{kbd}</Kbd>}
+        </AnchoredLayer>
+      </FloatingPresence>
     ) : null,
   ] as const;
 }
@@ -861,13 +872,15 @@ export function TooltipRoot({
 
   const closeNow = useCallback(() => {
     clearTimer();
+    if (!open) return;
     setOpen(false);
     provider?.markClosed();
-  }, [clearTimer, provider, setOpen]);
+  }, [clearTimer, open, provider, setOpen]);
 
   const openWithDelay = useCallback(
     (instant = false) => {
       clearTimer();
+      if (open) return;
       const shouldBeInstant = instant || resolvedDelay <= 0 || Boolean(provider?.isInstant());
       if (shouldBeInstant) {
         provider?.notifyOpen(id);
@@ -880,28 +893,17 @@ export function TooltipRoot({
         }, resolvedDelay);
       }
     },
-    [clearTimer, id, provider, resolvedDelay, setOpen],
+    [clearTimer, id, open, provider, resolvedDelay, setOpen],
   );
 
   useEffect(() => {
     if (!provider) return;
-    return provider.subscribe(id, () => {
-      clearTimer();
-      setOpen(false);
-    });
-  }, [clearTimer, id, provider, setOpen]);
+    return provider.subscribe(id, closeNow);
+  }, [closeNow, id, provider]);
 
   useEffect(() => clearTimer, [clearTimer]);
 
-  useEffect(() => {
-    if (!open || !anchor) return;
-    const doc = anchor.ownerDocument;
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') closeNow();
-    };
-    doc.addEventListener('keydown', onKeyDown);
-    return () => doc.removeEventListener('keydown', onKeyDown);
-  }, [anchor, closeNow, open]);
+  useTooltipEscape(anchor, open, closeNow);
 
   const ctx = useMemo<TooltipInstanceContextValue>(
     () => ({ id, open, anchor, setAnchor, openWithDelay, closeNow }),
@@ -919,11 +921,12 @@ export const TooltipTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, Tool
   forwardedRef,
 ) {
   const ctx = useContext(TooltipInstanceContext);
+  const keyboardFocus = useRef(false);
   if (!ctx) throw new Error('Tooltip.Trigger requires Tooltip.Root');
 
   const triggerProps: ButtonHTMLAttributes<HTMLButtonElement> = {
     ...rest,
-    'aria-describedby': ctx.open ? ctx.id : rest['aria-describedby'],
+    'aria-describedby': ctx.open ? clsx(rest['aria-describedby'], ctx.id) : rest['aria-describedby'],
     onPointerEnter: (event) => {
       onPointerEnter?.(event);
       if (event.pointerType === 'touch') return;
@@ -932,25 +935,28 @@ export const TooltipTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, Tool
     },
     onPointerLeave: (event) => {
       onPointerLeave?.(event);
-      ctx.closeNow();
+      if (!keyboardFocus.current) ctx.closeNow();
     },
     onPointerDown: (event) => {
       onPointerDown?.(event);
+      keyboardFocus.current = false;
       ctx.closeNow();
     },
     onFocus: (event) => {
       onFocus?.(event);
       if (!isFocusVisible(event.currentTarget)) return;
+      keyboardFocus.current = true;
       ctx.setAnchor(event.currentTarget);
       ctx.openWithDelay(true);
     },
     onBlur: (event) => {
       onBlur?.(event);
+      keyboardFocus.current = false;
       ctx.closeNow();
     },
     onKeyDown: (event) => {
       onKeyDown?.(event);
-      if (event.key === 'Escape' && ctx.open) {
+      if (event.key === 'Escape' && ctx.open && !event.defaultPrevented && !event.nativeEvent.isComposing) {
         event.preventDefault();
         ctx.closeNow();
       }
@@ -994,7 +1000,7 @@ export const TooltipContent = /* @__PURE__ */ forwardRef<HTMLDivElement, Tooltip
   const surfaceRef = useRef<HTMLDivElement>(null);
 
   useIsomorphicLayoutEffect(() => {
-    if (!forwardedRef) return;
+    if (!forwardedRef || !ctx.open || !ctx.anchor) return;
     if (typeof forwardedRef === 'function') {
       forwardedRef(surfaceRef.current);
       return () => forwardedRef(null);
@@ -1003,23 +1009,25 @@ export const TooltipContent = /* @__PURE__ */ forwardRef<HTMLDivElement, Tooltip
     return () => {
       forwardedRef.current = null;
     };
-  }, [ctx.open, forwardedRef]);
+  }, [ctx.anchor, ctx.open, forwardedRef]);
 
-  if (!ctx.open || !ctx.anchor) return null;
+  if (!ctx.anchor) return null;
   const placement = (align === 'center' ? side : `${side}-${align}`) as FloatingPlacement;
   return (
-    <AnchoredLayer
-      anchor={ctx.anchor}
-      placement={placement}
-      gap={sideOffset}
-      id={ctx.id}
-      surfaceRef={surfaceRef}
-      tooltip
-      surfaceProps={{ ...rest, className, style }}
-    >
-      {children}
-      {kbd && <Kbd className="j-tooltip-kbd">{kbd}</Kbd>}
-    </AnchoredLayer>
+    <FloatingPresence open={ctx.open}>
+      <AnchoredLayer
+        anchor={ctx.anchor}
+        placement={placement}
+        gap={sideOffset}
+        id={ctx.id}
+        surfaceRef={surfaceRef}
+        tooltip
+        surfaceProps={{ ...rest, className, style }}
+      >
+        {children}
+        {kbd && <Kbd className="j-tooltip-kbd">{kbd}</Kbd>}
+      </AnchoredLayer>
+    </FloatingPresence>
   );
 });
 
