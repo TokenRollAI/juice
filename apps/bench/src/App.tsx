@@ -167,7 +167,7 @@ function Shell() {
       >
         Skip to content
       </a>
-      <header className="mast">
+      <header className={home ? 'mast juice-root' : 'mast'} data-theme={home ? 'dark' : undefined}>
         <div className="page row">
           <a className="logo" aria-label="Juice UI home" href="#/" onClick={() => showMenu(false)}>
             <JuiceMark />

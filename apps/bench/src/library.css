@@ -108,7 +108,8 @@
 }
 
 .site-copy-btn {
-  height: 30px;
+  min-width: 84px;
+  min-height: 34px;
   padding: 0 10px;
   border-radius: 9px;
   border: 0;
@@ -1881,10 +1882,6 @@
   height: 40px;
   border-radius: 12px;
 }
-.site-copy-btn {
-  min-width: 84px;
-  min-height: 34px;
-}
 .site-stage-toolbar {
   margin: 0;
   align-items: center;
@@ -1924,6 +1921,10 @@
 }
 :where(.site-comp-stage-canvas > .juice-root > *) {
   max-width: 100%;
+}
+.site-comp-code-toolbar .site-copy-btn:focus-visible {
+  /* Keep the ring visible inside the clipped code surface. */
+  outline-offset: -2px;
 }
 .site-comp-code-toolbar {
   height: 48px;
@@ -2459,6 +2460,9 @@
   .site-import-chip { width: 100%; padding-inline-start: 10px; gap: 6px; }
   .site-import-chip code { font-size: 0.78125rem; flex: 1; }
   .site-import-chip .site-copy-btn { min-width: 74px; min-height: 40px; padding-inline: 5px; }
+}
+@media (max-width: 350px) {
+  .site-import-chip { padding-inline-start: 8px; gap: 4px; }
 }
 .site-import-chip code:focus-visible {
   border-radius: 4px;
