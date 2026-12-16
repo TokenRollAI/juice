@@ -1,5 +1,18 @@
 export type Accent = 'juice' | 'cobalt' | 'lime' | 'berry';
 
+// The site mark and the large orange share printing inks, separate from control colors.
+export const printInks = {
+  black: '#171919',
+  paper: '#fff9e8',
+  blue: '#25bac5',
+  fruit: {
+    juice: ['#ff6321', '#ce3412', '#ff9b48'],
+    cobalt: ['#416bff', '#20249c', '#86b5ff'],
+    lime: ['#75ce43', '#14572a', '#bde457'],
+    berry: ['#ff4275', '#ae1545', '#ff9c91'],
+  },
+} as const;
+
 export type AccentSpec = {
   id: Accent;
   label: string;
