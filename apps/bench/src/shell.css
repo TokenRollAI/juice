@@ -41,7 +41,8 @@
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .logo:not([data-animate="off"]):hover .logo-leaf { transform: rotate(-9deg); }
 }
-.logo:is(:active, [data-juice-press]) svg {
+/* Firefox can keep :active after cancelling a native link drag. */
+.logo[data-juice-press] svg {
   scale: var(--juice-press-scale);
   transition: scale var(--juice-press), fill var(--juice-fade);
 }
