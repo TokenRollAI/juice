@@ -5,6 +5,8 @@ export type DocSectionId =
   | 'installation'
   | 'cli-registry'
   | 'primitives-vs-blocks'
+  | 'visual-language'
+  | 'elements'
   | 'choosing-components'
   | 'provider-optional'
   | 'theming-tokens'
@@ -48,6 +50,18 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     summary: 'Root import, /primitives, /patterns, /blocks, /core and /sound.',
   },
   {
+    id: 'visual-language',
+    label: 'Visual language',
+    group: 'Guides',
+    summary: 'Change the accent, corners and angle on working controls. Try grayscale and copy the CSS.',
+  },
+  {
+    id: 'elements',
+    label: 'Basic elements',
+    group: 'Guides',
+    summary: 'Try a button, progress bar, changing number and form controls in a simulated photo export.',
+  },
+  {
     id: 'choosing-components',
     label: 'Choosing components',
     group: 'Guides',
@@ -57,13 +71,13 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     id: 'provider-optional',
     label: 'Motion & Provider',
     group: 'Guides',
-    summary: 'Control motion, speed and reduced motion with an optional provider.',
+    summary: 'Try a delayed response, recover from failure and compare the same action with motion off.',
   },
   {
     id: 'theming-tokens',
     label: 'Theming & Tokens',
     group: 'Guides',
-    summary: 'Preview type, color, motion and sizing for web, mobile and embedded H5.',
+    summary: 'Explore content roles, type, color and motion across web, mobile and H5.',
   },
   {
     id: 'agent-bridge-joplo',

@@ -49,17 +49,14 @@ import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import { JuicePortal } from './components-composable.tsx';
 import { useFloatingPosition } from './components-portal-floating.tsx';
-import { Badge, SegmentedControl, Switch } from './components.tsx';
+import { Progress } from './components-base-ui.tsx';
+import { Badge, RollingNumber, SegmentedControl, Switch } from './components.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
 const muted = { color: 'var(--juice-mute)', font: 'var(--juice-type-caption)', fontVariantNumeric: 'tabular-nums' } as const;
 const heading = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)', overflowWrap: 'anywhere' } as const;
 const mono = { font: 'var(--juice-type-code)', fontVariantNumeric: 'tabular-nums' } as const;
-const header = { ...between, flexWrap: 'wrap', minHeight: 'var(--juice-control-height)', paddingInline: 3 } as const;
-const card = { padding: 'var(--juice-space-8)', maxWidth: '100%', minWidth: 0 } as const;
-
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -261,7 +258,6 @@ export function CopySnippet({
       data-status={status ? (status.copied ? 'copied' : 'error') : undefined}
       style={{
         position: 'relative',
-        borderRadius: 'var(--juice-r-inner-card)',
         padding: label !== undefined ? '6px 10px 10px' : '7px 8px 7px 11px',
         display: 'grid',
         justifyContent: 'stretch',
@@ -660,26 +656,28 @@ export function MediaTransportDock({ id = 'media-transport-dock' }: { id?: strin
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={header}>
-        <strong style={heading}>Media transport</strong>
-        <span style={{ ...muted, ...row, gap: 5 }}>
-          {playing ? <Play size={10} fill="currentColor" /> : <Pause size={10} />}
-          {playing ? 'Playing' : 'Paused'}
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Media transport</strong>
+        <span role="status">
+          <Badge tone={playing ? 'signal' : 'neutral'}>
+            {playing ? <Play size={10} fill="currentColor" aria-hidden="true" /> : <Pause size={10} aria-hidden="true" />}
+            {playing ? 'Playing' : 'Paused'}
+          </Badge>
         </span>
       </div>
-      <div style={inset}>
+      <div className="j-step-editor">
         <div style={{ ...between, flexWrap: 'wrap', marginBottom: 5 }}>
           <span style={{ font: 'var(--juice-type-label)' }}>Step timeline</span>
           <div className="j-zoom-bar" role="group" aria-label="Timeline zoom" style={{ minHeight: 'var(--juice-control-height)', height: 'auto' }}>
             <IconButton label="Zoom out" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}><Minus size={12} /></IconButton>
-            <output style={{ ...mono, minWidth: '4ch', textAlign: 'center' }}>{zoom}%</output>
+            <output style={{ ...mono, minWidth: '4ch', textAlign: 'center' }}><RollingNumber motion="step" value={zoom} />%</output>
             <IconButton label="Zoom in" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}><Plus size={12} /></IconButton>
           </div>
         </div>
         <StepTimeline steps={demoSteps} activeStep={step} onSelect={selectStep} zoom={zoom} />
       </div>
-      <MediaTransport
+      <MediaTransport className="j-playback-dock"
         playing={playing} onTogglePlay={togglePlay} onRestart={() => selectStep(0)}
         onPrevious={prevStep} onNext={nextStep} canGoBack={step > 0} canGoNext={step < last}
       >
@@ -846,36 +844,35 @@ export function IdleFullscreenPill({ id = 'idle-fullscreen-pill' }: { id?: strin
   useJuiceAgentNode(id, 'IdleFullscreenPill', { idle, captionIndex, followCamera }, { setIdle, nextCaption, toggleFollowCamera });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={header}>
-        <strong style={heading}>Stage preview</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Stage preview</strong>
         <div style={row}>
           <span style={muted}>Auto-hide</span>
           <Switch checked={idle} onChange={setIdle} aria-label="Auto-hide transport" />
         </div>
       </div>
-      <div ref={stage} style={{ ...inset, position: 'relative', padding: '14px', overflow: 'hidden' }}>
+      <div ref={stage} className="j-caption-stage">
         <div role="status">
           <div style={between}>
             <span style={row}>
               <span aria-hidden="true" style={{ ...mono, display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: '50%', background: 'var(--fill-on)', color: 'var(--fill-slab)' }}>{caption.initials}</span>
               <strong style={{ font: 'var(--juice-type-label)' }}>{caption.speaker}</strong>
             </span>
-            <Badge><Volume2 size={12} /> {caption.audio}</Badge>
+            <Badge tone="ok"><Volume2 size={12} aria-hidden="true" /> {caption.audio}</Badge>
           </div>
-          <p style={{ margin: '14px 0 10px', maxWidth: '20ch', minHeight: '2lh', font: 'var(--juice-type-heading)', letterSpacing: 'var(--juice-tracking-heading)' }}>
+          <p key={captionIndex}>
             {caption.subtitle}
           </p>
         </div>
-        <IdleAutoHideBar idle={idle} activityRef={stage} style={{
+        <IdleAutoHideBar idle={idle} className="j-caption-actions" activityRef={stage} style={{
           position: 'relative', bottom: 0, width: 'fit-content', maxWidth: '100%', boxSizing: 'border-box',
-          gap: 4, padding: 4, whiteSpace: 'normal', borderRadius: 'var(--juice-r-inner)',
+          gap: 4, padding: 4, whiteSpace: 'normal', borderRadius: 'calc(var(--juice-r-inner) * var(--juice-corner-scale))',
         }}>
           <span aria-label={`Caption ${captionIndex + 1} of ${captions.length}`} style={{ ...mono, paddingLeft: 4 }}>{captionIndex + 1}/{captions.length}</span>
           <IconButton label="Next caption" onClick={nextCaption}><ChevronRight size={15} /></IconButton>
           <Button variant="secondary" size="xs" aria-pressed={followCamera} onClick={toggleFollowCamera}
-            style={{ paddingInline: 6, gap: 4, minHeight: 'var(--juice-target-min)', overflowWrap: 'normal',
-              ...(followCamera && { background: 'var(--fill-on)', color: 'var(--fill-slab)' }) }}>
+            style={{ paddingInline: 6, gap: 4, minHeight: 'var(--juice-target-min)', overflowWrap: 'normal' }}>
             <Maximize2 size={12} aria-hidden="true" />Follow camera
           </Button>
         </IdleAutoHideBar>
@@ -1197,9 +1194,9 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
   useJuiceAgentNode(id, 'DraggableSnapOrb', { corner, open, draft, status }, { snapToCorner, togglePopover, submitNote });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={header}>
-        <strong style={heading}>Snap orb</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Snap orb</strong>
         <Button size="sm" variant="secondary" onClick={() => {
           const next = (corners.indexOf(corner) + 1) % corners.length;
           snapToCorner(corners[next]!);
@@ -1215,8 +1212,8 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
           const top = target.startsWith('top');
           const left = target.endsWith('left');
           return (
-            <i key={target} aria-hidden="true" style={{
-              position: 'absolute', width: 15, height: 15, borderColor: 'var(--juice-faint)', borderStyle: 'solid',
+            <i key={target} aria-hidden="true" data-current={target === corner} style={{
+              position: 'absolute', width: 15, height: 15, borderStyle: 'solid',
               borderWidth: `${top ? 2 : 0}px ${left ? 0 : 2}px ${top ? 0 : 2}px ${left ? 2 : 0}px`,
               [top ? 'top' : 'bottom']: 8, [left ? 'left' : 'right']: 8,
             }} />
@@ -1227,7 +1224,7 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
         </CornerSnapOrb>
       </div>
       <div id={panelId} className="j-reveal" data-open={open} aria-hidden={!open} inert={open ? undefined : inertValue}
-        style={{ width: '100%', marginBlockStart: 'calc(-1 * var(--juice-space-8))' }}>
+        style={{ width: '100%', marginBlockStart: -16 }}>
         <div><form
           aria-label="Draft note"
           onKeyDown={(event) => {
@@ -1239,9 +1236,9 @@ export function DraggableSnapOrb({ id = 'draggable-snap-orb' }: { id?: string } 
             event.preventDefault();
             submitNote();
           }}
-          style={{ ...inset, display: 'grid', gap: 8, marginBlockStart: 'var(--juice-space-8)' }}
+          style={{ display: 'grid', gap: 10, marginBlockStart: 16 }}
         >
-          <div className="j-input-box" style={{ background: 'var(--fill-slab)' }}>
+          <div className="j-input-box">
             <input ref={note} className="j-input-el" aria-label="Note" placeholder="Leave a note…" value={draft} onChange={(event) => setDraft(event.target.value)} />
           </div>
           <div style={{ ...row, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -1287,7 +1284,6 @@ export function TaskProgressCard({
   cancelButtonProps?: HTMLAttributes<HTMLButtonElement> & DataAttributes;
   children?: ReactNode;
 }) {
-  const jm = useJuiceMotion();
   const percent = Number.isFinite(value) ? clamp(value, 0, 100) : 0;
   const {
     className: cancelClassName,
@@ -1297,7 +1293,7 @@ export function TaskProgressCard({
 
   const retry = onRetry && <Button size="sm" variant="secondary" onClick={onRetry}>{retryLabel}</Button>;
   return (
-    <div style={{ ...inset, display: 'grid', gap: 'var(--juice-space-8)', overflowWrap: 'anywhere' }}>
+    <div className="j-studio-progress">
       <div style={{ ...between, flexWrap: 'wrap' }}>
         <span role="status" style={{ ...heading, fontVariantNumeric: 'tabular-nums' }}>{step} · {percent}%</span>
         {(onCancel || onRetry) && (
@@ -1312,16 +1308,7 @@ export function TaskProgressCard({
           </div>
         )}
       </div>
-      <div
-        role="progressbar"
-        aria-label={ariaLabel}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        style={{ height: 5, borderRadius: 999, background: 'var(--juice-w12)' }}
-      >
-        <jm.adapter.div initial={false} animate={{ width: `${percent}%` }} transition={jm.spring('fluid', { bounded: true })} style={{ height: '100%', borderRadius: 'inherit', background: 'var(--fill-on)' }} />
-      </div>
+      <Progress compact value={percent} aria-label={ariaLabel} />
       {children}
     </div>
   );
@@ -1422,11 +1409,11 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
   }, []);
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={header}>
-        <strong style={heading}>Frame export</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Frame export</strong>
         <Button
-          ref={trigger} size="sm" variant={status === 'idle' ? 'primary' : 'secondary'}
+          ref={trigger} className="j-export-trigger" size="sm" variant={status === 'idle' ? 'primary' : 'secondary'}
           style={{ minHeight: 'var(--juice-control-height)' }}
           aria-expanded={open} aria-controls={open ? panelId : undefined}
           onClick={() => {
@@ -1440,18 +1427,14 @@ export function BackgroundTaskMenu({ id = 'background-task-menu' }: { id?: strin
           <ChevronDown className="j-reveal-arrow" size={15} aria-hidden="true" />
         </Button>
       </div>
-      <div role="img" aria-label={`Frame sequence, ${frame} of ${frameTotal} recorded`} style={{ ...inset, display: 'flex', gap: 3, padding: 6 }}>
+      <div className="j-frame-strip" role="img" aria-label={`Frame sequence, ${frame} of ${frameTotal} recorded`}>
         {Array.from({ length: frameTotal }, (_, index) => {
           const phase = index / (frameTotal - 1);
           const height = Math.sin(Math.PI * phase);
           return (
-            <div key={index} aria-hidden="true" style={{
-              position: 'relative', flex: 1, height: 62, overflow: 'hidden', borderRadius: index === 0 ? '9px 2px 2px 9px' : index === frameTotal - 1 ? '2px 9px 9px 2px' : 2,
-              background: index < frame ? 'var(--fill-on)' : 'var(--fill-slab)',
-              color: index < frame ? 'var(--fill-slab)' : 'var(--juice-soft)',
-            }}>
+            <div key={index} aria-hidden="true" data-recorded={index < frame} data-current={running && index === frame}>
               <span style={{ position: 'absolute', bottom: 8, left: '16%', right: '16%', height: 1, background: 'currentColor', opacity: 0.18 }} />
-              <span style={{ position: 'absolute', width: 13, height: 13, borderRadius: '50%', background: 'currentColor', left: `${20 + 40 * phase}%`, bottom: 9 + 20 * height }} />
+              <span style={{ position: 'absolute', width: 13, height: 13, borderRadius: '50%', background: 'currentColor', translate: '-50% 0', left: `${20 + 40 * phase}%`, bottom: 9 + 32 * height }} />
               <span style={{ position: 'absolute', top: 4, insetInlineStart: 5, ...mono, fontSize: '.75rem' }}>{String(index + 1).padStart(2, '0')}</span>
             </div>
           );
@@ -1503,11 +1486,11 @@ export function CopySnippetFlash({ id = 'copy-snippet-flash' }: { id?: string } 
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={header}>
-        <strong style={heading}>Setup snippets</strong>
-        <span aria-hidden="true">
-          <jm.adapter.AnimatePresence initial={false}>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Setup snippets</strong>
+        <span aria-hidden="true" className="j-copy-result">
+          <jm.adapter.AnimatePresence initial={false} mode="wait">
             {flash && (
               <jm.adapter.span key={flash.code} initial={jm.active ? { opacity: 0, y: 3 } : false}
                 animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
@@ -1758,12 +1741,12 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'}>
-      <div style={header}>
-        <strong style={heading}>API keys</strong>
+    <div id={id} className="j-slab j-task-card" {...pressEvents} data-animate={motionEnabled ? undefined : 'off'}>
+      <div className="j-kit-heading">
+        <strong>API keys</strong>
         <span style={{ ...row, ...muted }}><KeyRound size={12} /> {providers.filter((provider) => entries[provider].suffix).length} saved</span>
       </div>
-      <div style={{ ...inset, paddingBlock: 0 }}>
+      <div className="j-secret-entries">
         {providers.map((provider) => {
           const entry = entries[provider];
           const editLabel = entry.suffix ? 'Replace key' : 'Add key';
@@ -1775,10 +1758,7 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
           const open = editing === provider;
           const panelId = uid + '-' + provider;
           return (
-            <div key={provider} role="group" aria-label={provider} style={{
-              display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', paddingBlock: 'var(--juice-space-10)',
-              borderTop: provider === providers[0] ? undefined : '1px solid var(--juice-edge)',
-            }}>
+            <div key={provider} role="group" aria-label={provider}>
               <div style={{ ...between, marginBlockEnd: 'var(--juice-space-8)' }}>
                 <div style={{ ...row, minWidth: 0, flexWrap: 'wrap', rowGap: 2 }}>
                   <strong style={heading}>{provider}</strong>
@@ -1800,13 +1780,13 @@ export function MaskedSecretManager({ id = 'masked-secret-manager' }: { id?: str
                 gap: 'var(--juice-space-6)',
               }}>
                 <Button ref={(node) => { editButtons.current[provider] = node; }}
-                  size="xs" variant="secondary" aria-controls={panelId} aria-expanded={open}
+                  size="sm" variant="secondary" aria-controls={panelId} aria-expanded={open}
                   style={{ minHeight: 'var(--juice-target-min)', paddingInline: 4, gap: 4, overflowWrap: 'normal' }}
                   onClick={() => open ? closeEditor() : saveKey(provider)}>
                   {editLabel}<ChevronDown className="j-reveal-arrow" size={15} aria-hidden="true" />
                 </Button>
                 {entry.suffix && (
-                  <Button size="xs" variant="ghost" disabled={open} aria-live="polite"
+                  <Button size="sm" variant="ghost" disabled={open} aria-live="polite"
                     style={{ minHeight: 'var(--juice-target-min)', paddingInline: 4, gap: 4, overflowWrap: 'normal',
                       ...(testedOk && { background: 'var(--juice-ok-tint)', color: 'var(--juice-ok-ink)' }) }}
                     onClick={() => testConnection(provider)}>

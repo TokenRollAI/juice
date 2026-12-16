@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { JDurationPicker } from '@tokenroll/juice-vue';
+import { JRollingNumber, JDurationPicker } from '@tokenroll/juice-vue';
 
 const value = ref(90);
 </script>
 
 <template>
-  <div style="width: 100%; max-width: 342px; margin-inline: auto; color: var(--fill-on)">
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: var(--juice-type-label)">
+  <div class="j-slab j-task-card j-wheel-example">
+    <div class="j-kit-heading">
       <strong>Remind me in</strong>
-      <span style="color: var(--juice-mute); font-variant-numeric: tabular-nums">{{ value }} min</span>
+      <span role="status"><JRollingNumber :value="value" motion="step" /> min</span>
     </div>
     <JDurationPicker id="duration-picker" v-model="value" label="Remind me in" :min="5" :max="1435" :minute-step="5" />
   </div>

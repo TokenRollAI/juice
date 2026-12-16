@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "alert",
+  "type": "registry:component",
+  "title": "Alert",
+  "files": [
+    {
+      "path": "components/juice/alert.tsx",
+      "target": "components/juice/alert.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport './styles/alert.css';\nimport { type HTMLAttributes } from 'react';\nimport { AlertCircle, CheckCircle2, Info } from 'lucide-react';\nimport { clsx } from 'clsx';\n\nexport type AlertTone = 'neutral' | 'info' | 'ok' | 'warn' | 'danger';\n\nexport function Alert({\n  tone = 'neutral', children, className, style, role = tone === 'danger' ? 'alert' : 'status', ...rest\n}: HTMLAttributes<HTMLDivElement> & { tone?: AlertTone }) {\n  const Icon = tone === 'ok' ? CheckCircle2 : tone === 'warn' || tone === 'danger' ? AlertCircle : Info;\n  return (\n    <div {...rest} className={clsx('j-alert', className)} data-tone={tone} role={role} style={style}>\n      <Icon size={15} aria-hidden=\"true\" className=\"j-alert-icon\" />\n      <div className=\"j-alert-body\">{children}</div>\n    </div>\n  );\n}\n"
+    },
+    {
+      "path": "components/juice/styles/alert.css",
+      "target": "components/juice/styles/alert.css",
+      "type": "registry:style",
+      "content": "@layer components {\n.j-alert {\n  padding: 9px 11px;\n  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));\n  corner-shape: var(--juice-corner-shape);\n  background: var(--juice-w6);\n  color: var(--juice-soft);\n  display: flex;\n  align-items: flex-start;\n  justify-content: flex-start;\n  gap: 8px;\n  font: var(--juice-type-compact);\n  font-variant-numeric: tabular-nums;\n}\n.j-alert-icon {\n  flex-shrink: 0;\n  margin-top: 2px;\n}\n.j-alert-body {\n  min-width: 0;\n  overflow-wrap: anywhere;\n  color: var(--fill-on);\n}\n.j-alert[data-tone=\"neutral\"] {\n  background: var(--juice-w6);\n  color: var(--juice-soft);\n}\n.j-alert[data-tone=\"info\"] {\n  background: var(--juice-info-tint);\n  color: var(--juice-info-ink);\n}\n.j-alert[data-tone=\"ok\"] {\n  background: var(--juice-ok-tint);\n  color: var(--juice-ok-ink);\n}\n.j-alert[data-tone=\"warn\"] {\n  background: var(--juice-warn-tint);\n  color: var(--juice-warn-ink);\n}\n.j-alert[data-tone=\"danger\"] {\n  background: var(--juice-danger-tint);\n  color: var(--juice-danger-ink);\n}\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json"
+  ],
+  "dependencies": [
+    "clsx",
+    "lucide-react"
+  ]
+}

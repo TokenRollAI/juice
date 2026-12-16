@@ -1,0 +1,28 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "number-field",
+  "type": "registry:component",
+  "title": "NumberField",
+  "files": [
+    {
+      "path": "components/juice/number-field.tsx",
+      "target": "components/juice/number-field.tsx",
+      "type": "registry:component",
+      "content": "\"use client\";\nimport './juice-tailwind.css';\nimport './styles/number-field.css';\nimport { useControllableState, useJuice } from './internal/behaviors';\nimport { useId } from 'react';\nimport { numberFieldReading } from './internal/track';\nimport { pressEvents } from './internal/press';\nimport { Minus, Plus } from 'lucide-react';\nimport { RollingNumber } from './primitives';\n\nexport function NumberField({\n  id,\n  label,\n  name,\n  min = Number.NEGATIVE_INFINITY,\n  max = Number.POSITIVE_INFINITY,\n  step = 1,\n  value: controlledValue,\n  defaultValue = 0,\n  onChange,\n  disabled = false,\n}: {\n  id?: string;\n  label: string;\n  name?: string;\n  min?: number;\n  max?: number;\n  step?: number;\n  value?: number;\n  defaultValue?: number;\n  onChange?: (value: number) => void;\n  disabled?: boolean;\n}) {\n  const { playSound } = useJuice();\n  const labelId = useId();\n  const [raw, setValue] = useControllableState({ value: controlledValue, defaultValue, onChange });\n  const { value, decrease, increase, decimals } = numberFieldReading(raw, min, max, step);\n\n  function change(next: number) {\n    playSound('tap');\n    setValue(next);\n  }\n\n  return (\n    <div id={id} className=\"j-field-label-row j-number-row\">\n      <span data-part=\"label\" id={labelId}>{label}</span>\n      <div className=\"j-num-stepper\" data-part=\"stepper\" {...pressEvents} role=\"group\" aria-labelledby={labelId}>\n        {name && <input type=\"hidden\" name={name} value={value} disabled={disabled} />}\n        <button className=\"j-num-btn j-press-icon\" data-part=\"decrease\" data-motion-press=\"true\" type=\"button\"\n          aria-label={`Decrease ${label}`} disabled={disabled || decrease >= value} onClick={() => change(decrease)}>\n          <Minus size={14} aria-hidden=\"true\" />\n        </button>\n        <output className=\"j-num-val\" data-part=\"value\" aria-label={`${label}: ${value}`}>\n          <span aria-hidden=\"true\"><RollingNumber value={value} decimals={decimals} /></span>\n        </output>\n        <button className=\"j-num-btn j-press-icon\" data-part=\"increase\" data-motion-press=\"true\" type=\"button\"\n          aria-label={`Increase ${label}`} disabled={disabled || increase <= value} onClick={() => change(increase)}>\n          <Plus size={14} aria-hidden=\"true\" />\n        </button>\n      </div>\n    </div>\n  );\n}\n"
+    },
+    {
+      "path": "components/juice/styles/number-field.css",
+      "target": "components/juice/styles/number-field.css",
+      "type": "registry:style",
+      "content": "@layer components {\n.j-field {\n  --j-field-gap: var(--juice-space-6);\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: var(--j-field-gap);\n}\n.j-field-label-row {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  font: var(--juice-type-label);\n  letter-spacing: var(--juice-tracking-label);\n  font-variant-numeric: tabular-nums;\n  color: var(--juice-soft);\n  padding: 0 2px;\n}\n.j-field-label-row > :first-child {\n  overflow-wrap: anywhere;\n}\n\n.j-field-label-row.j-number-row {\n  flex-wrap: wrap;\n  gap: var(--juice-space-6) var(--juice-space-8);\n}\n.j-number-row > :first-child {\n  flex: 1 1 min-content;\n  min-width: 0;\n  max-width: 100%;\n  overflow-wrap: break-word;\n}\n.j-number-row > :last-child { flex: none; white-space: nowrap; }\n\n.j-num-stepper {\n  box-sizing: border-box;\n  display: inline-flex;\n  flex-shrink: 0;\n  align-items: center;\n  height: calc(var(--juice-compact-height) + var(--juice-space-4));\n  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));\n  corner-shape: var(--juice-corner-shape);\n  background: var(--juice-w6);\n  padding: 2px;\n  gap: 2px;\n}\n.j-number-row > .j-num-stepper { background: var(--juice-w12); }\n.j-num-btn {\n  touch-action: manipulation;\n  -webkit-tap-highlight-color: transparent;\n  width: var(--juice-compact-height);\n  height: var(--juice-compact-height);\n  border: 0;\n  border-radius: max(0px, calc((var(--juice-r-control) - 2px) * var(--juice-corner-scale)));\n  corner-shape: var(--juice-corner-shape);\n  background: transparent;\n  color: var(--fill-on);\n  font: inherit;\n  font-size: 14px;\n  font-weight: 600;\n  cursor: pointer;\n  display: grid;\n  place-items: center;\n}\n.j-num-btn:disabled {\n  opacity: 0.4;\n  cursor: default;\n}\n.j-num-btn:focus-visible {\n  outline: var(--juice-focus-width) solid var(--juice-ring);\n  outline-offset: calc(-1 * var(--juice-focus-width));\n}\n@media (hover: hover) {\n  .j-num-btn:hover:not(:disabled) {\n    background: var(--juice-w12);\n  }\n}\n.j-num-val {\n  min-width: 48px;\n  text-align: center;\n  color: var(--fill-on);\n  font: var(--juice-type-item);\n  font-variant-numeric: tabular-nums;\n}\n}\n"
+    }
+  ],
+  "registryDependencies": [
+    "https://juice.tokenroll.ai/r/juice-tokens.json",
+    "https://juice.tokenroll.ai/r/juice-core.json",
+    "https://juice.tokenroll.ai/r/juice-primitives.json"
+  ],
+  "dependencies": [
+    "lucide-react"
+  ]
+}

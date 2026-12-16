@@ -15,9 +15,7 @@ import {
   assignRef,
   chainEvent,
   composeRefs,
-  JuiceMotionAdapterContext,
   renderSlottedElement,
-  resolveJuiceSpring,
   useControllableState,
   useIsomorphicLayoutEffect,
   useJuice,
@@ -1045,7 +1043,7 @@ export const DropdownMenu = {
 };
 
 // RadioGroup & RadioGroupItem (Issue #20)
-type RadioGroupVariant = 'default' | 'card' | 'chip';
+type RadioGroupVariant = 'default' | 'card' | 'chip' | 'swatch';
 type RadioGroupContextValue = {
   name?: string;
   value: string | undefined;
@@ -1136,9 +1134,10 @@ function RadioGroupRoot({
           const idx = radios.indexOf(event.target as HTMLElement);
           if (idx < 0) return;
           let target: HTMLElement | undefined;
-          if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+          const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+          if (event.key === 'ArrowDown' || event.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
             target = radios[(idx + 1) % radios.length];
-          } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+          } else if (event.key === 'ArrowUp' || event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
             target = radios[(idx - 1 + radios.length) % radios.length];
           } else if (event.key === 'Home') {
             target = radios[0];
@@ -1202,7 +1201,7 @@ export const RadioGroupItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, Radi
         if (!isDisabled) group.select(value);
       })}
     >
-      {resolvedVariant !== 'chip' && (
+      {resolvedVariant !== 'chip' && resolvedVariant !== 'swatch' && (
         <span className="j-radio-dot" data-checked={checked ? 'true' : undefined} aria-hidden="true">
           <jm.adapter.span className="j-radio-dot-inner" initial={false}
             animate={{ scale: checked ? 1 : 0.55, opacity: checked ? 1 : 0 }}
@@ -1214,9 +1213,28 @@ export const RadioGroupItem = /* @__PURE__ */ forwardRef<HTMLButtonElement, Radi
   );
 });
 
+export type RadioSwatchProps = Omit<RadioGroupItemProps, 'children' | 'variant'> & {
+  label: string;
+  color: string;
+  checkColor: string;
+};
+
+const RadioSwatch = /* @__PURE__ */ forwardRef<HTMLButtonElement, RadioSwatchProps>(function RadioSwatch(
+  { color, checkColor, label, ...props }, ref,
+) {
+  return (
+    <RadioGroupItem title={label} aria-label={label} {...props} ref={ref} variant="swatch">
+      <span className="j-radio-swatch" style={{ backgroundColor: color, color: checkColor }}>
+        <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+      </span>
+    </RadioGroupItem>
+  );
+});
+
 export const RadioGroup = /* @__PURE__ */ Object.assign(RadioGroupRoot, {
   Root: RadioGroupRoot,
   Item: RadioGroupItem,
+  Swatch: RadioSwatch,
 });
 
 // Surface & Card Primitives (Issue #21)
@@ -1312,7 +1330,6 @@ type TabListProps = DivProps & {
 const TabIndicatorContext = createContext(false);
 function TabList({ variant, className, style, onKeyDown, children, ...props }: TabListProps) {
   const tabs = useSlot(TabsContext, 'Tabs.List');
-  const adapter = useContext(JuiceMotionAdapterContext);
   const resolvedVariant = variant ?? tabs.variant;
   const ref = useRef<HTMLDivElement>(null);
   const [buttons] = useState(() => new Map<string, HTMLElement>());
@@ -1321,7 +1338,7 @@ function TabList({ variant, className, style, onKeyDown, children, ...props }: T
     buttons.clear();
     for (const item of tabs.sync(ref.current)) buttons.set(item.dataset.value!, item);
   });
-  const { rail, pill, ready } = useSegmentedIndicator(buttons, adapter ? undefined : tabs.value);
+  const { rail, pill, ready } = useSegmentedIndicator(buttons, tabs.value);
   return (
     <div
       {...props}
@@ -1336,8 +1353,8 @@ function TabList({ variant, className, style, onKeyDown, children, ...props }: T
         if (!event.nativeEvent.isComposing) tabs.navigate(event.currentTarget, event);
       })}
     >
-      <span ref={rail} className="j-seg-indicator" aria-hidden="true" hidden={!!adapter}
-        style={{ visibility: ready && !adapter ? undefined : 'hidden' }}>
+      <span ref={rail} className="j-seg-indicator" aria-hidden="true"
+        style={{ visibility: ready ? undefined : 'hidden' }}>
         <span ref={pill} className="j-tab-frame"><span className="j-morph-pill" /></span>
       </span>
       <TabIndicatorContext.Provider value={ready}>{children}</TabIndicatorContext.Provider>
@@ -1353,9 +1370,7 @@ const TabTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TabTriggerProps
   forwardedRef,
 ) {
   const tabs = useSlot(TabsContext, 'Tabs.Trigger');
-  const adapter = useContext(JuiceMotionAdapterContext);
   const measured = useContext(TabIndicatorContext);
-  const animate = useJuiceMotionEnabled();
   const id = itemId(tabs.id, value);
   const active = tabs.value === value;
   const slotted = Boolean(asChild || render);
@@ -1368,25 +1383,15 @@ const TabTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TabTriggerProps
     tabIndex: active && !props.disabled ? 0 : -1,
     'data-value': value,
     'data-active': active,
-    'data-motion': (adapter ? !slotted : measured) || undefined,
+    'data-motion': measured || undefined,
     className: clsx('j-seg-btn', className),
     onClick: chainEvent(onClick, event => {
       if (!event.defaultPrevented && !event.currentTarget.matches(':disabled, [disabled], [aria-disabled="true"]')) tabs.select(value);
     }),
   };
   if (!slotted) {
-    const MotionSpan = adapter?.span;
     return (
       <button type="button" {...triggerProps} ref={forwardedRef}>
-        {active && MotionSpan && (
-          <MotionSpan
-            aria-hidden="true"
-            initial={false}
-            layoutId={animate ? `j-tabs-${tabs.id}` : undefined}
-            transition={resolveJuiceSpring(animate ? 'tactile' : 'instant', { bounded: true })}
-            className="j-morph-pill"
-          />
-        )}
         <span className="j-seg-label">{children}</span>
       </button>
     );

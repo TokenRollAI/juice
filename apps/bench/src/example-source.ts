@@ -10,7 +10,9 @@ const CLI_SHARED_MODULE: Readonly<Record<string, string>> = {
   Avatar: 'components-composable',
   Button: 'components-foundation-forms',
   IconButton: 'components-foundation-forms',
+  Link: 'components-foundation-forms',
   Checkbox: 'components',
+  RollingNumber: 'components',
   Dialog: 'components-composable',
   DropdownMenu: 'components-composable',
   Popover: 'components-composable',
@@ -18,6 +20,8 @@ const CLI_SHARED_MODULE: Readonly<Record<string, string>> = {
   Switch: 'components',
   SegmentedControl: 'components',
   TextField: 'components-foundation-forms',
+  Textarea: 'components-foundation-forms',
+  Kbd: 'components',
   Tag: 'components',
   Tooltip: 'components-portal-floating',
 };
@@ -145,7 +149,8 @@ const cliNames: Record<string, string> = {
 };
 const sharedItems: Record<string, string> = {
   MetricCard: 'analytics', QuickActions: 'quick-actions', DurationPicker: 'duration-picker', StreamingText: 'streaming-text',
-  Button: 'button', IconButton: 'button', TextField: 'text-field', Switch: 'primitives', SegmentedControl: 'primitives',
+  Button: 'button', IconButton: 'button', Link: 'button', TextField: 'text-field', Textarea: 'text-field',
+  Kbd: 'primitives', Switch: 'primitives', SegmentedControl: 'primitives', RollingNumber: 'primitives',
 };
 
 // A workflow can share a small, framework-independent model in this repo.

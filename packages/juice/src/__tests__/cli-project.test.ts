@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+  chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync,
   readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -166,8 +166,11 @@ describe('Juice project CLI', () => {
     expect(run(['init', '--agent'])).toMatchObject({ changed: false, plan: { agent: 'preserve' } });
     expect(existsSync(join(root, 'missing'))).toBe(false);
     write('components/juice/bridge.ts', secret);
-    const copy = run(['init', '--dir', 'components/juice']);
-    expect(copy.dependencies).toContain('motion@14');
+    const before = files();
+    const copy = run(['init', '--dir', 'components/juice'], { fail: true });
+    expect(copy).toMatchObject({ mode: 'source', changed: false });
+    expect(copy.checks[0]).toMatchObject({ code: 'source-conflict', files: ['bridge.ts'] });
+    expect(files()).toEqual(before);
     expect(read('components/juice/bridge.ts')).toBe(secret);
     expect(existsSync(join(root, 'calls'))).toBe(false);
   });
@@ -380,6 +383,132 @@ describe('Juice project CLI', () => {
     expect(read('src/components/juice/juice.css')).toContain('.j-btn');
     expect(existsSync(join(root, 'calls'))).toBe(false);
   });
+
+  it('reuses the transformed source across init and add, including Windows line endings', () => {
+    const target = ['--cwd', 'app', '--dir', 'ui kit'];
+    mkdirSync(join(root, 'app'));
+    run(['init', '--source', ...target]);
+    const behaviors = read('app/ui kit/behaviors.tsx').replace(/\r?\n/g, '\r\n');
+    expect(behaviors).toContain("from './track'");
+    write('app/ui kit/behaviors.tsx', behaviors);
+    expect(run(['init', ...target]).changed).toBe(false);
+    const args = ['add', 'Slider', 'Link', ...target];
+    const preview = run([...args, '--dry-run']);
+    expect(preview.files).toContainEqual({ file: 'slider.tsx', status: 'created' });
+    expect(preview.files).toContainEqual({ file: 'behaviors.tsx', status: 'skipped' });
+    expect(run(args)).toMatchObject({ changed: true, files: preview.files });
+    expect(run(args).changed).toBe(false);
+    expect(read('app/ui kit/behaviors.tsx')).toBe(behaviors);
+    expect(existsSync(join(root, 'calls'))).toBe(false);
+  });
+
+  it.each([['init', '--source'], ['add', 'StateButton']])(
+    'blocks mixed source after an older %s %s and previews the same explicit replacements it writes', (command, name) => {
+      const dir = 'src/components/juice/';
+      run([command, name]);
+      const css = read(dir + 'juice.css');
+      const track = read(dir + 'track.ts');
+      write(dir + 'juice.css', '/* older styles */');
+      write(dir + 'track.ts', 'export const legacy = true;');
+      const before = files();
+      const args = ['add', 'Slider'];
+      for (const flags of [['--dry-run'], []]) {
+        const blocked = run([...args, ...flags], { fail: true });
+        expect(blocked).toMatchObject({ command: 'add', mode: 'source', dryRun: !!flags.length, changed: false });
+        expect(blocked.checks[0]).toMatchObject({
+          code: 'source-conflict', files: ['juice.css', 'track.ts'], fix: expect.stringContaining('--dir'),
+        });
+      }
+      const preview = run([...args, '--force', '--dry-run']);
+      expect(preview.changed).toBe(false);
+      expect(preview.files).toContainEqual({ file: 'track.ts', status: 'overwritten' });
+      expect(preview.files).toContainEqual({ file: 'juice.css', status: 'overwritten' });
+      expect(files()).toEqual(before);
+      expect(read(dir + 'track.ts')).toBe('export const legacy = true;');
+      expect(read(dir + 'juice.css')).toBe('/* older styles */');
+      expect(run([...args, '-f'])).toMatchObject({ changed: true, files: preview.files });
+      expect(read(dir + 'track.ts')).toBe(track);
+      expect(read(dir + 'juice.css')).toBe(css);
+      expect(run(args).changed).toBe(false);
+    },
+  );
+
+  it('checks the stylesheet alone and reports conflicts even in an already populated tree', () => {
+    const args = ['init', '--source', '--dir', 'ui'];
+    run(args);
+    write('ui/juice.css', secret);
+    expect(run(args, { fail: true }).checks[0].files).toEqual(['juice.css']);
+    expect(run(['add', 'Slider', '-d', 'ui'], { fail: true }).checks[0].files).toEqual(['juice.css']);
+    expect(read('ui/juice.css')).toBe(secret);
+    expect(run([...args, '--force']).changed).toBe(true);
+    expect(read('ui/juice.css')).toContain('.j-btn');
+  });
+
+  it('reports a late transitive conflict on stderr before copying styles or shared files', () => {
+    write('ui/slider.tsx', secret);
+    const before = files();
+    const result = spawnSync(process.execPath, [cli, 'add', 'Slider', '-d', 'ui'], { cwd: root, encoding: 'utf8' });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('slider.tsx');
+    expect(result.stderr).toContain('--dir');
+    expect(result.stderr).toContain('--force --dry-run');
+    expect(result.stderr).not.toContain(secret);
+    expect(files()).toEqual(before);
+    expect(read('ui/slider.tsx')).toBe(secret);
+  });
+
+  it('leaves unrelated custom components and unused core helpers alone', () => {
+    run(['add', 'reading', '-d', 'ui']);
+    write('ui/components-reading.tsx', secret);
+    write('ui/accent.ts', secret);
+    expect(run(['add', 'Slider', '-d', 'ui']).changed).toBe(true);
+    expect(run(['add', 'settings', '-d', 'ui', '--force']).changed).toBe(true);
+    expect(read('ui/components-reading.tsx')).toBe(secret);
+    expect(read('ui/accent.ts')).toBe(secret);
+  });
+
+  it('never follows links or overwrites anything before checking the last target, even with force', () => {
+    write('ui/juice.css', secret);
+    write('outside.ts', secret);
+    linkSync(join(root, 'outside.ts'), join(root, 'ui/track.ts'));
+    symlinkSync(join(root, 'missing'), join(root, 'ui/slider.tsx'));
+    mkdirSync(join(root, 'ui/components-foundation-forms.tsx'));
+    const before = files();
+    for (const flags of [['--dry-run'], []]) {
+      const blocked = run(['add', 'Slider', '-d', 'ui', '--force', ...flags], { fail: true });
+      expect(blocked.checks[0]).toMatchObject({
+        code: 'source-conflict', files: ['track.ts', 'slider.tsx', 'components-foundation-forms.tsx'],
+      });
+      expect(blocked.checks[0].fix).not.toContain('--force');
+    }
+    expect(files()).toEqual(before);
+    expect(read('ui/juice.css')).toBe(secret);
+    expect(read('outside.ts')).toBe(secret);
+  });
+
+  it('refuses redirected source directories before creating any subdirectories', () => {
+    mkdirSync(join(root, 'elsewhere/app'), { recursive: true });
+    symlinkSync(join(root, 'elsewhere'), join(root, 'src'), 'dir');
+    const before = files();
+    expect(run(['init', '--source', '--force'], { fail: true }).checks[0].code).toBe('invalid-source-directory');
+    expect(run(['add', 'Slider', '--cwd', 'src/app'], { fail: true }).checks[0].code).toBe('invalid-source-directory');
+    expect(files()).toEqual(before);
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'preflights write permissions before replacing any files with --force', () => {
+      write('ui/juice.css', secret);
+      write('ui/slider.tsx', secret);
+      chmodSync(join(root, 'ui/slider.tsx'), 0o444);
+      const before = files();
+      const blocked = run(['add', 'Slider', '-d', 'ui', '--force'], { fail: true });
+      expect(blocked.checks[0]).toMatchObject({ code: 'source-conflict', files: ['slider.tsx'] });
+      expect(files()).toEqual(before);
+      expect(read('ui/juice.css')).toBe(secret);
+      expect(read('ui/slider.tsx')).toBe(secret);
+    },
+  );
 
   it('filters complete examples and prefers a Vue component’s own page to uses in other demos', () => {
     // Keep this test runnable before the shared registry has been built.

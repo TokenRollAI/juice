@@ -131,7 +131,8 @@ const samples: Letter[] = [
   },
 ];
 export type Look = {
-  accent: Accent;
+  // Absent color preferences follow the site, including after a cached visit.
+  accent?: Accent;
   font: 'Inter' | 'Serif' | 'Mono';
   corners: 'Square' | 'Soft' | 'Round';
   theme?: 'light' | 'dark';
@@ -146,12 +147,12 @@ export const notices = {
   archive: 'Message archived',
 } as const;
 export type Mailbox = Snapshot & { notice?: { kind: keyof typeof notices; before: Snapshot; letterId?: string } };
-export function initialMailbox(accent: Accent = 'juice'): Mailbox {
+export function initialMailbox(): Mailbox {
   return {
     items: samples,
     desktop: { folder: 'Inbox', query: '', unread: false, selected: 'sicily' },
     phone: { folder: 'Inbox', query: '', unread: false },
-    look: { accent, font: 'Inter', corners: 'Soft' },
+    look: { font: 'Inter', corners: 'Soft' },
     serial: 0,
   };
 }
@@ -209,7 +210,7 @@ export type MailAction =
   | { type: 'star' | 'archive'; id: string; keepReading?: boolean }
   | { type: 'mark'; id: string }
   | { type: 'send' | 'discard'; id: string }
-  | { type: 'reset'; accent?: Accent }
+  | { type: 'reset' }
   | { type: 'undo' | 'dismiss' };
 
 export function mailbox(state: Mailbox, action: MailAction): Mailbox {
@@ -233,7 +234,7 @@ export function mailbox(state: Mailbox, action: MailAction): Mailbox {
     case 'dismiss':
       return before;
     case 'reset':
-      return { ...initialMailbox(action.accent), notice: { kind: 'reset', before } };
+      return { ...initialMailbox(), notice: { kind: 'reset', before } };
     case 'look':
       return {
         ...state,

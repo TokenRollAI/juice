@@ -1,9 +1,10 @@
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch, type PropType } from 'vue';
 import { JButton, icon } from './forms.ts';
+import { JRollingNumber } from './primitives.ts';
 import { useJuiceMotion, useModel } from './runtime.ts';
 import { feedback } from './internal/core.ts';
 
-const { marks, defaultReactions, placePicker, holdLabels, trackHold, progressLabels } = feedback;
+const { marks, defaultReactions, placePicker, holdLabels, trackHold, progressFeedback, progressLabels } = feedback;
 export type ReactionKind = feedback.ReactionKind;
 export type ReactionItem = feedback.ReactionItem;
 type HoldPhase = feedback.HoldPhase;
@@ -47,7 +48,7 @@ export const JReactionButton = defineComponent({
       const label = props.label ?? marks[props.kind].label;
       return h(JButton, {
         variant: 'secondary', pressed: selected.value, disabled: props.disabled,
-        class: 'j-delight-vote', 'data-change': direction.value, 'aria-label': label + ' ' + count.value, title: label,
+        class: 'j-delight-vote', 'data-reaction': props.kind, 'data-change': direction.value, 'aria-label': label + ' ' + count.value, title: label,
         onClick: () => { if (!props.disabled) selected.value = !selected.value; },
       }, () => [
         h('span', { class: 'j-delight-glyph', 'aria-hidden': true }, [
@@ -329,16 +330,13 @@ export const JProgressButton = defineComponent({
     const root = ref<HTMLSpanElement | null>(null);
     const focusButton = () => root.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
     watch(() => props.status === 'pending' && !!props.onCancel, visible => {
-      const cancel = root.value?.querySelector('.j-delight-cancel');
-      if (!visible && cancel && cancel.ownerDocument.activeElement === cancel) focusButton();
+      if (!visible && root.value) feedback.returnActionFocus(
+        root.value.querySelector('.j-delight-cancel'), root.value.querySelector('button'),
+      );
     });
     return () => {
       const text = { ...progressLabels, ...props.labels };
-      const pending = props.status === 'pending';
-      const success = props.status === 'success';
-      const failed = props.status === 'error';
-      const percentage = typeof props.progress === 'number' && Number.isFinite(props.progress)
-        ? Math.max(0, Math.min(100, props.progress)) : null;
+      const { pending, success, failed, percentage, fill } = progressFeedback(props.status, props.progress);
       const action = pending ? undefined : success ? props.onSuccessAction : failed ? props.onRetry ?? props.onStart : props.onStart;
       return h('span', {
         class: 'j-delight-progress', ref: root, 'data-status': props.status,
@@ -353,9 +351,11 @@ export const JProgressButton = defineComponent({
               failed ? 'M20 10a8 8 0 1 0 0 5M20 4v6h-6' : 'M12 3v12m-5-5 5 5 5-5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2' })], 17),
           h('span', { key: props.status, class: 'j-delight-caption' }, text[props.status]),
           failed && h('span', { class: 'j-delight-retry' }, text.retry),
-          pending && percentage !== null && h('span', { class: 'j-delight-number' }, Math.floor(percentage) + '%'),
+          pending && percentage !== null && h('span', { class: 'j-delight-number' }, [
+            h(JRollingNumber, { value: Math.floor(percentage), suffix: '%', motion: 'step' }),
+          ]),
           (pending || success) && h('span', { class: 'j-delight-track', 'aria-hidden': true, 'data-unknown': pending && percentage === null || undefined },
-            h('span', { style: { '--j-delight-charge': success ? 1 : (percentage ?? 35) / 100 } })),
+            h('span', { style: { '--j-delight-charge': fill } })),
         ]),
         pending && props.onCancel && h(JButton, {
           disabled: props.disabled, variant: 'ghost', size: 'icon', class: 'j-icon-btn j-delight-cancel',

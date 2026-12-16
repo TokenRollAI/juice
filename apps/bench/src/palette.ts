@@ -16,12 +16,12 @@ export const ACCENTS: readonly AccentSpec[] = [
   {
     id: 'juice',
     label: 'Juice',
-    light: '#ff5817',
-    dark: '#ff6a2b',
-    onSignal: '#1a1a18',
-    inkLight: '#ad3908',
-    inkDark: '#ff9564',
-    tintLight: '#ffebe1',
+    light: '#ff792e',
+    dark: '#ff873d',
+    onSignal: '#191812',
+    inkLight: '#a73600',
+    inkDark: '#ffa465',
+    tintLight: '#fff0e4',
   },
   {
     id: 'cobalt',
@@ -60,18 +60,38 @@ export function getAccentSpec(id: Accent): AccentSpec {
   return ACCENTS.find((a) => a.id === id) ?? ACCENTS[0]!;
 }
 
-export function accentStyles(id: Accent) {
+export function siteAccent(spec: AccentSpec) {
+  return {
+    '--site-acc-light': spec.light,
+    '--site-acc-dark': spec.dark,
+    '--site-acc-on': spec.onSignal,
+    '--site-acc-on-dark': spec.onSignalDark ?? spec.onSignal,
+    '--site-acc-ink-light': spec.inkLight,
+    '--site-acc-ink-dark': spec.inkDark,
+    '--site-acc-tint-light': spec.tintLight,
+  };
+}
+
+export function accentTokens(id: Accent, mode: 'light' | 'dark') {
   const spec = getAccentSpec(id);
+  const dark = mode === 'dark';
+  const onSignal = dark ? spec.onSignalDark ?? spec.onSignal : spec.onSignal;
+  return {
+    '--juice-signal': spec[mode],
+    '--juice-on-signal': onSignal,
+    '--juice-on-action': onSignal === '#ffffff' ? '#191812' : '#fffef9',
+    '--juice-signal-ink': dark ? spec.inkDark : spec.inkLight,
+    '--juice-signal-tint': dark ? 'color-mix(in oklab, var(--juice-signal) 18%, var(--juice-card))' : spec.tintLight,
+  };
+}
+
+export function accentStyles(id: Accent) {
+  const tokens = (mode: 'light' | 'dark') => Object.entries(accentTokens(id, mode))
+    .map(([name, value]) => `  ${name}: ${value};`).join('\n');
   return `:root, .juice-root {
-  --juice-signal: ${spec.light};
-  --juice-on-signal: ${spec.onSignal};
-  --juice-signal-ink: ${spec.inkLight};
-  --juice-signal-tint: ${spec.tintLight};
+${tokens('light')}
 }
 .dark, [data-theme="dark"], .juice-root[data-theme="dark"] {
-  --juice-signal: ${spec.dark};
-  --juice-on-signal: ${spec.onSignalDark ?? spec.onSignal};
-  --juice-signal-ink: ${spec.inkDark};
-  --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 18%, var(--juice-card));
+${tokens('dark')}
 }`;
 }

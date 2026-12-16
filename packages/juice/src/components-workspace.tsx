@@ -8,6 +8,7 @@ import { clsx } from 'clsx';
 import { ArrowDownRight, ArrowUpRight, ChartColumn, Scan, Table2, X } from 'lucide-react';
 import { useControllableState, useIsomorphicLayoutEffect, useJuiceAgentNode, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
 import { Button, IconButton } from './button.tsx';
+import { RollingNumber } from './components.tsx';
 import { pressEvents } from './press.ts';
 import { isReading, formatReading, difference, inBounds, validRange, orderedRange, sameRange, rangeText, chartScale, hasPart, tickLayout, type TrendPoint, type TrendRange, type TrendView, type ChartGesture } from './trends.ts';
 
@@ -75,9 +76,11 @@ export function MetricCard({
     <span className="j-workspace-metric-body" aria-hidden="true">
       <span className="j-workspace-metric-label">{label}</span>{' '}
       <span className="j-workspace-metric-line">
-        <strong className="j-workspace-value">{amount}</strong>
+        <strong className="j-workspace-value">
+          {isReading(value) ? <RollingNumber motion="step" value={value} format={formatValue} /> : amount}
+        </strong>
         {trend && trend.length > 0 && (
-          <span className="j-workspace-spark">
+          <span className="j-workspace-spark" style={{ '--j-points': trend.length } as CSSProperties}>
             {trend.map((n, i) => (
               <span key={i}>
                 {isReading(n) && <i style={{

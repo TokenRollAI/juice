@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { JuiceSpringButton } from '@tokenroll/juice/motion';
 import { Mic, Square } from 'lucide-react';
-import { useJuiceMotion, useJuiceAgentNode, useJuicePress, type JuiceSpring } from '@tokenroll/juice';
+import { useJuiceMotion, useJuiceAgentNode, type JuiceSpring } from '@tokenroll/juice';
 import './VoiceCapsule.css';
 
 export function VoiceCapsule({ spring }: { spring: JuiceSpring }) {
@@ -10,7 +10,6 @@ export function VoiceCapsule({ spring }: { spring: JuiceSpring }) {
   const [seconds, tick] = useState(0);
   const duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   const reduced = !useJuiceMotion().active;
-  const { pressProps } = useJuicePress();
   useEffect(() => {
     if (!listening) return;
     const start = Date.now();
@@ -23,8 +22,10 @@ export function VoiceCapsule({ spring }: { spring: JuiceSpring }) {
   }
   useJuiceAgentNode('demo-voice', 'VoiceCapsule', { listening }, { toggle });
   return (
-    <motion.button
-      {...pressProps}
+    <JuiceSpringButton
+      variant="primary"
+      size="lg"
+      spring={spring}
       className="s-voice"
       type="button"
       title="Simulate voice input without using your microphone"
@@ -54,6 +55,6 @@ export function VoiceCapsule({ spring }: { spring: JuiceSpring }) {
       <time aria-hidden={!listening} dateTime={'PT' + seconds + 'S'}>
         {duration}
       </time>
-    </motion.button>
+    </JuiceSpringButton>
   );
 }

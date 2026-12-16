@@ -65,6 +65,14 @@ The default layout follows the viewport and pointer. Use `<JProvider device="h5"
 
 `JProvider` is optional. Use it to set `theme` (`light` or `dark`), `fill` (`slab` or `solid`), or `:animate="false"` for a static scope. Nested providers inherit the theme and fill unless explicitly set, and an ancestor can turn motion off for the entire subtree. The components honor the system reduced-motion preference. Use `useJuice()` for reactive theme settings and `useJuiceMotion().active` to gate motion in custom components.
 
+## Customize the look
+
+Open **Customize** in the [visual examples](https://juice.tokenroll.ai/#/docs/visual-language). Change the accent, switch to a neutral card, or adjust the corners and angle. **Copy CSS** exports rules for a wrapper with `class="brand"` and `data-juice-scope`.
+
+For runtime colors, import `createJuiceAccent` from `@tokenroll/juice-vue`. Apply `:style="createJuiceAccent('#1857c2', mode)"` to a wrapper with `data-juice-scope` inside your provider. Use the current `'light'` or `'dark'` mode. The helper accepts opaque three- or six-digit hex colors. The brand surface keeps its exact color, with separate shades for smaller controls, text and progress. The default `--juice-slant` is `0deg`.
+
+Use `observeJuiceContact(button, listener)` on a Juice button to drive custom graphics. The listener receives `phase`, `source`, `x`, `y` and `pressure`. Call the returned function on cleanup. Keep submission in the button's action handler.
+
 ## Components for websites and apps
 
 All [interactive patterns](https://juice.tokenroll.ai/#/patterns/reading?framework=vue) run native Vue components. Open Code for the complete single-file component, or Agent to exercise its local actions.
@@ -93,13 +101,18 @@ npx @tokenroll/juice@latest show settings --framework vue --json
 
 - **`JButton`** defaults to a regular button. Set `type="submit"` inside forms. Bind `:loading="saving"` so the label stays in place while the request completes. The `#leading` and `#trailing` slots accept icons. A busy button reuses the leading slot for its spinner. Use `JIconButton` with a meaningful `label` for a square control.
 - **`JTextField`** uses a string `v-model`. Pass a stable `id` for server-rendered label, hint and error associations. Use its exposed `focus()` method to return to editing.
+- **`JStateButton` in 0.9.** With `v-model:stage`, start the request when the button requests `pending`. Set the stage to `success` or `error` from your result. Only the uncontrolled example simulates a reply.
+- **`JTextarea`** accepts a multiline string with `v-model` or an uncontrolled `default-value`. Use `label`, `hint` and `error` for accessible feedback. Native attributes and events such as `rows`, `maxlength`, `readonly` and `@focus` reach the textarea. A template ref exposes `focus()` and `select()` for manual copying. Use an explicit `id` when mounting multiple Vue apps on one page.
 - **`JCheckbox`** supports boolean `v-model`, `default-checked` and `indeterminate`. Named checkboxes and switches follow native form reset for uncontrolled input. Reset controlled data in the parent.
 - **[`JTabs`](https://juice.tokenroll.ai/#/components/tabs-morph?framework=vue)** binds the current value with `v-model` on `JTabs.Root`. Label the list and give each trigger and panel the same value.
 - **[`JAccordion`](https://juice.tokenroll.ai/#/components/accordion-kit?framework=vue)** supports multiple open items. Set `type="multiple"` on `JAccordion.Root` and bind an array of item values with `v-model`.
 - **[`JPagination` and `JBreadcrumbs`](https://juice.tokenroll.ai/#/components/nav-pagination?framework=vue)** work together in the package directory example. Bind the page with `v-model`, supply `page-count` and reset to page one when the breadcrumb path changes.
 - **`JSegmentedControl`** accepts `v-model` or `default-value`, per-option `disabled`, and group-wide `disabled`. Use `role="group"` for value selectors such as date filters. The default `tablist` role supports roving focus and allows option `id` and `controls` to link real tab panels. Arrow keys and Home/End skip disabled options. Add icons through the `#option="{ option, active }"` slot.
 - **`JSwitch`** accepts `v-model` or `default-checked`. Supply a visible `label` or an `aria-label`. Use `name` and optionally `value`, `required`, or `form` to participate in native forms.
-- **`JRollingNumber`** accepts `value`, `decimals`, `prefix`, and `suffix`. Set `format` to return your own display text. Use the same formatter on the server and client when hydrating.
+- **`JProgress`** takes a `label` and a numeric `value`, or `:value="null"` while the total is unknown. Use `status="paused"` or `status="error"` to preserve the measurement. Pass `status="active"` to hold a full bar during verification. Without a status, reaching the maximum completes the bar.
+- **[`JSlider` and `JNumberField`](https://juice.tokenroll.ai/#/components/range-number-kit?framework=vue)** accept `label`, `min`, `max`, `step`, `name` and `disabled`. Bind `v-model` for live updates or use `default-value` for an uncontrolled field.
+- **`JSlider`** emits `@commit` once on release when the value changed, or for each keyboard step. Escape and pointer cancellation restore the starting value without a commit. Use `unit` for a visible suffix and `:get-value-text` for a spoken description.
+- **`JRollingNumber`** rolls by default. Choose `motion="step"` for frequent updates. Set `:reserve-digits="4"` to keep space for a fourth whole digit and its grouping separator. It accepts `value`, `decimals`, `prefix`, and `suffix`. Set `format` to return your own display text. Use the same formatter on the server and client when hydrating.
 
 ## Check or upgrade
 

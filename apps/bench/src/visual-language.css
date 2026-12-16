@@ -1,0 +1,190 @@
+.visual-stage {
+  padding: clamp(14px, 2vw, 28px);
+  padding-block-start: 14px;
+  background: var(--juice-canvas);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  transition: background-color var(--juice-fade);
+}
+.visual-tools,
+.visual-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.visual-tools {
+  justify-content: end;
+  gap: 8px 20px;
+  margin-block-end: 15px;
+}
+.visual-tools .j-toggle-label { min-height: var(--juice-target-min); color: var(--juice-soft); }
+.visual-sample { transition: filter var(--juice-fade); }
+.visual-sample[data-grayscale] { filter: grayscale(1); }
+.visual-board {
+  container: visual-board / inline-size;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 24px;
+  max-width: 876px;
+  margin-inline: auto;
+  text-align: start;
+}
+.visual-column {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 100%;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
+.visual-column > :last-child { align-self: start; }
+.visual-column > .j-slab { width: 100%; }
+.visual-column > .j-toasts { --juice-toast-width: 100%; }
+.visual-column .j-task-card {
+  padding: var(--juice-card-padding);
+  justify-content: space-between;
+  gap: 20px;
+  --juice-control-height: 42px;
+}
+.visual-memory .j-slider { --j-field-gap: 10px; --j-slider-inset: 16px; }
+.visual-unit { border-block-start: 1px solid var(--juice-edge); padding-block-start: 17px; }
+.visual-unit .j-toggle-label {
+  width: 100%;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  font: 600 .9375rem/1.32 var(--juice-font-ui);
+  letter-spacing: -.024em;
+}
+.visual-column .visual-reads {
+  --fill-slab: var(--juice-contrast);
+  --fill-on: var(--juice-on-contrast);
+  --juice-ring: var(--fill-on);
+  min-height: 224px;
+}
+.visual-reads .visual-count { padding: 0; background: transparent; box-shadow: none; }
+.visual-reads .j-workspace-metric-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 26px 10px; }
+.visual-reads .j-workspace-metric-line { grid-column: 1 / -1; }
+.visual-reads .j-workspace-compare-line { grid-area: 1 / 2; align-self: center; }
+.visual-reads .j-workspace-change[data-tone="good"] {
+  color: var(--juice-on-positive);
+  background: var(--juice-positive);
+  padding: 3px 10px 3px 7px;
+  font: 655 .875rem/1.3 var(--juice-font-ui);
+  letter-spacing: -.025em;
+}
+.visual-reads .j-workspace-change > svg { width: 17px; height: 17px; stroke-width: 2.6; }
+.visual-reads .j-workspace-baseline { display: none; }
+.visual-reads .j-workspace-value { font: 695 clamp(1.875rem, 14.8cqi, 3.5rem)/1.15 var(--juice-font-ui); letter-spacing: -.055em; }
+.visual-reads .j-workspace-spark {
+  --j-spark-height: clamp(50px, 18.5cqi, 70px);
+  gap: 3px;
+  color: var(--fill-on);
+  width: calc(46% - var(--j-spark-run));
+}
+.visual-reads .j-workspace-spark i { border-radius: 3px; }
+/* This chart always sits on the dark comparison surface, even in light mode. */
+@supports (color: oklch(from red l c h)) {
+  .visual-reads .j-workspace-spark span:last-child i {
+    background: oklch(from var(--juice-signal) clamp(.66, l, .83) c h);
+  }
+}
+.visual-reads .j-seg { flex-wrap: wrap; background: color-mix(in oklab, var(--fill-on) 7%, transparent); }
+.visual-reads .j-seg-btn { flex: 1 0 auto; min-height: max(38px, var(--juice-segment-height)); font-size: .875rem; }
+.visual-reads .j-seg:not([data-variant="line"]) :is(.j-morph-pill, .j-seg-btn[data-active="true"]:not([data-motion="true"])) {
+  background: var(--fill-on);
+  box-shadow: none;
+}
+.visual-reads .j-seg:not([data-variant="line"]) :is(.j-morph-pill, .j-seg-btn[data-active="true"]:not([data-motion="true"]))::after { content: none; }
+/* Reverse the text exactly where the moving selection crosses a letter. */
+@media (forced-colors: none) {
+  .visual-reads .j-seg .j-seg-btn {
+    mix-blend-mode: difference;
+    color: white;
+    z-index: 1;
+  }
+}
+@media (forced-colors: active) {
+  .visual-column .visual-reads { --fill-on: CanvasText; --fill-slab: Canvas; }
+  .visual-reads .j-seg .j-seg-btn[data-active] { background: Highlight; box-shadow: none; }
+  .visual-reads .j-workspace-spark span i { forced-color-adjust: none; background: CanvasText; }
+  .visual-reads .j-workspace-spark span:last-child i { background: Highlight; }
+}
+.visual-memory .j-number-row > span:first-child,
+.visual-reads .j-workspace-metric-label,
+.visual-export-title,
+.visual-workspace .j-field-label-row {
+  font: 660 1.1875rem/1.25 var(--juice-font-ui);
+  letter-spacing: -.042em;
+  color: var(--fill-on);
+}
+.visual-export .j-progress-value,
+.visual-memory .j-slider-value {
+  font: 665 clamp(1.875rem, 10cqi, 2.375rem)/1.15 var(--juice-font-ui);
+  letter-spacing: -.055em;
+}
+.visual-memory .j-slider-unit { font-size: .9375rem; font-weight: 610; color: inherit; }
+.visual-memory .j-slider-description, .visual-export .j-field-label-row > span:first-child {
+  color: var(--juice-mute);
+  font: 450 .875rem/1.45 var(--juice-font-ui);
+  letter-spacing: -.012em;
+}
+.visual-column .visual-export {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(72px, 1fr) auto;
+  gap: 2px 12px;
+  --juice-progress-height: 28px;
+  --juice-progress-gap: 3px;
+}
+.visual-export .j-progress, .visual-export .j-field-label-row { display: contents; }
+.visual-export > svg { grid-area: 1 / 1 / 3; align-self: center; width: clamp(34px, 12cqi, 46px); height: auto; }
+.visual-export-title { grid-area: 1 / 2; }
+.visual-export .j-field-label-row > span:first-child { grid-area: 2 / 2; }
+.visual-export .j-progress-value { grid-area: 1 / 3 / 3; align-self: center; }
+.visual-export .j-progress-value [data-part="suffix"] { font-size: .62em; margin-inline-start: .08em; }
+.visual-export .j-progress-rail { grid-area: 3 / 1 / 4 / -1; align-self: center; }
+.visual-export .visual-actions { grid-area: 4 / 1 / 5 / -1; gap: 8px; }
+.visual-export .j-icon-btn { --j-icon-size: var(--juice-control-height); border-radius: 50%; corner-shape: round; }
+.visual-export .j-icon-btn svg { width: 19px; height: 19px; stroke-width: 2.25; }
+.visual-export .j-btn:last-child { margin-inline-start: auto; --j-btn-pad: 8px; }
+.visual-workspace .j-field { --j-field-gap: 13px; }
+.visual-workspace .j-field-label-row { padding: 0; }
+.visual-workspace .j-input-box { min-height: 48px; padding-inline-start: 13px; }
+.visual-workspace .j-input-el { font: 475 1rem/1.4 var(--juice-font-ui); letter-spacing: -.024em; }
+.visual-workspace .visual-actions .j-btn { flex: 2 0 auto; min-height: 46px; font: 610 .9375rem/1.32 var(--juice-font-ui); letter-spacing: -.024em; }
+.visual-workspace .visual-actions .j-btn[type="submit"] { flex-grow: 3; }
+.visual-workspace .j-btn[type="submit"] .j-btn-content { width: 100%; justify-content: space-between; }
+
+@container visual-board (38rem <= width < 42rem) {
+  .visual-column .j-task-card { padding: 20px; }
+  .visual-reads .j-seg-btn { padding-inline: 4px; }
+  .visual-workspace .j-btn { --j-btn-pad: 10px; }
+}
+@container visual-board (width < 38rem) {
+  .visual-column { grid-column: 1 / -1; grid-row: auto; grid-template-rows: auto; width: min(100%, 26.625rem); justify-self: center; gap: 18px; }
+  .visual-column .j-task-card { gap: 18px; }
+  .visual-column .visual-export { gap: 2px 10px; }
+}
+@container task-card (width < 19rem) {
+  .visual-workspace .visual-actions .j-btn { --j-btn-pad: 10px; gap: 5px; font-size: .875rem; }
+  .visual-reads .j-seg-btn { padding-inline: 4px; }
+  .visual-export-title { font-size: 1rem; }
+  .visual-export .j-progress-value { font-size: 1.625rem; }
+}
+@container task-card (width < 14rem) {
+  .visual-export > svg { display: none; }
+  .visual-export-title, .visual-export .j-field-label-row > span:first-child { grid-column: 1 / 3; }
+}
+@container task-card (width < 12.5rem) {
+  .visual-reads .j-seg-btn { flex-basis: 100%; }
+  .visual-reads .j-workspace-compare-line { grid-area: auto; }
+  .visual-reads .j-workspace-metric-label { grid-column: 1 / -1; }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .visual-tools { justify-content: space-between; column-gap: 6px; }
+  .visual-tools .j-toggle-label { font-size: .8125rem; gap: 6px; }
+  .visual-column .j-task-card { --juice-control-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visual-sample, .visual-stage { transition: none; }
+}

@@ -42,6 +42,7 @@ Without the CLI, search the [component examples](https://juice.tokenroll.ai/comp
 | Notifications and undo | `inbox` with NotificationCenter, NotificationBell and NotificationBadge |
 | Reactions and deliberate actions | `delight` with ReactionBar, ProgressButton, HoldToConfirm and local download |
 | Compact actions | QuickActions, SwipeRow or SwipeCard, with a visible activation path |
+| Adjust a quantity | `range-number-kit` with Slider and NumberField or JSlider and JNumberField |
 | Time and durations | WheelPicker for numbers, DurationPicker for minutes including hour rollover |
 | Analytics | `workspace` with MetricCard and TrendChart, a table view and selected ranges |
 | Reading a recap | `briefing` with StreamingText, QuickActions and DurationPicker |
@@ -69,7 +70,10 @@ For an upgrade, use `npx @tokenroll/juice@latest upgrade --dry-run --json` and r
 
 - Pair `cli` with `source.cli`. Preview `add` with `--dry-run`, then copy the modules and install the printed dependencies including `motion@14`. The example imports `./components/juice/juice.css` once. Save it beside the generated `components/` directory. `init --source` and `init --dir` also select source mode.
 - If an example has a `shadcn` field, pair that command with `source.shadcn` in a Tailwind v4 app. Use the paths reported by shadcn, which can be under `src/`. Registry components load their own CSS. Keep any example-specific style imports.
+- On `source-conflict`, copy all the required modules to a fresh directory. Compare the files and migrate project edits together with the matching `juice.css`.
 - Preserve modified files. Source copies use local imports and their own dependencies. Skip package initialization for this route.
+
+Use React `Link` for a destination and `Button` for an action. On long document pages use `AppShell scrollMode="document"` so anchors and native scrolling stay together. Use `Textarea` or `JTextarea` for multiline input.
 
 Use controlled values when the app owns the data. Pass a string callback to `TextField.onChange` and a boolean callback to `Switch.onChange`. Use native form submission. Keep data fetching, authorization and storage in the application.
 
@@ -77,10 +81,14 @@ Use controlled values when the app owns the data. Pass a string callback to `Tex
 
 Use [the design guide](https://github.com/TokenRollAI/juice/blob/main/DESIGN.md) and the existing CSS variables.
 
-- Use light surfaces, high-contrast ink and a citrus accent. Light background, ink and signal are `#fcfcfa`, `#1a1a18` and `#ff5817`. Dark equivalents are `#141413`, `#f5f4ef` and `#ff6a2b`. Use `--juice-signal-ink` for small accent text.
-- Read [the design variables](https://juice.tokenroll.ai/tokens.json) or either package's `tokens.json` when exact values matter. Resolve aliases under the same mode, device and motion choices. Use `--juice-type-title` with `--fill-on` for the task, `--juice-type-body` with `--juice-soft` for reading, and `--juice-type-caption` with `--juice-mute` for metadata.
+- Check [visual examples](https://juice.tokenroll.ai/#/docs/visual-language) with motion off and in grayscale. Give one decision the boldest color block. Keep editing surfaces quiet and each notification layer opaque.
+- Leave the two grip marks, progress blocks and trend bars upright by default. Override `--juice-slant` locally when the brand calls for an angle. Keep measured axes, text and hit targets upright.
+- Use `createJuiceAccent('#1857c2', mode)` on a `data-juice-scope` wrapper inside the provider. Pair controls with their foreground and use `--juice-signal-ink` for small text. The default light background, ink and signal are `#fbfaf6`, `#191915` and `#ff792e`. Dark equivalents are `#151514`, `#faf9f1` and `#ff873d`.
+- For custom visuals, use the control's named `data-part` hooks. Use `observeJuiceContact` to draw accepted presses and remove the subscription on cleanup. Keep native activation and the control's action callback responsible for the result.
+- For a slider, preview with `onChange` or `v-model` and save a changed value through `onValueCommit` or `@commit`. Test Escape, touch cancellation and an uneven last step. Reserve `motion="step"` for rapidly changing readings.
+- Read [the design variables](https://juice.tokenroll.ai/tokens.json) or either package's `tokens.json` when exact values matter. Resolve aliases under the same mode, device and motion choices. For versions with `content/` roles, choose subject, value, unit, reference, hint, identifier, body, metadata, status or action by the reader’s task. Pair the role’s font, tracking and ink, for example `--juice-content-value-font`, `--juice-content-value-tracking` and `--juice-content-value-ink`. Actions use the foreground paired with their surface. Preserve the complete identifier and distinguish a pending status from an available action.
 - Use tabular numbers for changing values. The optional `fonts.css` supplies Inter and JetBrains Mono. Leave room for font zoom, CJK and long labels. Embedded web views can use `device="h5"` on `JuiceProvider` or `JProvider`. Keep primary touch actions 44px high.
-- Subtract the inner gap from the outer radius. The standard 20px surface has a 14px inner corner at a 6px gap. Use 10px for ordinary controls.
+- Subtract the inner gap from the outer radius. The standard 20px surface has a 14px inner corner at a 6px gap. Use 11px for ordinary controls.
 - Transition named paint and state properties in both directions. Keep a button mounted while its label or loading status changes. Respect reduced motion and static providers. Sound starts off.
 - Anchor a disclosure at its trigger. Open in 340ms and close in 270ms. Move the arrow, content and next row together. Restore focus when closing from inside and exclude closed content from keyboard navigation.
 - Use the Bounce Motion spring `{"type":"spring","stiffness":280,"damping":20,"mass":0.9}` for custom free movement. Use `resolveJuiceSpring('bouncy', { bounded: true })` where a control has endpoints. Prefer the built-in switch and segmented controls, which account for changes in track size.
@@ -105,6 +113,8 @@ const result = await agent.run(id, {
 ```
 
 `act` reports acceptance. `run` requires a nonempty `matches` object and checks committed fields. It returns `verified`, `rejected`, `timeout`, `aborted` or `unmounted`. For a fresh pattern, run the steps in `preview.actions` against `preview.id` in order. Continue only on `verified`. For component actions without `matches`, inspect the current state and choose an expected field before using `run`. Check the state before retrying. Dispose subscriptions when leaving the view. Keep real writes behind application permissions and human approval. Reserve `allowAgentDecision` for simulations.
+
+Keep confirmation separate from contact. A controlled `StateButton` or `JStateButton` requests `pending` and waits for the caller to supply the result. Uncontrolled transfers simulate success. Test cancellation, a delayed reply and a failed attempt with motion off.
 
 Use `pressed` to represent toggle state and `loading` for an in-flight action. Preserve native keyboard behavior and focus. For user text, keep drafts and filenames out of agent snapshots.
 

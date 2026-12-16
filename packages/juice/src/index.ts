@@ -2,6 +2,8 @@
 /** @deprecated Import sound utilities from @tokenroll/juice/sound. */
 export * from './sound.ts';
 export * from './behaviors.tsx';
+export { createJuiceAccent, type JuiceAccent } from './accent.ts';
+export { observeJuiceContact, type JuiceContact } from './press.ts';
 export * from './patterns.ts';
 export * from './components.tsx';
 export * from './components-extended.tsx';

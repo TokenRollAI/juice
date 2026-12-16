@@ -52,6 +52,7 @@ import { juiceTiming } from './motion-tokens.ts';
 import { Button } from './button.tsx';
 import { pressEvents } from './press.ts';
 import { Badge, Kbd, SegmentedControl, Switch } from './components.tsx';
+import { Slider } from './slider.tsx';
 
 export type FloatingPlacement =
   | 'bottom-start' | 'bottom-end' | 'bottom' | 'bottom-center'
@@ -178,8 +179,10 @@ export function useFloatingPosition(
 
 const portalTokens = [
   '--fill-slab', '--fill-on', '--juice-font-ui', '--juice-font-mono', '--juice-signal', '--juice-ok',
+  '--juice-control-active', '--juice-on-control-active', '--juice-signal-ink', '--juice-signal-tint', '--juice-ring',
   '--juice-warn', '--juice-danger', '--juice-soft', '--juice-mute', '--juice-faint', '--juice-w4',
   '--juice-w6', '--juice-w12', '--juice-w20', '--juice-edge', '--juice-r-inner', '--juice-r-inner-card',
+  '--juice-corner-shape', '--juice-corner-scale', '--juice-r-outer',
   '--juice-r-control', '--juice-r-sm', '--juice-out', '--juice-in-out', '--juice-pop',
   '--juice-well-inset', '--juice-keycap-shadow', '--juice-target-min', '--juice-compact-height',
   '--juice-control-height', '--juice-field-size', '--juice-row-height', '--juice-lift', '--juice-raised',
@@ -843,6 +846,7 @@ export function TooltipProvider({
 
 type TooltipInstanceContextValue = {
   id: string;
+  disabled: boolean;
   open: boolean;
   anchor: HTMLElement | null;
   setAnchor: (node: HTMLElement | null) => void;
@@ -853,6 +857,8 @@ type TooltipInstanceContextValue = {
 const TooltipInstanceContext = createContext<TooltipInstanceContextValue | null>(null);
 
 export type TooltipRootProps = {
+  /** Suppress the hint while keeping the trigger mounted and interactive. */
+  disabled?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -861,6 +867,7 @@ export type TooltipRootProps = {
 };
 
 export function TooltipRoot({
+  disabled = false,
   open: controlledOpen,
   defaultOpen = false,
   onOpenChange,
@@ -869,11 +876,12 @@ export function TooltipRoot({
 }: TooltipRootProps) {
   const id = useId();
   const provider = useContext(TooltipProviderContext);
-  const [open, setOpen] = useControllableState({
+  const [requestedOpen, setOpen] = useControllableState({
     value: controlledOpen,
-    defaultValue: defaultOpen,
+    defaultValue: !disabled && defaultOpen,
     onChange: onOpenChange,
   });
+  const open = !disabled && requestedOpen;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const resolvedDelay = delayDuration ?? provider?.delayDuration ?? 400;
@@ -895,7 +903,7 @@ export function TooltipRoot({
   const openWithDelay = useCallback(
     (instant = false) => {
       clearTimer();
-      if (open) return;
+      if (disabled || open) return;
       const shouldBeInstant = instant || resolvedDelay <= 0 || Boolean(provider?.isInstant());
       if (shouldBeInstant) {
         provider?.notifyOpen(id);
@@ -908,21 +916,27 @@ export function TooltipRoot({
         }, resolvedDelay);
       }
     },
-    [clearTimer, id, open, provider, resolvedDelay, setOpen],
+    [clearTimer, disabled, id, open, provider, resolvedDelay, setOpen],
   );
 
+  useIsomorphicLayoutEffect(() => {
+    if (!disabled) return;
+    clearTimer();
+    if (controlledOpen === undefined && requestedOpen) setOpen(false);
+  }, [disabled, clearTimer, controlledOpen, requestedOpen, setOpen]);
+
   useEffect(() => {
-    if (!provider) return;
+    if (disabled || !provider) return;
     return provider.subscribe(id, closeNow);
-  }, [closeNow, id, provider]);
+  }, [closeNow, disabled, id, provider]);
 
   useEffect(() => clearTimer, [clearTimer]);
 
   useTooltipEscape(anchor, open, closeNow);
 
   const ctx = useMemo<TooltipInstanceContextValue>(
-    () => ({ id, open, anchor, setAnchor, openWithDelay, closeNow }),
-    [id, open, anchor, openWithDelay, closeNow],
+    () => ({ id, disabled, open, anchor, setAnchor, openWithDelay, closeNow }),
+    [id, disabled, open, anchor, openWithDelay, closeNow],
   );
 
   return <TooltipInstanceContext.Provider value={ctx}>{children}</TooltipInstanceContext.Provider>;
@@ -932,14 +946,19 @@ export type TooltipTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> &
   SlottableProps<ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }>;
 
 export const TooltipTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, TooltipTriggerProps>(function TooltipTrigger(
-  { asChild, render, children, onPointerEnter, onPointerLeave, onPointerDown, onFocus, onBlur, onKeyDown, ...rest },
+  { asChild, render, children, ...props },
   forwardedRef,
 ) {
   const ctx = useContext(TooltipInstanceContext);
   const keyboardFocus = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (ctx?.disabled) keyboardFocus.current = false;
+  }, [ctx?.disabled]);
   if (!ctx) throw new Error('Tooltip.Trigger requires Tooltip.Root');
 
-  const triggerProps: ButtonHTMLAttributes<HTMLButtonElement> = {
+  // Even a disabled tooltip must keep the slot’s native button type inside a form.
+  const { onPointerEnter, onPointerLeave, onPointerDown, onFocus, onBlur, onKeyDown, ...rest } = props;
+  const triggerProps: ButtonHTMLAttributes<HTMLButtonElement> = ctx.disabled ? props : {
     ...rest,
     'aria-describedby': ctx.open ? clsx(rest['aria-describedby'], ctx.id) : rest['aria-describedby'],
     onPointerEnter: (event) => {
@@ -978,7 +997,7 @@ export const TooltipTrigger = /* @__PURE__ */ forwardRef<HTMLButtonElement, Tool
     },
   };
 
-  const mergedRef = composeRefs<HTMLButtonElement>(
+  const mergedRef = ctx.disabled ? forwardedRef : composeRefs<HTMLButtonElement>(
     (node) => {
       ctx.setAnchor(node);
     },
@@ -1106,14 +1125,13 @@ function usePreviewDelay(onPreview: (id: string | null) => void) {
   };
 }
 
-const cardStyle = { padding: 10 } as const;
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
 const title = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)' } as const;
 const muted = { font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' } as const;
 const mono = { fontFamily: 'var(--juice-font-mono)', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums' } as const;
 const header = { ...between, padding: '2px 4px' } as const;
-const well = { borderRadius: 'var(--juice-r-control)', background: 'var(--juice-w6)', boxShadow: 'var(--juice-well-inset)' } as const;
+const well = { borderRadius: 'calc((var(--juice-r-control) + 4px) * var(--juice-corner-scale))', cornerShape: 'var(--juice-corner-shape)', background: 'var(--juice-w6)', boxShadow: 'var(--juice-well-inset)' } as const;
 const stack = { display: 'grid', gap: 6 } as const;
 
 const demoPlacements = [
@@ -1140,8 +1158,7 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
   return (
     <div
       id={id}
-      className="j-slab j-fnd-card"
-      style={cardStyle}
+      className="j-slab j-task-card"
       onKeyDown={(event) => {
         if (event.defaultPrevented || (!event.metaKey && !event.ctrlKey)) return;
         if (event.key.toLowerCase() === 'p') {
@@ -1154,8 +1171,8 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
         }
       }}
     >
-      <div style={header}>
-        <span style={title}>Popover placement</span>
+      <div className="j-kit-heading">
+        <strong>Popover placement</strong>
         <Tooltip label="Keyboard shortcuts" kbd="⌘/">
           {(props) => (
             <button {...props} className="j-chip" type="button" aria-label="Keyboard shortcuts" aria-expanded={showShortcuts} onClick={() => setShowShortcuts(!showShortcuts)}>
@@ -1164,32 +1181,34 @@ export function FloatingPopoverKit({ id = 'floating-popover-kit' }: { id?: strin
           )}
         </Tooltip>
       </div>
-      <div style={{ ...well, display: 'grid', placeItems: 'center', minHeight: 76 }}>
-        <Tooltip label={open ? null : 'Open popover'} kbd="⌘P">
-          {(props) => (
-            <Button
-              {...props}
-              ref={setAnchor}
-              leftIcon={<Layers size={16} aria-hidden="true" />}
-              aria-haspopup="dialog"
-              aria-expanded={open}
-              aria-controls={open ? popoverId : undefined}
-              onClick={() => setOpen((current) => !current)}
-            >
-              <span className="j-button-swap">
-                <span aria-hidden={open}>Open popover</span>
-                <span aria-hidden={!open}>Close popover</span>
-              </span>
-            </Button>
-          )}
-        </Tooltip>
+      <div className="j-placement-canvas">
+        <div className="j-placement-anchor" data-side={placement.split('-')[0]}>
+          <Tooltip label={open ? null : 'Open popover'} kbd="⌘P">
+            {(props) => (
+              <Button
+                {...props}
+                ref={setAnchor}
+                leftIcon={<Layers size={16} aria-hidden="true" />}
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                aria-controls={open ? popoverId : undefined}
+                onClick={() => setOpen((current) => !current)}
+              >
+                <span className="j-button-swap">
+                  <span aria-hidden={open}>Open popover</span>
+                  <span aria-hidden={!open}>Close popover</span>
+                </span>
+              </Button>
+            )}
+          </Tooltip>
+        </div>
       </div>
-      {showShortcuts && (
-        <div style={{ ...stack, ...muted, padding: '0 4px 2px' }}>
+      <div className="j-reveal" data-open={showShortcuts} aria-hidden={!showShortcuts} style={{ marginTop: -16, alignSelf: 'stretch' }}>
+        <div><div style={{ ...stack, ...muted, paddingTop: 16 }}>
           <div style={between}>Toggle popover <Kbd>⌘P</Kbd></div>
           <div style={between}>Toggle shortcuts <Kbd>⌘/</Kbd></div>
-        </div>
-      )}
+        </div></div>
+      </div>
       <FloatingPopover open={open} anchor={anchor} onClose={closePopover} placement={placement} autoFocus>
         <div id={popoverId} role="dialog" aria-label="Popover placement" style={{ ...stack, padding: 4 }}>
           <div style={between}>
@@ -1238,9 +1257,9 @@ export function HoverPreviewList({ id = 'hover-preview-list' }: { id?: string } 
   useJuiceAgentNode(id, 'HoverPreviewList', { selected, previewed }, { selectOption, previewOption });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <div style={header}>
-        <span style={title}>Routing options</span>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Routing options</strong>
         <div role="group" aria-label="Quick switch" style={row}>
           {previewOptions.slice(1).map((option, index) => (
             <Tooltip key={option.id} label={index === 0 ? 'Stream Worker · Ready' : 'Queue Consumer · Needs attention'}>
@@ -1254,7 +1273,7 @@ export function HoverPreviewList({ id = 'hover-preview-list' }: { id?: string } 
           ))}
         </div>
       </div>
-      <div className="j-menu-list" role="group" aria-label="Routing options"
+      <div className="j-menu-list j-route-options" role="group" aria-label="Routing options"
         onPointerLeave={() => delay.schedule(null)}
         onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) previewOption(null);
@@ -1285,22 +1304,27 @@ export function HoverPreviewList({ id = 'hover-preview-list' }: { id?: string } 
             }}
           >
             <span style={{ ...row, gap: 10 }}>
-              <span style={{ ...mono, color: 'var(--juice-soft)' }}>{option.label[0]}</span>
-              <span>{option.label.slice(4)}</span>
+              <span className="j-route-letter">{option.label[0]}</span>
+              <span style={{ display: 'grid', gap: 3 }}>
+                {option.label.slice(4)}
+                <span aria-hidden="true" style={muted}>{option.summary}</span>
+              </span>
             </span>
             {selected === option.id && <Check size={14} aria-hidden="true" />}
           </button>
         ))}
       </div>
-      {preview && anchor && (
-        <AnchoredLayer anchor={anchor} placement="right-start" width={226}>
-          <div id={previewId} role="tooltip" style={{ ...stack, padding: 8, gap: 8 }}>
-            <span style={title}>{preview.label}</span>
-            <span style={muted}>{preview.summary}</span>
-            <span style={{ ...muted, borderTop: '1px solid var(--juice-edge)', paddingTop: 7 }}>{preview.tradeoffs}</span>
-          </div>
-        </AnchoredLayer>
-      )}
+      <FloatingPresence open={Boolean(preview && anchor)}>
+        {preview && anchor && (
+          <AnchoredLayer anchor={anchor} placement="right-start" width={226}>
+            <div id={previewId} role="tooltip" style={{ ...stack, padding: 8, gap: 8 }}>
+              <span style={title}>{preview.label}</span>
+              <span style={muted}>{preview.summary}</span>
+              <span style={{ ...muted, borderTop: '1px solid var(--juice-edge)', paddingTop: 7 }}>{preview.tradeoffs}</span>
+            </div>
+          </AnchoredLayer>
+        )}
+      </FloatingPresence>
     </div>
   );
 }
@@ -1538,14 +1562,14 @@ export function BreadcrumbSelect<T extends string = string>({
                         {item.label}
                       </span>
                       {item.description != null && (
-                        <span style={{ fontSize: '0.8125rem', lineHeight: 1.45, color: 'var(--juice-mute)', whiteSpace: 'normal' }}>
+                        <span style={{ fontSize: '0.8125rem', lineHeight: 1.45, color: isSelected ? 'var(--juice-soft)' : 'var(--juice-mute)', whiteSpace: 'normal' }}>
                           {item.description}
                         </span>
                       )}
                     </span>
                     {(item.hint != null || isSelected) && (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, paddingTop: isMultiline ? 2 : 0 }}>
-                        {item.hint != null && <span style={{ ...mono, color: 'var(--juice-mute)' }}>{item.hint}</span>}
+                        {item.hint != null && <span style={{ ...mono, color: isSelected ? 'var(--juice-soft)' : 'var(--juice-mute)' }}>{item.hint}</span>}
                         {isSelected && <Check size={14} aria-hidden="true" />}
                       </span>
                     )}
@@ -1582,8 +1606,8 @@ export function BreadcrumbDropdownBar({ id = 'breadcrumb-dropdown-bar' }: { id?:
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <nav aria-label="Breadcrumb" style={{ ...row, gap: 4, flexWrap: 'wrap' }}>
+    <div id={id} className="j-slab j-task-card">
+      <nav aria-label="Breadcrumb" className="j-project-path">
         <BreadcrumbSelect
           label="Organization"
           value={organization}
@@ -1603,7 +1627,7 @@ export function BreadcrumbDropdownBar({ id = 'breadcrumb-dropdown-bar' }: { id?:
             onChange={selectProject}
           />
           <span aria-hidden="true" style={muted}>/</span>
-          <span aria-current="page" style={{ ...muted, ...mono, flexShrink: 0 }}>v0.3</span>
+          <span aria-current="page" style={{ ...mono, flexShrink: 0 }}><Badge>v0.3</Badge></span>
         </span>
       </nav>
     </div>
@@ -1624,7 +1648,7 @@ export type AdaptiveToolbarAction = {
 const toolbarRow = { display: 'flex', flexWrap: 'nowrap', gap: 2, whiteSpace: 'nowrap' } as const;
 const toolbarButton = {
   flex: '0 0 auto', justifyContent: 'center', gap: 4, padding: '0 5px',
-  fontSize: '0.8125rem', minHeight: 'max(32px, var(--juice-compact-height))',
+  fontSize: '0.8125rem', minHeight: 'max(36px, var(--juice-compact-height))',
 } as const;
 const compactButtonWidth = 36;
 const toolbarPadding = 4;
@@ -1849,7 +1873,7 @@ export function AdaptiveToolbar({
                   data-testid={action['data-testid']}
                   disabled={action.disabled}
                   aria-label={action.label}
-                  style={{ ...toolbarButton, flexGrow: 1, minWidth: compactButtonWidth, borderRadius: 'var(--juice-r-control)' }}
+                  style={{ ...toolbarButton, flexGrow: 1, minWidth: compactButtonWidth }}
                   onClick={action.onPress}
                 >
                   {action.icon}{!isCompact && action.label}
@@ -1871,7 +1895,7 @@ export function AdaptiveToolbar({
                   aria-haspopup="menu"
                   aria-expanded={overflowOpen}
                   aria-controls={overflowOpen ? overflowMenuId : undefined}
-                  style={{ ...toolbarButton, minWidth: compactButtonWidth, borderRadius: 'var(--juice-r-control)' }}
+                  style={{ ...toolbarButton, minWidth: compactButtonWidth }}
                   onClick={() => setOverflowOpen((current) => !current)}
                 >
                   <MoreHorizontal size={14} aria-hidden="true" />
@@ -1930,10 +1954,27 @@ const toolbarActions = [
 ] as const;
 
 export function AdaptiveToolbarKit({ id = 'adaptive-toolbar-kit' }: { id?: string } = {}) {
-  const [width, setWidth] = useState(300);
-  const widthAtContact = useRef(width);
+  const [requested, setWidth] = useState(300);
+  const [preview, setPreview] = useState<number | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState(300);
+  const resting = Math.min(requested, available);
+  const width = Math.min(preview ?? resting, available);
   const [lastAction, setLastAction] = useState<string | null>(null);
-  const sliderId = useId();
+  // A narrow container limits the live control without discarding a wider
+  // choice when moving between layouts. Every step still changes the toolbar.
+  useIsomorphicLayoutEffect(() => {
+    const node = stage.current;
+    if (!node) return;
+    const measure = () => {
+      if (node.clientWidth) setAvailable(Math.min(300, node.clientWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const actions = useMemo(() => toolbarActions.map(({ id, label, Icon }) => ({
     id,
     label,
@@ -1942,36 +1983,27 @@ export function AdaptiveToolbarKit({ id = 'adaptive-toolbar-kit' }: { id?: strin
   })), []);
 
   function setToolbarWidth(px: number) {
-    if (Number.isFinite(px)) setWidth(Math.max(180, Math.min(300, Math.round(px))));
+    if (!Number.isFinite(px)) return false;
+    setPreview(null);
+    setWidth(Math.max(180, Math.min(300, Math.round(px))));
   }
 
-  useJuiceAgentNode(id, 'AdaptiveToolbarKit', { width, lastAction }, { setToolbarWidth });
+  useJuiceAgentNode(id, 'AdaptiveToolbarKit', { width, requested, available, lastAction }, { setToolbarWidth });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
-      <div style={{ ...header, flexWrap: 'wrap' }}>
-        <label style={title} htmlFor={sliderId}>Toolbar width</label>
-        <div style={{ ...row, flexWrap: 'wrap', marginInlineStart: 'auto' }}>
-          <span style={{ ...row, ...muted }} role="status">
-            {lastAction && <><Check size={12} aria-hidden="true" />{lastAction}</>}
-          </span>
-          <output style={{ ...muted, ...mono, whiteSpace: 'nowrap' }} htmlFor={sliderId}>{width} px</output>
-        </div>
+    <div id={id} className="j-slab j-task-card">
+      <Slider label="Toolbar width" min={Math.min(180, available)} max={available} unit="px" value={width}
+        disabled={available <= 180}
+        getValueText={value => value + ' pixels'}
+        onChange={value => setPreview(value === resting ? null : value)}
+        onValueCommit={setToolbarWidth}
+        description={<span role="status" className="j-toolbar-feedback">
+          {lastAction ? <><Check size={13} aria-hidden="true" />{lastAction}</> :
+            '4 actions'}
+        </span>} />
+      <div className="j-adaptive-stage" ref={stage}>
+        <AdaptiveToolbar actions={actions} label="Actions" style={{ width }} />
       </div>
-      <input
-        id={sliderId}
-        type="range"
-        min={180}
-        max={300}
-        value={width}
-        aria-valuetext={`${width} pixels`}
-        onPointerDown={(event) => { if (event.isPrimary) widthAtContact.current = width; }}
-        onPointerCancel={(event) => { if (event.isPrimary && event.pointerType === 'touch') setToolbarWidth(widthAtContact.current); }}
-        onChange={(event) => setToolbarWidth(event.currentTarget.valueAsNumber)}
-        className="j-native-range"
-        style={{ width: '100%' }}
-      />
-      <AdaptiveToolbar actions={actions} label="Actions" style={{ width }} />
     </div>
   );
 }
@@ -2076,7 +2108,6 @@ export function SwatchGridPicker<P extends SwatchPalette = SwatchPalette>({
           gap: 5,
           justifyContent: 'stretch',
           textAlign: 'start',
-          outline: 'revert',
           ...cellStyle,
         }}
         onPointerEnter={(event) => {
@@ -2262,7 +2293,7 @@ export function SwatchPreviewMatrix({ id = 'swatch-preview-matrix' }: { id?: str
   useJuiceAgentNode(id, 'SwatchPreviewMatrix', { saved, preview }, { previewPalette, commitPalette, rollback });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
+    <div id={id} className="j-slab j-task-card j-fnd-card j-palette-studio">
       <div className="j-palette-preview" data-previewing={preview !== null}>
         {layers.map((sample, index) => {
           const isPreview = sample.id !== saved;
@@ -2402,7 +2433,7 @@ export function InspectorSheet({
         <div key={rule.id} className="j-inspect-prop-card" data-variant={rule.status === 'provisional' ? 'dashed' : undefined}>
           <div style={{ ...between, flexWrap: 'wrap' }}>
             <strong style={title}>{rule.label}</strong>
-            <span style={{ ...row, ...muted, font: 'var(--juice-type-micro)' }}>
+            <span className="j-rule-state" style={{ ...row, ...muted, font: 'var(--juice-type-micro)' }}>
               {renderRuleBadge ? renderRuleBadge(rule) : (rule.status === 'verified' ? copy.verified : copy.provisional)}
               {rule.control}
             </span>
@@ -2484,8 +2515,9 @@ export function FloatingInspectorSheet({ id = 'floating-inspector-sheet' }: { id
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={cardStyle}>
+    <div id={id} className="j-slab j-task-card">
       <InspectorSheet
+        className="j-inspector-studio"
         title={target.name}
         targetControl={<BreadcrumbSelect label="Inspect element" value={target.name} options={targetOptions}
           open={targetMenu} onOpenChange={setTargetMenu} onChange={selectTarget} />}

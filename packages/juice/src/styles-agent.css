@@ -65,6 +65,25 @@
 .j-agent-checkpoint-head,
 .j-agent-footer { justify-content: space-between; }
 .j-agent-header { margin-block-end: 16px; }
+/* A plain run can stand on its own. Keep the status beside the subject and
+   give measured work a full line. Embedded timelines keep the compact rail. */
+.j-agent-run:not(.j-agent-card, .j-agent-pattern) > .j-agent-header:has(.j-agent-progress + .j-agent-status:last-child) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  & .j-agent-summary { display: contents; }
+  & .j-agent-status { max-width: 40cqi; box-sizing: border-box; }
+  & .j-agent-progress { grid-column: 1 / -1; grid-row: 2; gap: 12px; }
+  & .j-agent-meter { flex: 1; height: 7px; }
+  & .j-agent-progress > span:last-child { color: var(--fill-on); font-weight: 550; }
+}
+@container agent-run (width < 18rem) {
+  .j-agent-run:not(.j-agent-card, .j-agent-pattern) > .j-agent-header:has(.j-agent-progress + .j-agent-status:last-child) {
+    display: flex;
+    & .j-agent-status { max-width: 100%; }
+    & .j-agent-progress { width: 100%; order: 1; }
+  }
+}
 .j-agent-header .j-agent-title {
   margin: 0;
   font: var(--juice-type-title);
@@ -101,10 +120,13 @@
   display: block;
   height: 100%;
   border-radius: inherit;
+  corner-shape: inherit;
   transform-origin: left center;
   background-color: var(--juice-signal);
   transition: var(--juice-paint);
 }
+.j-agent-run[data-status="paused"]:not(.j-agent-pattern) .j-agent-meter > span { background-color: var(--juice-soft); }
+.j-agent-run[data-status="failed"]:not(.j-agent-pattern) .j-agent-meter > span { background-color: var(--juice-danger); }
 .j-agent-meter:dir(rtl) > span { transform-origin: right center; }
 .j-agent-run[data-status="done"] .j-agent-meter > span { background-color: var(--juice-ok); }
 .j-agent-status {
@@ -112,7 +134,8 @@
   font-weight: 590;
   background-color: var(--juice-signal-tint);
   color: var(--juice-signal-ink);
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   transition: var(--juice-paint);
 }
 .j-agent-status svg,
@@ -184,10 +207,11 @@
   min-width: 0;
   box-sizing: border-box;
   border: 0;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background-color: transparent;
   color: inherit;
-  font: var(--juice-type-item);
+  font: var(--juice-content-subject-font);
   font-variant-numeric: tabular-nums;
   text-align: start;
   overflow-wrap: anywhere;
@@ -200,7 +224,6 @@
 button.j-agent-row { cursor: pointer; }
 .j-agent-row:focus-visible,
 .j-agent-tool pre:focus-visible,
-.j-agent-editor :is(input, textarea):focus-visible,
 .j-agent-draft > strong:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
@@ -217,7 +240,7 @@ button.j-agent-row { cursor: pointer; }
   transition: var(--juice-paint), scale var(--juice-rebound);
 }
 .j-agent-node > span { background-color: transparent; grid-area: 1 / 1; }
-.j-agent-label { letter-spacing: var(--juice-tracking-item); color: var(--fill-on); }
+.j-agent-label { letter-spacing: var(--juice-content-subject-tracking); color: var(--juice-content-subject-ink); }
 .j-agent-step:not([aria-current]) .j-agent-row:not([aria-expanded="true"]) .j-agent-label {
   color: var(--juice-soft);
 }
@@ -227,11 +250,18 @@ button.j-agent-row { cursor: pointer; }
   justify-content: end;
   justify-self: end;
   gap: 4px 10px;
-  color: var(--juice-mute);
+  color: var(--juice-content-metadata-ink);
+  font: var(--juice-content-metadata-font);
+  letter-spacing: var(--juice-content-metadata-tracking);
+  font-variant-numeric: tabular-nums;
   max-width: 35cqi;
   text-align: end;
 }
-.j-agent-state { color: var(--j-agent-state); }
+.j-agent-state {
+  color: var(--j-agent-state);
+  font: var(--juice-content-status-font);
+  letter-spacing: var(--juice-content-status-tracking);
+}
 .j-agent-step:is([aria-current], [data-status="failed"]) .j-agent-state { font-weight: 600; }
 .j-agent-row > .j-agent-caret {
   display: grid;
@@ -267,13 +297,23 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   font-variant-numeric: tabular-nums;
 }
 .j-agent-step > .j-agent-fold { margin-inline-start: calc(var(--j-agent-indent) - 5px); }
-.j-agent-step > .j-agent-fold .j-agent-fold-content { padding-block-end: 10px; }
+.j-agent-step > .j-agent-fold .j-agent-fold-content {
+  padding-block-end: 10px;
+  color: var(--juice-content-body-ink);
+  font: var(--juice-content-body-font);
+  letter-spacing: var(--juice-content-body-tracking);
+  font-variant-numeric: tabular-nums;
+}
 .j-agent-content { margin-block: 4px 0; margin-inline-start: var(--j-agent-indent); }
 .j-agent-tool {
   container: agent-tool / inline-size;
+  font: var(--juice-type-compact);
+  letter-spacing: var(--juice-tracking-compact);
+  font-variant-numeric: tabular-nums;
   min-width: 0;
   padding: var(--juice-space-16);
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background-color: var(--juice-w6);
   transition: var(--juice-paint);
 }
@@ -338,7 +378,11 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   background: var(--juice-mute);
   transition: width var(--juice-travel), var(--juice-paint);
 }
-.j-agent-counts i[data-peak="true"] { background: var(--fill-on); }
+.j-agent-counts i[data-peak="true"] { background: var(--juice-signal-ink); }
+.j-agent-timeline:not(.j-agent-pattern *) .j-agent-step[aria-current] .j-agent-node {
+  box-shadow: 0 0 0 3px var(--fill-slab), 0 0 0 4px var(--j-agent-backing);
+}
+.j-agent-step[aria-current] .j-agent-label { font-weight: 620; }
 @supports not (grid-template-columns: subgrid) {
   .j-agent-counts > div { grid-template-columns: 40% 1fr; column-gap: 8px; }
 }
@@ -374,21 +418,34 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
 .j-agent-checkpoint {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  --j-agent-gap: 13px;
+  --j-agent-gap: 16px;
   container: agent-point / inline-size;
   background-color: var(--juice-w4);
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   padding: clamp(12px, 3cqi, 20px);
   transition: var(--juice-paint);
 }
-.j-agent-checkpoint-head { gap: 8px 16px; }
+.j-agent-checkpoint-head { gap: 12px 16px; }
+.j-agent-checkpoint:not(.j-agent-pattern *) {
+  padding: clamp(16px, 4cqi, 22px);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+}
+.j-agent-checkpoint:not(.j-agent-pattern *) > .j-agent-fold .j-agent-fold-content {
+  margin-block-start: 12px;
+  padding-block: 10px 0;
+  border-block-start: 1px solid var(--juice-edge);
+}
+.j-agent-checkpoint:not(.j-agent-pattern *) > .j-agent-footer > .j-btn[aria-expanded="true"] {
+  color: var(--juice-signal-ink);
+}
 .j-agent-checkpoint-head strong { font: var(--juice-type-heading); letter-spacing: -0.025em; }
 .j-agent-checkpoint-head .j-seg {
   --j-seg-radius: var(--juice-r-sm);
   flex-wrap: wrap;
   background-color: var(--juice-w12);
 }
-.j-agent-checkpoint-head .j-seg-btn { flex: 1 1 auto; max-width: 100%; }
+.j-agent-checkpoint-head .j-seg-btn { flex: 1 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .j-agent-preview { min-width: 0; overflow-clip-margin: 5px; }
 .j-agent-body { display: flow-root; min-width: 0; }
 .j-agent-description { margin: 0; color: var(--juice-soft); font: var(--juice-type-compact); font-variant-numeric: tabular-nums; }
@@ -464,7 +521,8 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   vertical-align: middle;
   margin-inline-start: 10px;
   padding: 3px 8px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   color: var(--juice-mute);
   background-color: var(--juice-w6);
   font: var(--juice-type-caption);
@@ -640,7 +698,7 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
 .j-agent-draft,
 .j-agent-before,
 .j-agent-editor,
-.j-agent-editor label {
+.j-release-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
@@ -661,8 +719,7 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   scroll-margin-block-start: 104px;
 }
 .j-agent-draft p,
-.j-agent-before p,
-.j-agent-editor p {
+.j-agent-before p {
   margin: 0;
   white-space: pre-wrap;
   max-width: 62ch;
@@ -696,14 +753,13 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   font: 490 .8125rem/1.35 var(--juice-font-mono);
   font-variant-numeric: tabular-nums;
   min-height: 32px;
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+}
+.j-release-sources .j-btn:not([aria-pressed="true"]) {
   color: var(--juice-soft);
-  border-radius: var(--juice-r-sm);
   background-color: var(--juice-w6);
   box-shadow: none;
-}
-.j-release-sources .j-btn[aria-pressed="true"] {
-  color: var(--juice-signal-ink);
-  background-color: var(--juice-signal-tint);
 }
 @media (hover: hover) {
   .j-release-sources .j-btn:hover:where(:not([aria-pressed="true"])) { background-color: var(--juice-w12); }
@@ -738,8 +794,10 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   background: var(--juice-w6);
   box-shadow: none;
 }
-.j-agent-editor [role="alert"] { color: var(--juice-danger-ink); font: var(--juice-type-label); }
-.j-agent-editor { gap: 12px; }
+.j-agent-editor { gap: var(--juice-space-12); align-content: start; }
+/* RunCheckpoint already animates the editor's height, including validation.
+   Avoid a second resize inside that measurement when saving immediately. */
+.j-agent-editor .j-field-error[data-error-open] { transition: color var(--juice-fade); }
 .j-release-label {
   display: flex;
   justify-content: space-between;
@@ -752,32 +810,23 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   font-variant-numeric: tabular-nums;
   transition: opacity var(--juice-fade);
 }
-.j-agent-editor label:focus-within .j-release-label > span { opacity: 1; }
-.j-agent-editor :is(textarea, .j-agent-title-field > span) {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 8px 11px;
-  border: 1px solid var(--juice-w20);
-  border-radius: var(--juice-r-control);
-  background-color: var(--fill-slab);
-  color: var(--fill-on);
-  font: var(--juice-type-body);
-  font-variant-numeric: tabular-nums;
-  transition: var(--juice-paint);
-  touch-action: manipulation;
-}
-.j-agent-editor textarea[aria-invalid="true"] { border-color: var(--juice-danger); }
-.j-agent-editor label > textarea { resize: vertical; min-height: 6em; }
+.j-release-field:focus-within .j-release-label > span { opacity: 1; }
+/* The hidden title measures wrapping at the same width as the native text.
+   Let the field own its surface, focus ring and space for validation. */
 .j-agent-title-field { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
-.j-agent-title-field > :is(textarea, span) {
-  grid-area: 1 / 1;
+.j-agent-title-field > * { grid-area: 1 / 1; }
+.j-agent-title-field > span,
+.j-agent-title-field .j-input-el {
+  font: 400 var(--juice-field-size)/1.5 var(--juice-font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 4;
 }
-.j-agent-title-field > span { visibility: hidden; pointer-events: none; }
-.j-agent-title-field > textarea { height: 100%; min-height: 0; resize: none; }
+.j-agent-title-field > span { visibility: hidden; pointer-events: none; padding: 8px 10px; }
+.j-agent-title-field .j-textarea-box { flex: 1 0 auto; }
+.j-agent-title-field .j-input-el { padding-inline: 0; resize: none; }
 
 @container agent-run (max-width: 46.5rem) {
   .j-release-workspace { grid-template-columns: minmax(0, 1fr); }
@@ -878,7 +927,6 @@ button.j-agent-row:is(:active, [data-juice-press]) > .j-agent-caret {
   }
 }
 @media (pointer: coarse) {
-  .j-agent-editor :is(textarea, .j-agent-title-field > span) { font-size: max(1rem,16px); }
   .j-release-workspace .j-btn { min-height: 36px; }
   .j-release-workspace .j-agent-retry { min-height: 40px; }
   .j-release-workspace .j-agent-checkpoint-head { min-height: 46px; }

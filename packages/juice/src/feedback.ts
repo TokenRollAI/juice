@@ -1,3 +1,5 @@
+import { juiceTiming } from './motion-tokens.ts';
+
 /** Reaction artwork, picker positioning and hold gesture timing. */
 export type ReactionKind = 'heart' | 'clap' | 'spark' | 'fire' | 'smile';
 
@@ -146,9 +148,177 @@ export function trackHold(
   return stop;
 }
 
+// An isolated edit can ease into place. Successive measurements arrive
+// before that easing ends, so maintain velocity between samples instead.
+const lastMeasurement = /* @__PURE__ */ new WeakMap<HTMLElement, { time: number; percent: number }>();
+export function syncProgress(fill: HTMLElement | null, percent: number | null) {
+  if (!fill?.toggleAttribute) return;
+  const now = performance.now();
+  const previous = lastMeasurement.get(fill);
+  // Starting a new run must not spend its first readings travelling backwards.
+  fill.toggleAttribute('data-restart', percent === 0 && previous?.percent === 100);
+  fill.toggleAttribute('data-streaming', percent !== null && previous !== undefined &&
+    percent > previous.percent && percent - previous.percent <= 10 && now - previous.time < juiceTiming.swap.duration);
+  if (percent === null) lastMeasurement.delete(fill);
+  else lastMeasurement.set(fill, { time: now, percent });
+}
+
+// Reaching the end of a measurement and receiving a successful result can
+// be separate events. Pass "active" while the task still awaits confirmation.
+export type ProgressStatus = 'active' | 'paused' | 'error';
+
+export function progressReading({
+  value, min = 0, max = 100, status, valueLabel, indeterminateLabel = 'In progress',
+}: {
+  value: number | null;
+  min?: number;
+  max?: number;
+  status?: ProgressStatus;
+  valueLabel?: string;
+  indeterminateLabel?: string;
+}) {
+  const low = Number.isFinite(min) ? min : 0;
+  const high = Number.isFinite(max) ? max : 100;
+  const now = high > low && value !== null && Number.isFinite(value)
+    ? Math.min(high, Math.max(low, value)) : undefined;
+  const percent = now === undefined ? null : 100 * ((now - low) / (high - low));
+  const state = status ?? (now === high ? 'complete' : 'active');
+  const rounded = percent === null ? null : now === high ? 100 : Math.min(99, Math.round(percent));
+  const message = status === 'paused' ? 'Paused' : status === 'error' ? 'Failed' : '';
+  const text = rounded === null ? message || indeterminateLabel
+    : valueLabel ?? (message ? message + ' · ' : '') + rounded + '%';
+  return {
+    percent, rounded, text, state,
+    attributes: {
+      'aria-valuemin': high > low ? low : undefined,
+      'aria-valuemax': high > low ? high : undefined,
+      'aria-valuenow': now,
+      'aria-valuetext': text,
+      'data-indeterminate': now === undefined ? 'true' : undefined,
+      'data-complete': state === 'complete' ? 'true' : undefined,
+      'data-status': state,
+    },
+  };
+}
+
 export type ProgressButtonStatus = 'idle' | 'pending' | 'success' | 'error';
 
 export const progressLabels = {
   idle: 'Export notes', pending: 'Exporting', success: 'Exported', error: 'Export failed',
   retry: 'Retry', cancel: 'Cancel export',
 };
+
+// A press acknowledges contact. Only the owner of the work can report its result.
+export function progressFeedback(status: ProgressButtonStatus, progress?: number | null) {
+  const pending = status === 'pending';
+  const percentage = pending && typeof progress === 'number' && Number.isFinite(progress)
+    ? Math.max(0, Math.min(100, progress)) : null;
+  return {
+    pending, success: status === 'success', failed: status === 'error', percentage,
+    fill: status === 'success' ? 1 : percentage === null ? undefined : percentage / 100,
+  };
+}
+
+const transferStages = {
+  idle:       { status: 'Ready',   tone: 'neutral', next: 'confirming', label: 'Send Transfer' },
+  confirming: { status: 'Confirm', tone: 'signal',  next: 'pending',    label: 'Confirm' },
+  pending:    { status: 'Sending', tone: 'neutral', next: null,         label: 'Sending…' },
+  success:    { status: 'Settled', tone: 'ok',      next: 'idle',       label: 'Transfer settled · Reset' },
+  error:      { status: 'Failed',  tone: 'danger',  next: 'confirming', label: 'Review transfer' },
+} as const;
+
+export type TransferStage = keyof typeof transferStages;
+
+export function isTransferStage(value: unknown): value is TransferStage {
+  return typeof value === 'string' && Object.hasOwn(transferStages, value);
+}
+
+export function transferFeedback(stage: TransferStage, amount: number) {
+  const feedback = transferStages[stage];
+  // An unavailable reading must never become a request to confirm zero.
+  // A pending or settled outcome still belongs to its caller.
+  const unavailable = !Number.isFinite(amount) && (feedback.next === 'confirming' || feedback.next === 'pending');
+  const value = Number.isFinite(amount) ? amount.toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',') : '—';
+  return {
+    ...feedback,
+    unavailable,
+    status: unavailable ? 'Missing' : feedback.status,
+    amountLength: value.length + 1,
+    label: unavailable ? 'Amount unavailable' : stage === 'confirming' ? 'Confirm $' + value : feedback.label,
+    busy: feedback.next === null,
+  };
+}
+
+// Only a locally started, uncontrolled example simulates a response.
+// Neither a motion preference nor an externally supplied pending stage starts this clock.
+export function createTransferActions(read: () => {
+  stage: TransferStage;
+  amount?: number;
+  controlled: boolean;
+  update: (stage: TransferStage) => void;
+  playSound: (sound: 'tap' | 'latch' | 'paid') => void;
+}, returnFocus?: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let reviewClick: number | undefined;
+  function clear() {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+  function setStage(value: unknown) {
+    if (!isTransferStage(value)) return false;
+    reviewClick = undefined;
+    clear();
+    read().update(value);
+  }
+  function press() {
+    const { stage, controlled, playSound, amount } = read();
+    const next = transferStages[stage].next;
+    if (!next || timer !== undefined) return false;
+    if (next !== 'idle' && amount !== undefined && !Number.isFinite(amount)) return false;
+    playSound(next === 'pending' ? 'latch' : 'tap');
+    if (next === 'pending' && !controlled) {
+      timer = setTimeout(() => {
+        timer = undefined;
+        const current = read();
+        if (current.controlled || current.stage !== 'pending') return;
+        current.playSound('paid');
+        current.update('success');
+      }, 650);
+    }
+    read().update(next);
+  }
+  // A double click or a short burst of taps is one request to review.
+  // Keyboard, virtual and agent actions are already distinct activations.
+  function activate(event: Pick<MouseEvent, 'detail' | 'timeStamp'> & { pointerType?: string }) {
+    const { stage } = read();
+    // Touch click counts can continue growing well after the new label is visible.
+    if (stage === 'confirming' && event.detail > 0 && reviewClick !== undefined &&
+        ((event.detail > 1 && event.pointerType === 'mouse') ||
+          event.timeStamp - reviewClick < juiceTiming.swap.duration)) return false;
+    reviewClick = (stage === 'idle' || stage === 'error') && event.detail > 0 ? event.timeStamp : undefined;
+    return press();
+  }
+  function reset() {
+    // Give the action focus during the user's activation. Some browsers
+    // reject a focus change while the focused element is being removed.
+    returnFocus?.();
+    read().playSound('tap');
+    setStage('idle');
+  }
+  function keyDown(event: Pick<KeyboardEvent, 'key' | 'repeat' | 'preventDefault' | 'stopPropagation'>) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+    if (event.key === 'Escape' && read().stage === 'confirming') {
+      event.preventDefault();
+      event.stopPropagation();
+      reset();
+    }
+  }
+  return { actions: { press, reset, setStage }, activate, keyDown, clear };
+}
+
+export function returnActionFocus(cancel: HTMLElement | null, action: HTMLElement | null) {
+  if (!cancel || !action) return;
+  const root = cancel.getRootNode?.() ?? cancel.ownerDocument;
+  if (!root || !('activeElement' in root) || root.activeElement !== cancel) return;
+  action.focus({ preventScroll: true });
+}

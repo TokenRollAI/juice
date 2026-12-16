@@ -1,9 +1,12 @@
 export * from './sound.ts';
 export * from './bridge.ts';
 export { observeContentHeight } from './auto-height.ts';
-export { attachSegmentIndicator, checkboxMark, rovingIndex, startScrubGesture, startSlideGesture } from './track.ts';
-export { handleJuicePress } from './press.ts';
-export { numberColumns, syncNumber } from './rolling.ts';
+export { attachSegmentIndicator, checkboxMark, onDragInterrupt, rovingIndex, slideKeyAction, startScrubGesture, startSlideGesture } from './track.ts';
+export { createScrubControl, numberFieldReading, scrubReading, sliderRuler, type ScrubOptions, type ScrubPreview } from './track.ts';
+export { guardActionKey, handleJuicePress, observeJuiceContact, type JuiceContact } from './press.ts';
+export { syncJuicePalette } from './palette.ts';
+export { createJuiceAccent, type JuiceAccent } from './accent.ts';
+export { numberColumns, numberReading, syncNumber, syncSteps } from './rolling.ts';
 export * from './inbox.ts';
 export * as swipe from './swipe.ts';
 export * as toastQueue from './toast-queue.ts';

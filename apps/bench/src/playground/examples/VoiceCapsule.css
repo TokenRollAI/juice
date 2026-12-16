@@ -1,78 +1,43 @@
-.s-voice {
-  color: inherit;
-  appearance: none;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: 0;
-  font: inherit;
-  padding: 0;
-  letter-spacing: -0.025em;
-  font-weight: 550;
-  transition:
-    color 200ms var(--juice-out),
-    background-color 200ms var(--juice-out),
-    box-shadow 200ms var(--juice-out),
-    opacity 160ms var(--juice-out);
-}
-.s-voice {
-  background: #20201e;
-  color: white;
-  height: 60px;
+.j-btn.s-voice {
+  min-height: 60px;
+  max-width: 100%;
   gap: 12px;
   justify-content: flex-start;
   padding: 0 16px 0 11px;
-  border-radius: 50px;
-  box-shadow:
-    inset 0 1px 1px #fff3,
-    0 8px 14px -6px #0003,
-    0 1px 3px #0002;
+  border-radius: var(--juice-r-pill);
+  corner-shape: round;
+  overflow: hidden;
 }
-.s-voice > span:first-child {
-  transition:
-    color 0.2s var(--juice-out),
-    background-color 0.2s var(--juice-out),
-    scale var(--juice-rebound);
+.s-voice .j-btn-content { justify-content: flex-start; }
+.s-voice .j-btn-content > span:first-child {
   position: relative;
   display: grid;
   place-items: center;
-  background: #ffffff24;
+  flex: none;
   width: 38px;
   height: 38px;
-  border-radius: 100%;
-  flex: none;
+  border-radius: 50%;
+  background: color-mix(in oklab, currentColor 15%, transparent);
+  transition: color var(--juice-fade), background-color var(--juice-fade);
 }
-.s-voice[aria-pressed='true'] > span:first-child {
-  background: var(--juice-signal, #ff591e);
-  color: var(--juice-on-signal);
-}
-.s-voice:is(:active:hover, [data-juice-press]) {
-  background-color: #3c3c39;
-  box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
-}
-.s-voice:is(:active:hover, [data-juice-press]) > span:first-child {
-  scale: var(--j-press-scale, 0.9);
-  transition-duration: var(--juice-press-time);
-}
-.s-voice:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 3px;
+.s-voice[aria-pressed="true"] .j-btn-content > span:first-child {
+  background: var(--juice-on-control-active);
+  color: var(--juice-control-active);
 }
 .s-voice span + span {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
 }
 .s-voice i {
   width: 2px;
-  background: white;
+  min-width: 1px;
+  background: currentColor;
   border-radius: 2px;
 }
 .s-voice time {
-  font: 500 12px var(--juice-font-mono, monospace);
+  font: 500 .75rem var(--juice-font-mono);
 }
 @media (prefers-reduced-motion: no-preference) {
   .s-voice[aria-pressed='true'] i {
@@ -86,9 +51,6 @@
   to {
     transform: scaleY(1.3);
   }
-}
-.s-voice {
-  overflow: hidden;
 }
 .s-voice svg {
   position: absolute;
@@ -107,6 +69,7 @@
     opacity 0.18s,
     transform 0.24s var(--juice-out);
 }
+.s-voice[aria-pressed='true'] span + span { flex-shrink: 1; }
 .s-voice[aria-pressed='false'] time {
   opacity: 0;
   transform: translateX(-6px);

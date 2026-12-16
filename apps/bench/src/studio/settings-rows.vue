@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import '@tokenroll/juice-vue/styles/examples.css';
 import { ref } from 'vue';
-import { JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
+import { JRollingNumber, JSwitch, useJuiceAgentNode } from '@tokenroll/juice-vue';
 
 const settings = ref([
   { id: 'preview-comments', title: 'Preview comments', enabled: true },
@@ -23,8 +23,11 @@ useJuiceAgentNode('settings-rows', 'SettingsRows', () => ({
 </script>
 
 <template>
-  <div class="j-slab j-fnd-card">
-    <div class="j-ai-header"><span class="j-ai-title">Notifications</span></div>
+  <div class="j-slab j-task-card">
+    <div class="j-kit-heading">
+      <strong>Notifications</strong>
+      <span role="status"><JRollingNumber :value="settings.filter(item => item.enabled).length" motion="step" />/{{ settings.length }} active</span>
+    </div>
     <label v-for="item in settings" :key="item.id" class="j-field-label-row" style="min-height: 40px; cursor: pointer">
       {{ item.title }}
       <JSwitch v-model="item.enabled" :aria-label="item.title" />

@@ -1,7 +1,7 @@
 import { computed, defineComponent, h, ref, watch, type PropType, type SlotsType } from 'vue';
 import { pressEvents, useJuice, useJuiceAgentNode, useJuiceMotion, useModel } from './runtime.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
-import { numberColumns, rovingIndex, syncNumber } from './internal/core.ts';
+import { feedback, numberColumns, numberReading, rovingIndex, syncNumber, syncSteps } from './internal/core.ts';
 
 export const JKbd = /* @__PURE__ */ defineComponent({
   name: 'JKbd',
@@ -111,7 +111,7 @@ export const JSegmentedControl = /* @__PURE__ */ defineComponent({
         class: 'j-seg-indicator',
         'aria-hidden': 'true',
         style: { visibility: indicator.value ? undefined : 'hidden' },
-      }, [h('span', { ref: pill, class: 'j-morph-pill' })]),
+      }, [h('span', { ref: pill, class: 'j-morph-pill', 'data-part': 'indicator' })]),
       ...props.options.map(option => {
         const active = option.value === selected.value;
         const isTab = props.role === 'tablist';
@@ -125,7 +125,7 @@ export const JSegmentedControl = /* @__PURE__ */ defineComponent({
           id: option.id,
           type: 'button',
           role: isTab ? 'tab' : undefined,
-          class: 'j-seg-btn',
+          class: 'j-seg-btn', 'data-part': 'option',
           title: option.title,
           disabled,
           'aria-controls': option.controls,
@@ -136,7 +136,7 @@ export const JSegmentedControl = /* @__PURE__ */ defineComponent({
           tabindex: isTab ? (option.value === tabStop.value && !disabled ? 0 : -1) : undefined,
           onClick: () => select(option.value),
           onKeydown: (event: KeyboardEvent) => onKeyDown(event, option.value),
-        }, [h('span', { class: 'j-seg-label' }, slots.option?.({ option, active }) ?? option.label)]);
+        }, [h('span', { class: 'j-seg-label', 'data-part': 'label' }, slots.option?.({ option, active }) ?? option.label)]);
       }),
     ]);
   },
@@ -152,35 +152,112 @@ export const JRollingNumber = /* @__PURE__ */ defineComponent({
     suffix: { type: String, default: '' },
     decimals: { type: Number, default: 0 },
     format: Function as PropType<(value: number) => string>,
+    reserveDigits: { type: Number, default: 0 },
+    motion: { type: String as PropType<'roll' | 'step'>, default: 'roll' },
   },
   setup(props) {
-    const formatted = computed(() => {
-      if (props.format) return props.format(props.value);
-      const decimals = Number.isFinite(props.decimals) ? Math.min(100, Math.max(0, Math.trunc(props.decimals))) : 0;
-      const fixed = Number.isFinite(props.value) ? props.value.toFixed(decimals) : '0';
-      return fixed.replace(/^-?\d+/, value => value.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
-    });
-    const columns = computed(() => numberColumns(formatted.value, !!props.format));
+    const reading = computed(() => numberReading(props.value, props.decimals, props.reserveDigits, props.format));
+    const custom = computed(() => !!props.format && props.format !== String);
+    const columns = computed(() => numberColumns(reading.value.display, custom.value));
     const root = ref<HTMLSpanElement | null>(null);
+    const turn = ref<string[]>([]);
+    const step = ref<HTMLSpanElement | null>(null);
     const { active } = useJuiceMotion();
-    watch([root, columns, active], () => syncNumber(root.value, active.value), { flush: 'post' });
+    watch([root, step, reading, active], () => {
+      if (props.motion === 'step') syncSteps(step.value, props.value, active.value);
+      else {
+        const places = root.value;
+        syncNumber(places, active.value, reading.value.formatted, props.value);
+        if (places?.dataset?.upper && places.dataset.lower && places.closest('.j-state-amount')) {
+          turn.value = [places.dataset.upper, places.dataset.lower];
+          const frames = turn.value;
+          const clear = () => { if (turn.value === frames) turn.value = []; };
+          void places.getAnimations()[0]?.finished.then(clear, clear);
+        }
+      }
+    }, { flush: 'post' });
 
     return () => h('span', {
-      ref: root, class: 'j-rolling-num',
+      class: 'j-rolling-num',
       role: 'img',
-      'aria-label': `${props.prefix}${formatted.value}${props.suffix}`,
+      'aria-label': `${props.prefix}${reading.value.formatted}${props.suffix}`,
     }, [
-      props.prefix && h('span', { style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.prefix),
-      ...columns.value.map(({ character, key, digit }) => {
-        if (digit === undefined) return h('span', { key, 'aria-hidden': 'true' }, character);
-        return h('span', {
-          key, class: 'j-rolling-digit-col', 'aria-hidden': 'true', 'data-digit': digit,
-        }, [h('span', {
-          class: 'j-rolling-digit-ribbon',
-          style: { transform: `translateY(-${digit * 10}%)` },
-        }, digits.map(digit => h('span', { key: digit }, String(digit))))]);
-      }),
-      props.suffix && h('span', { style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.suffix),
+      props.prefix && h('span', { 'data-part': 'prefix', style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.prefix),
+      props.motion === 'step' ? h('span', {
+        ref: step, class: 'j-rolling-step', 'aria-hidden': 'true',
+        'data-reserve': reading.value.display !== reading.value.formatted ? reading.value.display : undefined,
+      }, reading.value.formatted) : h('span', { class: 'j-rolling-window', 'aria-hidden': 'true' }, [
+        h('span', { ref: root, class: 'j-rolling-places' }, [
+          h('span', { class: 'j-rolling-columns' }, columns.value.map(({ character, key, digit }, index) => {
+            const blank = index < reading.value.display.length - reading.value.formatted.length;
+            const attrs = { key, 'aria-hidden': 'true', 'data-blank': blank || undefined };
+            if (digit === undefined) return h('span', {
+              ...attrs, 'data-part': !custom.value && character === '.' ? 'decimal' : undefined,
+            }, character);
+            return h('span', {
+              ...attrs, class: 'j-rolling-digit-col', 'data-digit': digit,
+              'data-part': key.startsWith('fraction-') ? 'fraction' : undefined,
+            }, [h('span', {
+              class: 'j-rolling-digit-ribbon',
+              style: { transform: `translateY(-${digit * 10}%)` },
+            }, digits.map(digit => h('span', { key: digit }, String(digit))))]);
+          })),
+          ...turn.value.map((text, index) => {
+            const [whole, cents] = text.split('.');
+            return h('span', {
+              key: index, 'data-part': index ? 'lower' : 'upper', style: { '--j-places': text.length + 1 },
+            }, [whole, cents && h('span', { 'data-part': 'fraction' }, '.' + cents)]);
+          }),
+        ]),
+      ]),
+      props.suffix && h('span', { 'data-part': 'suffix', style: { whiteSpace: 'pre' }, 'aria-hidden': 'true' }, props.suffix),
     ]);
+  },
+});
+
+export const JProgress = /* @__PURE__ */ defineComponent({
+  name: 'JProgress',
+  props: {
+    value: { type: [Number, null] as PropType<number | null>, required: true },
+    min: Number,
+    max: Number,
+    label: String,
+    compact: Boolean,
+    status: String as PropType<feedback.ProgressStatus>,
+    valueLabel: String,
+    indeterminateLabel: String,
+    ariaLabel: String,
+    ariaLabelledby: String,
+  },
+  setup(props) {
+    const { active } = useJuiceMotion();
+    const fill = ref<HTMLDivElement | null>(null);
+    const reading = computed(() => feedback.progressReading(props));
+    watch([fill, () => reading.value.percent], () => feedback.syncProgress(fill.value, reading.value.percent), { flush: 'post' });
+    return () => {
+      const { percent, rounded, state, attributes, text } = reading.value;
+      const ui = {
+        'data-animate': active.value ? undefined : 'off',
+        'data-indeterminate': attributes['data-indeterminate'],
+        'data-complete': attributes['data-complete'],
+        'data-status': state,
+      };
+      const track = h('div', {
+        ...ui, ...attributes, role: 'progressbar', class: 'j-slider-rail j-progress-rail', 'data-part': 'track',
+        style: { '--juice-position': percent === null ? undefined : percent + '%' },
+        'aria-label': props.ariaLabel ?? (props.ariaLabelledby ? undefined : props.label ?? 'Progress'),
+        'aria-labelledby': props.ariaLabelledby,
+      }, [h('div', { ref: fill, class: 'j-progress-fill', 'data-part': 'fill', style: { width: (percent ?? 0) + '%' } })]);
+      if (props.compact) return track;
+      return h('div', { ...ui, class: 'j-field j-progress' }, [
+        h('div', { class: 'j-field-label-row' }, [
+          props.label && h('span', props.label),
+          h('span', { class: 'j-progress-value', 'data-part': 'value', 'aria-hidden': 'true' },
+            rounded !== null && props.valueLabel === undefined && (state === 'active' || state === 'complete')
+              ? [h(JRollingNumber, { value: rounded, motion: 'step', suffix: '%' })] : text),
+        ]),
+        track,
+      ]);
+    };
   },
 });

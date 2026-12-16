@@ -14,7 +14,7 @@ const saves = [
 
 export default function Example({ id = 'trend-chart' }: { id?: string } = {}) {
   return (
-    <div style={{ width: '100%', maxWidth: 580, marginInline: 'auto' }}>
+    <div className="j-slab j-trend-example">
       <TrendChart id={id} label="Saves" data={saves} compare comparisonLabel="Last week" />
     </div>
   );

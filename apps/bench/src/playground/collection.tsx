@@ -1,7 +1,7 @@
 import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, CodeXml } from 'lucide-react';
 import { useInView } from 'motion/react';
-import { SegmentedControl, useJuiceMotion, type JuiceSpring } from '@tokenroll/juice';
+import { Button, Link, SegmentedControl, Spinner, Skeleton, Surface, useJuiceMotion, type JuiceSpring } from '@tokenroll/juice';
 import { Boundary } from '../ui/boundary.tsx';
 import { PatternCache } from '../ui/pattern-cache.tsx';
 import { usePreviewHeight } from '../ui/preview-height.ts';
@@ -18,7 +18,7 @@ const filters = [
   { value: 'controls', label: 'Controls' },
   { value: 'ai', label: 'AI' },
 ] as const;
-type Category = (typeof filters)[number]['value'];
+export type Category = (typeof filters)[number]['value'];
 type Sample = ({ name: Exhibit } | { id: StudioId }) & { tags: Category[] };
 const samples: Sample[] = [
   { id: 'notification-bell', tags: ['feedback'] },
@@ -49,7 +49,7 @@ function SampleTile({ sample, spring }: { sample: Sample; spring: JuiceSpring })
   }
   return (
     <Boundary>
-      <Suspense fallback={<span className="sample-loading" aria-label="Loading example" role="status" />}>
+      <Suspense fallback={<Skeleton className="sample-loading" width={88} height={38} />}>
         <StudioSample id={sample.id} />
       </Suspense>
     </Boundary>
@@ -65,7 +65,8 @@ export function InteractionGrid({
   open: (name: Exhibit | StudioId) => void;
   toolbar: ReactNode;
 }) {
-  const [filter, select] = useState<Category>('all');
+  const cache = useContext(PatternCache);
+  const [filter, select] = useState<Category>(cache?.filter ?? 'all');
   const results = samples.filter((sample) => filter === 'all' || sample.tags.includes(filter));
   const grid = usePreviewHeight(true);
   const { active } = useJuiceMotion();
@@ -105,12 +106,15 @@ export function InteractionGrid({
           aria-label="Interaction type"
           value={filter}
           options={filters}
-          onChange={select}
+          onChange={category => {
+            select(category);
+            if (cache) cache.filter = category;
+          }}
           spring={spring}
         />
-        <a className="browse" href="#/components/overview" aria-label="All components">
+        <Link variant="quiet" id="home-components" className="browse" href="#/components/overview" aria-label="All components">
           All<span> components</span> <ArrowRight size={16} />
-        </a>
+        </Link>
       </div>
       <span role="status" className="home-result-count">
         {results.length} interactive examples
@@ -130,8 +134,10 @@ export function InteractionGrid({
               </>
             );
             return (
-              <article className="exhibit" key={key} data-sample={key} hidden={!results.includes(sample)}>
-                <button
+              <Surface as="article" variant="flat" padding="none" className="exhibit" key={key} data-sample={key} hidden={!results.includes(sample)}>
+                <Button
+                  variant="ghost"
+                  id={'home-sample-' + key}
                   className="caption"
                   type="button"
                   aria-label={'View ' + title + ' code'}
@@ -142,11 +148,11 @@ export function InteractionGrid({
                   }}
                 >
                   {caption}
-                </button>
+                </Button>
                 <div className="display">
                   <SampleTile sample={sample} spring={spring} />
                 </div>
-              </article>
+              </Surface>
             );
           })}
         </div>
@@ -177,9 +183,9 @@ export function WorkflowGallery({ spring }: { spring: JuiceSpring }) {
             if (cache) cache.workflow = key;
           }}
         />
-        <a className="browse" href={'#/patterns/' + id}>
+        <Link variant="quiet" id="home-workflow" className="browse" href={'#/patterns/' + id}>
           View<span> code &amp; actions</span> <ArrowRight size={16} />
-        </a>
+        </Link>
       </div>
       <div className="home-workflow-stage">
         <div ref={body}>
@@ -188,9 +194,7 @@ export function WorkflowGallery({ spring }: { spring: JuiceSpring }) {
               <Boundary>
                 <Suspense
                   fallback={
-                    <div role="status" className="home-workflow-loading">
-                      Opening example…
-                    </div>
+                    <div className="home-workflow-loading"><Spinner label="Opening example…" /></div>
                   }
                 >
                   <WorkflowSample id={id} />
@@ -200,9 +204,9 @@ export function WorkflowGallery({ spring }: { spring: JuiceSpring }) {
           )}
         </div>
       </div>
-      <a className="home-patterns" href="#/patterns/reading">
+      <Link variant="quiet" id="home-patterns" className="home-patterns" href="#/patterns/reading">
         Explore complete workflows <ArrowRight size={16} />
-      </a>
+      </Link>
     </section>
   );
 }

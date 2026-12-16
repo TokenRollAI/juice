@@ -1,4 +1,4 @@
-import { computed, defineComponent, h, onBeforeUnmount, ref, watch, type PropType } from 'vue';
+import { computed, defineComponent, h, onBeforeUnmount, onUpdated, ref, watch, type PropType } from 'vue';
 import { JButton, JIconButton, icon } from './forms.ts';
 import { useJuice, useJuiceAgentNode, useJuiceMotion } from './runtime.ts';
 import { toastQueue } from './internal/core.ts';
@@ -61,7 +61,7 @@ export const JToastStack = defineComponent({
       return queue.view(props);
     });
     const id = computed(() => props.id ?? (view.value.demo ? 'toast-stack' : undefined));
-    watch(() => props.items?.map(item => item.id), queue.sync);
+    onUpdated(queue.sync);
     watch([active, list, frame], (_, __, onCleanup) => {
       if (!active.value || !list.value || !frame.value) return;
       const stop = followToastHeight(frame.value, list.value);
@@ -85,10 +85,11 @@ export const JToastStack = defineComponent({
         'data-expanded': String(open), 'data-animate': active.value ? undefined : 'off',
         'data-depth': open ? 0 : Math.max(0, Math.min(2, count - 1)),
         onKeydown: (event: KeyboardEvent) => {
+          if (event.repeat && event.key === 'Enter') event.preventDefault();
           if (open && event.key === 'Escape') {
             event.preventDefault();
             event.stopPropagation();
-            root.value?.querySelector<HTMLButtonElement>('[data-expand]')?.focus();
+            root.value?.querySelector<HTMLButtonElement>('[data-expand]')?.focus({ preventScroll: true });
             queue.setExpanded(false);
           }
         },
@@ -123,15 +124,17 @@ export const JToastStack = defineComponent({
               },
             }, [
               h('span', { class: 'j-toasts-symbol', 'aria-hidden': true }, [toastSymbol(tone)]),
-              h('div', { class: 'j-toasts-body' }, [
-                h('strong', item.title),
-                item.detail && h('span', item.detail),
-                error && h('span', { role: 'alert' }, item.errorMessage ?? labels.failure),
+              h('div', { class: 'j-toasts-content' }, [
+                h('div', { class: 'j-toasts-body' }, [
+                  h('strong', item.title),
+                  item.detail && h('span', item.detail),
+                  error && h('span', { role: 'alert', 'aria-hidden': pending || undefined }, item.errorMessage ?? labels.failure),
+                ]),
+                action && h(JButton, {
+                  variant: 'secondary', 'data-action': '', loading: pending, 'aria-description': item.title,
+                  onClick: () => queue.act(item),
+                }, () => error ? labels.retry : item.action),
               ]),
-              action && h(JButton, {
-                variant: 'secondary', 'data-action': '', loading: pending, 'aria-description': item.title,
-                onClick: () => queue.act(item),
-              }, () => error ? labels.retry : item.action),
               h(JIconButton, {
                 label: labels.dismiss + ' ' + item.title, 'data-close': '', variant: 'ghost',
                 'aria-disabled': pending || undefined, onClick: () => queue.remove(item, 'dismiss'),

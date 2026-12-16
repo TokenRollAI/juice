@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { JWheelPicker } from '@tokenroll/juice-vue';
+import { JRollingNumber, JWheelPicker } from '@tokenroll/juice-vue';
 
 const value = ref(24);
 </script>
 
 <template>
-  <div style="width: 100%; max-width: 342px; margin-inline: auto; color: var(--fill-on)">
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: var(--juice-type-label)">
+  <div class="j-slab j-task-card j-wheel-example">
+    <div class="j-kit-heading">
       <strong>Reading goal</strong>
-      <span style="color: var(--juice-mute); font-variant-numeric: tabular-nums">{{ value * 7 }} per week</span>
+      <span role="status"><JRollingNumber :value="value * 7" motion="step" /> per week</span>
     </div>
     <JWheelPicker id="wheel-picker" v-model="value" label="Reading goal" :min="1" :max="60" unit="pages a day" />
   </div>

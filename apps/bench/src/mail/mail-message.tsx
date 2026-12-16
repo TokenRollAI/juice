@@ -13,19 +13,22 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
-import { m } from 'motion/react';
 import {
+  Alert,
   Avatar,
   Button,
+  Collapsible,
   Dialog,
+  Form,
   IconButton,
+  ScrollArea,
+  Surface,
   Textarea,
   TextField,
-  useJuiceMotion,
-  type JuiceSpring,
+  Toolbar,
 } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
-import { owner, people, type Letter, type MailAction } from './mailbox.ts';
+import { notices, owner, people, type Letter, type MailAction, type Mailbox } from './mailbox.ts';
 import cover from './images/sicily.webp';
 
 const portraits = import.meta.glob<string>('./images/[0-8].webp', { eager: true, import: 'default' });
@@ -48,10 +51,10 @@ function CoverProof() {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <button type="button" className="mail-proof" aria-label="Enlarge cover photo">
+        <Button variant="ghost" className="mail-proof" aria-label="Enlarge cover photo">
           <img src={cover} width="1200" height="585" alt={alt} />
           <ZoomIn aria-hidden="true" size={18} />
-        </button>
+        </Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay />
@@ -83,37 +86,23 @@ export function MailReader({
   next,
   reply,
   replies,
-  spring,
 }: MessageProps & {
   singlePane: boolean;
   previous?: () => void;
   next?: () => void;
   reply: () => void;
   replies: Letter[];
-  spring: JuiceSpring;
 }) {
-  const motion = useJuiceMotion();
   const own = item.author === owner;
   const [name] = people[item.author]!;
   const subjectId = useId();
   const restore = item.folder === 'Archive';
-  const letter = useRef<HTMLDivElement>(null);
-  const [scrollable, setScrollable] = useState(false);
-  useLayoutEffect(() => {
-    const element = letter.current!;
-    const measure = () => setScrollable(element.scrollHeight > element.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const child of element.children) observer.observe(child);
-    return () => observer.disconnect();
-  }, [item.id, replies.length]);
   const archiveLabel = restore ? 'Move to inbox' : 'Archive message';
   const markLabel = item.unread ? 'Mark as read' : 'Mark as unread';
   const starLabel = item.starred ? 'Remove star' : 'Star message';
   return (
-    <article className="mail-reader" aria-labelledby={subjectId}>
-      <div className="mail-toolbar">
+    <Surface as="article" variant="flat" padding="none" className="mail-reader" aria-labelledby={subjectId}>
+      <Toolbar label="Message actions" className="mail-toolbar">
         {singlePane && (
           <IconButton className="mail-back" variant="ghost" label="Back to list" onClick={back}>
             <ChevronLeft size={20} />
@@ -151,13 +140,7 @@ export function MailReader({
           title={starLabel}
           onClick={() => dispatch({ type: 'star', id: item.id })}
         >
-          <m.span
-            initial={false}
-            animate={item.starred && motion.active ? { rotate: 72, scale: 1.1 } : { rotate: 0, scale: 1 }}
-            transition={motion.spring(spring)}
-          >
-            <Star size={18} />
-          </m.span>
+          <Star size={16} strokeWidth={1.8} />
         </IconButton>
         {!singlePane && (
           <>
@@ -176,14 +159,13 @@ export function MailReader({
             </IconButton>
           </>
         )}
-      </div>
-      <div
+      </Toolbar>
+      <ScrollArea
         key={item.id}
-        className="mail-letter mail-scroll"
-        ref={letter}
-        role="group"
-        aria-label="Message body"
-        tabIndex={scrollable ? 0 : undefined}
+        label="Message body"
+        className="mail-body"
+        tabStop="overflow"
+        viewportProps={{ className: 'mail-letter' }}
       >
         <h3 dir="auto" id={subjectId}>
           {item.subject}
@@ -206,22 +188,21 @@ export function MailReader({
             <p dir="auto">{message.body}</p>
           </div>
         ))}
-      </div>
+      </ScrollArea>
       <div className="mail-reply-line">
         <Button className="mail-reply" variant="signal" leftIcon={<Reply size={16} />} onClick={reply}>
           Reply
         </Button>
       </div>
-    </article>
+    </Surface>
   );
 }
 
 export function MailEditor({ item, dispatch, back }: MessageProps) {
   const [invalid, setInvalid] = useState<'to' | 'subject' | 'body'>();
-  const form = useRef<HTMLFormElement>(null);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const address = form.current!.querySelector<HTMLInputElement>('[name="to"]')!;
+    const address = event.currentTarget.querySelector<HTMLInputElement>('[name="to"]')!;
     const missing = !address.validity.valid
       ? 'to'
       : !item.subject.trim()
@@ -230,10 +211,7 @@ export function MailEditor({ item, dispatch, back }: MessageProps) {
           ? 'body'
           : undefined;
     setInvalid(missing);
-    if (missing) {
-      form.current!.querySelector<HTMLElement>('[name="' + missing + '"]')!.focus();
-      return;
-    }
+    if (missing) return;
     dispatch({ type: 'send', id: item.id });
   }
   const change = (field: 'to' | 'subject' | 'body') => (value: string) => {
@@ -241,11 +219,9 @@ export function MailEditor({ item, dispatch, back }: MessageProps) {
     dispatch({ type: 'edit', id: item.id, patch: { [field]: value } });
   };
   return (
-    <form
+    <Form
       className="mail-editor"
       aria-label={item.replyTo ? 'Reply' : 'New message'}
-      noValidate
-      ref={form}
       onSubmit={submit}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
@@ -259,7 +235,7 @@ export function MailEditor({ item, dispatch, back }: MessageProps) {
         }
       }}
     >
-      <div className="mail-toolbar">
+      <Toolbar label="Draft actions" className="mail-toolbar">
         <IconButton label="Close and keep draft" title="Close and keep draft" variant="ghost" onClick={back}>
           <ChevronLeft size={19} />
         </IconButton>
@@ -272,8 +248,8 @@ export function MailEditor({ item, dispatch, back }: MessageProps) {
         >
           <Trash2 size={17} />
         </IconButton>
-      </div>
-      <div className="mail-fields mail-scroll">
+      </Toolbar>
+      <ScrollArea className="mail-body" label="Draft fields" viewportProps={{ className: 'mail-fields', tabIndex: -1 }}>
         <TextField
           label="To"
           name="to"
@@ -305,13 +281,36 @@ export function MailEditor({ item, dispatch, back }: MessageProps) {
           error={invalid === 'body' ? 'Write a message.' : undefined}
           placeholder={item.replyTo ? 'Write your reply…' : 'Write a message…'}
         />
-      </div>
+      </ScrollArea>
       <div className="mail-send">
         <span>Demo only. No email leaves this page.</span>
         <Button variant="signal" type="submit" leftIcon={<Send size={15} />}>
           Send
         </Button>
       </div>
-    </form>
+    </Form>
+  );
+}
+
+export function MailNotice({ notice, dispatch }: { notice: Mailbox['notice']; dispatch: Dispatch<MailAction> }) {
+  // Preserve the last message while the inline alert closes. The shared
+  // status region announces the change only once for both device previews.
+  const previous = useRef('');
+  const message = notice ? notices[notice.kind] : previous.current;
+  useLayoutEffect(() => { previous.current = message; }, [message]);
+  return (
+    <Collapsible.Root open={!!notice} className="mail-notice">
+      <Collapsible.Content>
+        <Alert role="group" aria-label="Mail update">
+          <span>{message}</span>
+          <Button className="mail-undo" variant="ghost" size="sm" onClick={() => dispatch({ type: 'undo' })}>
+            Undo
+          </Button>
+          <IconButton variant="ghost" size="sm" label="Dismiss" onClick={() => dispatch({ type: 'dismiss' })}>
+            <X size={15} />
+          </IconButton>
+        </Alert>
+      </Collapsible.Content>
+    </Collapsible.Root>
   );
 }

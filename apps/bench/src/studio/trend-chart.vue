@@ -13,7 +13,7 @@ const saves = [
 </script>
 
 <template>
-  <div style="width: 100%; max-width: 580px; margin-inline: auto">
+  <div class="j-slab j-trend-example">
     <JTrendChart id="trend-chart" label="Saves" :data="saves" compare comparison-label="Last week" />
   </div>
 </template>

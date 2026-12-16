@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type PropType } from 'vue';
-import { JAgentRun, JButton, JRunCheckpoint, JRunTimeline, useJuiceAgentNode } from '@tokenroll/juice-vue';
+import { JAgentRun, JButton, JRunCheckpoint, JRunTimeline, JTextarea, useJuiceAgentNode } from '@tokenroll/juice-vue';
 import { createRelease, describeRelease, limits, references, type ReleaseSession } from './agent-model.ts';
 
 const props = defineProps({ session: Object as PropType<ReleaseSession> });
@@ -26,8 +26,8 @@ const draftTitle = ref<HTMLElement>();
 const editButton = ref<ButtonRef>();
 const restoreButton = ref<ButtonRef>();
 const retryButton = ref<ButtonRef>();
-const titleInput = ref<HTMLTextAreaElement>();
-const summaryInput = ref<HTMLTextAreaElement>();
+const titleInput = ref<InstanceType<typeof JTextarea>>();
+const summaryInput = ref<InstanceType<typeof JTextarea>>();
 const titleAttributes = { enterkeyhint: 'done', 'aria-multiline': false, 'aria-keyshortcuts': 'Enter' } as const;
 const composing = ref(false);
 
@@ -49,23 +49,20 @@ function interact(action: () => boolean) {
     target.value?.focus();
   });
 }
-function onEditorKey(event: KeyboardEvent) {
+function onEditorKey(event: KeyboardEvent, field: 'title' | 'summary') {
   if (composing.value || event.isComposing || event.keyCode === 229) return;
   if (event.key === 'Escape') {
     event.stopPropagation();
     event.preventDefault();
     interact(actions.cancel);
   }
-  if (event.key === 'Enter' && (event.target === titleInput.value || event.metaKey || event.ctrlKey)) {
+  if (event.key === 'Enter' && (field === 'title' || event.metaKey || event.ctrlKey)) {
     event.preventDefault();
     if (!event.repeat && !event.shiftKey && !event.altKey) interact(actions.save);
   }
 }
-function onTitleInput(event: Event) {
-  const field = event.target as HTMLTextAreaElement;
-  const value = field.value.replace(/[\r\n\u2028\u2029]/g, ' ');
-  if (value !== field.value) field.value = value;
-  model.input('title', value);
+function onTitleInput(value: string) {
+  model.input('title', value.replace(/[\r\n\u2028\u2029]/g, ' '));
 }
 </script>
 
@@ -142,46 +139,46 @@ function onTitleInput(event: Event) {
             @compositionstart="composing = true"
             @compositionend="composing = false"
             @submit.prevent="interact(actions.save)"
-            @keydown="onEditorKey"
           >
-            <label>
-              <span class="j-release-label"
-                >Title<span aria-hidden="true">{{ state.editor.title.length }} / {{ limits.title }}</span></span
-              >
-              <span class="j-agent-title-field">
+            <div class="j-release-field">
+              <div class="j-release-label">
+                <label for="release-title">Title</label>
+                <span aria-hidden="true">{{ state.editor.title.length }} / {{ limits.title }}</span>
+              </div>
+              <div class="j-agent-title-field">
                 <span aria-hidden="true">{{ state.editor.title + '\u200b' }}</span>
-                <textarea
+                <JTextarea
+                  id="release-title"
                   ref="titleInput"
-                  :value="state.editor.title"
+                  :model-value="state.editor.title"
                   :rows="1"
                   :maxlength="limits.title"
                   required
                   v-bind="titleAttributes"
-                  :aria-invalid="state.invalid === 'title'"
-                  :aria-describedby="state.invalid === 'title' ? 'draft-error' : undefined"
-                  @input="onTitleInput"
+                  :error="state.invalid === 'title' ? 'Enter a title to save this version.' : undefined"
+                  @update:model-value="onTitleInput"
+                  @keydown="onEditorKey($event, 'title')"
                 />
-              </span>
-            </label>
-            <p v-if="state.invalid === 'title'" id="draft-error" role="alert">Enter a title to save this version.</p>
-            <label>
-              <span class="j-release-label"
-                >Summary<span aria-hidden="true">{{ state.editor.summary.length }} / {{ limits.summary }}</span></span
-              >
-              <textarea
+              </div>
+            </div>
+            <div class="j-release-field">
+              <div class="j-release-label">
+                <label for="release-summary">Summary</label>
+                <span aria-hidden="true">{{ state.editor.summary.length }} / {{ limits.summary }}</span>
+              </div>
+              <JTextarea
+                id="release-summary"
                 ref="summaryInput"
-                :value="state.editor.summary"
+                :model-value="state.editor.summary"
                 :rows="3"
                 :maxlength="limits.summary"
                 required
-                :aria-invalid="state.invalid === 'summary'"
-                :aria-describedby="state.invalid === 'summary' ? 'draft-error' : undefined"
-                @input="model.input('summary', ($event.target as HTMLTextAreaElement).value)"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+                :error="state.invalid === 'summary' ? 'Enter a summary to save this version.' : undefined"
+                @update:model-value="model.input('summary', $event)"
+                @keydown="onEditorKey($event, 'summary')"
               />
-            </label>
-            <p v-if="state.invalid === 'summary'" id="draft-error" role="alert">
-              Enter a summary to save this version.
-            </p>
+            </div>
           </form>
           <div v-else :key="state.scope" class="j-agent-draft">
             <strong ref="draftTitle" :tabindex="-1">{{ view.draft.title }}</strong>

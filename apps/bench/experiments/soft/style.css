@@ -1,0 +1,158 @@
+body { margin: 0; }
+
+.material-lab {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--juice-canvas);
+  color: var(--juice-ink);
+  padding: 22px 24px 44px;
+}
+.material-lab, .material-tools, .material-palette { font-family: var(--juice-font-ui); }
+.material-tools, .material-note { max-width: 876px; margin: 0 auto 18px; }
+.material-tools, .material-palette, .material-color {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.material-tools { justify-content: space-between; flex-wrap: wrap; }
+.material-tools .j-seg { --j-seg-pad: 3px; --j-seg-radius: 12px; }
+.material-tools .j-seg-btn { min-height: 36px; padding-inline: 15px; font-size: .875rem; }
+.material-palette .j-icon-btn, .material-color {
+  --j-icon-size: 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--juice-soft);
+}
+.material-color { position: relative; justify-content: center; cursor: pointer; }
+.material-color:focus-within { outline: 2px solid var(--juice-ring); outline-offset: 1px; }
+.material-color input { border: 0; padding: 0; background: none; width: 22px; height: 22px; cursor: pointer; }
+.material-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.material-color input::-webkit-color-swatch { border: 1px solid var(--juice-edge); border-radius: 50%; }
+.material-color input::-moz-color-swatch { border: 1px solid var(--juice-edge); border-radius: 50%; }
+.material-note { color: var(--juice-soft); font: var(--juice-type-caption); }
+@media (max-width: 655px) {
+  .material-lab { padding: 14px 16px 32px; }
+  .material-tools, .material-note { max-width: 426px; margin-bottom: 14px; }
+  .material-tools .j-seg-btn { font-size: .8125rem; padding-inline: 10px; }
+  .material-palette { gap: 0; }
+}
+@media (max-width: 365px) {
+  .material-lab { padding-inline: 12px; }
+  .material-palette .j-icon-btn, .material-color { --j-icon-size: 36px; width: 36px; height: 36px; }
+  .material-tools .j-seg-btn { padding-inline: 5px; }
+  .material-palette { margin-inline-start: auto; }
+}
+
+/* The brand pair comes from the actual board. Only the neutral shell,
+   contact profile and mould geometry change with the material. */
+.material-lab[data-material="soft"] {
+  --juice-canvas: #e6e7e0;
+  --juice-card: #f7f7f0;
+  --juice-notice: var(--juice-card);
+  --juice-contrast: #262827;
+  --juice-well: #e4e6dd;
+  --juice-channel: #dadbd4;
+  --soft-grain: 5;
+  --soft-shadow: 0 2px 2px -1px #3833200a, 0 6px 8px -6px #38332015, 0 15px 24px -14px #46392319;
+}
+[data-theme="dark"] .material-lab[data-material="soft"] {
+  --juice-canvas: #121314;
+  --juice-card: #303133;
+  --juice-contrast: #26282a;
+  --juice-well: #414244;
+  --juice-channel: #48494a;
+  --soft-shadow: 0 3px 6px -2px #0003, 0 13px 16px -9px #0003;
+}
+[data-material="soft"] .visual-column > .j-slab {
+  --soft-color: var(--fill-slab);
+  --soft-edge: 14;
+  --soft-radius: 36;
+  border-radius: calc(1px * var(--soft-radius));
+  corner-shape: round;
+  box-shadow: var(--soft-shadow);
+}
+[data-material="soft"] .j-state-card [data-part="action"] {
+  --soft-color: var(--juice-feature-action, var(--fill-on));
+  --soft-edge: 5;
+  --soft-radius: 18;
+}
+[data-material="soft"] .visual-reads .j-workspace-spark i { border-radius: 99px; }
+[data-material="soft"] .visual-reads [data-part="indicator"] {
+  --soft-color: var(--fill-on);
+  --soft-edge: 4;
+  --soft-radius: 15;
+}
+[data-material="soft"] .visual-reads .j-seg { border-radius: 19px; corner-shape: round; }
+[data-material="soft"] .visual-export [role="progressbar"][data-part="track"] {
+  border-radius: 0;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 31' preserveAspectRatio='none'%3E%3Crect width='12.5' height='31' rx='6.25'/%3E%3C/svg%3E");
+  mask-size: calc(100% / 24) 100%;
+}
+[data-material="soft"] .visual-actions button {
+  --soft-color: var(--juice-well);
+  --soft-radius: 16;
+  --soft-edge: 5;
+}
+[data-material="soft"] .visual-actions button[data-variant="signal"] { --soft-color: var(--juice-control-active); }
+[data-material="soft"] .visual-export .j-icon-btn {
+  --soft-radius: 32;
+  --soft-edge: 4;
+  --soft-seam: left;
+}
+[data-material="soft"] .visual-export .j-icon-btn:has(+ .j-icon-btn) { --soft-seam: right; }
+[data-material="soft"] .j-toasts-row {
+  --soft-color: var(--juice-notice);
+  --soft-edge: 9;
+  --soft-radius: 26;
+  position: relative;
+}
+[data-material="soft"] .j-toasts-symbol { border-radius: 16px; }
+[data-material="soft"] .j-toasts button:is([data-add], [data-action]) {
+  --soft-color: var(--juice-well);
+  --soft-radius: 40;
+  --soft-edge: 4;
+}
+[data-material="soft"] .j-toasts button[data-add] { --soft-color: var(--fill-on); }
+[data-material="soft"] .visual-memory [data-part="thumb"] {
+  --soft-color: var(--fill-on);
+  --soft-radius: 13;
+  --soft-edge: 5;
+}
+[data-material="soft"] [role="switch"][aria-checked="true"] [data-part="thumb"] {
+  --soft-color: var(--juice-on-control-active);
+}
+[data-material="soft"] .visual-memory [role="slider"] [data-silicone]::before {
+  background: transparent;
+  box-shadow: none;
+  scale: 1;
+  border-radius: 13px;
+}
+[data-material="soft"] [data-silicone] [data-part="grip"] { visibility: hidden; }
+@container visual-board (width < 38rem) {
+  [data-material="soft"] .visual-column > .j-slab { --soft-radius: 30; }
+}
+
+/* Keep the native host in charge of dimensions, focus, transform and hit
+   testing. The canvas replaces paint only after a frame is available. */
+.material-board [data-silicone] {
+  isolation: isolate;
+  background: transparent !important;
+}
+.material-board button[data-silicone] {
+  --j-contact-scale: 1;
+  --j-press-scale: 1;
+  box-shadow: none !important;
+}
+.material-board .silicone-surface {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 1;
+}
+@media (hover: hover) {
+  .material-board button[data-silicone]:hover:not(:disabled, [aria-disabled="true"]) > .silicone-surface { opacity: .965; }
+}

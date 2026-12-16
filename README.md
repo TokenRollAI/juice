@@ -4,6 +4,8 @@
 
 A React and Vue 3 component library for websites, apps and AI interfaces. Try the [playground](https://juice.tokenroll.ai/), [browse the component examples](https://juice.tokenroll.ai/#/components/overview) or [choose controls by task](https://juice.tokenroll.ai/#/docs/choosing-components).
 
+The [homepage](https://juice.tokenroll.ai/) uses the same components you can install. Choose Snap, Glide or Bounce, then try the transfer, memory slider and reading chart. Open [Motion & Provider](https://juice.tokenroll.ai/#/docs/provider-optional) to change the speed and copy the spring settings.
+
 ## Install Juice UI
 
 Open the folder containing your React 18/19 or Vue 3.4+ app’s `package.json`. Run this with Node.js 22 or later.
@@ -105,6 +107,8 @@ Direct Node imports load no CSS. If your SSR tool resolves the Node entry, inclu
 
 The optional `fonts.css` entry in either package serves Inter and JetBrains Mono locally. See the [design guide](DESIGN.md) for typography, corners, scrollbars and animation. Both renderers respect reduced motion. Sound starts off. A provider is optional.
 
+Open **Customize** in the [visual examples](https://juice.tokenroll.ai/#/docs/visual-language) to tune the accent, color coverage, corners and angle. Copy the CSS or use [createJuiceAccent and the component parts](DESIGN.md#adapt-the-visual-language). Try [basic elements together](https://juice.tokenroll.ai/#/docs/elements) in a simulated export, then test the button, progress, number and form separately.
+
 Open the [Pen library and token map](design/README.md) or [try the layouts](https://juice.tokenroll.ai/#/docs/theming-tokens). Both packages export the same `tokens.json`. For an embedded web view, use `device="h5"` on `JuiceProvider` or `JProvider` to keep 44px primary actions with smaller gutters.
 
 ## Check the setup
@@ -118,7 +122,19 @@ npx @tokenroll/juice@latest doctor --json
 
 If pnpm delays a new release under its minimum release age policy, retry after the waiting period.
 
+## Upgrading to 0.9
+
+- **Controlled transfers.** When `StateButton` or `JStateButton` requests `pending`, set the stage to `pending` and start the operation. Set `success` or `error` when it resolves. A controlled button can wait indefinitely. An uncontrolled button still simulates the result for demos.
+- **Sliders.** Use `onChange` or `v-model` for immediate feedback. Save with `onValueCommit` or `@commit`. A new range, step or disabled fieldset cancels the current drag without committing its old value.
+- **Copied React source.** A `source-conflict` report lists required files that differ before anything is written. Copy the components you use together into an empty folder, compare the files and port your edits. Keep the matching `juice.css` with the new sources. The package upgrade command leaves copied files alone.
+
+```sh
+npx @tokenroll/juice@0.9.0 add StateButton Slider --dir ./juice-next
+```
+
 ## Start with a task
+
+Use the [Juice interaction contract](DESIGN.md#the-juice-interaction-contract) to design or review a component. In [Motion & Provider](https://juice.tokenroll.ai/#/docs/provider-optional), choose **Wait**, confirm the simulated transfer and turn off motion. Try a failure and review the same details again.
 
 In the [Juice Mail demo](https://juice.tokenroll.ai/#mail), star a message in **Web**, switch to **Mobile** to archive it, then undo from either tab. The views share a mailbox and keep their own searches and reading positions. The [React example](apps/bench/src/mail/mail-showcase.tsx) uses local sample data and never sends email. **Copy app prompt** includes the selected appearance and motion settings, leaving out your drafts and searches.
 

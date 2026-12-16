@@ -5,13 +5,17 @@ import {
   DropdownMenu,
   IconButton,
   JuiceProvider,
+  RadioGroup,
+  Separator,
+  Spinner,
+  Surface,
   Tabs,
+  Textarea,
   useJuice,
   useJuiceAgentNode,
-  useRovingFocus,
 } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
-import { ACCENTS, accentStyles, getAccentSpec, type Accent } from '../palette.ts';
+import { ACCENTS, accentStyles, getAccentSpec, siteAccent, type Accent } from '../palette.ts';
 import { instructions, springFor, type Tuning } from '../playground/recipes.ts';
 import { reactInstallCommand } from '../example-source.ts';
 import { projectSetup } from '../ui/install-mode.ts';
@@ -25,7 +29,6 @@ import './mail.css';
 const MailWindow = lazy(() => import('./mail-window.tsx'));
 const fonts = { Inter: 'Inter', Mono: '"JetBrains Mono", monospace', Serif: 'Georgia, serif' };
 const radii = { Square: 4, Soft: 12, Round: 20 };
-const accentIds = ACCENTS.map((a) => a.id);
 
 function AppearanceMenu<T extends string>({
   name,
@@ -79,52 +82,34 @@ function AppearanceMenu<T extends string>({
 function Appearance({ look, change }: { look: Required<Look>; change: (patch: Partial<Look>) => void }) {
   const dark = look.theme === 'dark';
   const switchTheme = dark ? 'Use light mail theme' : 'Use dark mail theme';
-  const palette = useRef<HTMLDivElement>(null);
-  const colors = useRovingFocus({
-    items: accentIds,
-    active: look.accent,
-    orientation: 'both',
-    onSelect(accent) {
-      palette.current?.querySelector<HTMLButtonElement>('[value="' + accent + '"]')?.focus({ preventScroll: true });
-      change({ accent });
-    },
-  });
   return (
-    <div className="mail-dock" role="group" aria-label="Mail appearance">
-      <div className="mail-accents" role="radiogroup" aria-label="Mail accent" ref={palette} {...colors}>
+    <Surface variant="flat" padding="none" className="mail-dock" role="group" aria-label="Mail appearance">
+      <RadioGroup.Root
+        className="mail-accents"
+        aria-label="Mail accent"
+        orientation="horizontal"
+        value={look.accent}
+        onValueChange={(id) => {
+          const color = ACCENTS.find((a) => a.id === id);
+          if (color) change({ accent: color.id });
+        }}
+      >
         <span>Accent</span>
-        {ACCENTS.map((a) => {
-          const active = a.id === look.accent;
-          return (
-            <button
-              type="button"
-              key={a.id}
-              role="radio"
-              title={a.label}
-              aria-label={a.label}
-              aria-checked={active}
-              value={a.id}
-              tabIndex={active ? 0 : -1}
-              style={
-                {
-                  '--swatch': dark ? a.dark : a.light,
-                  '--swatch-ink': dark ? (a.onSignalDark ?? a.onSignal) : a.onSignal,
-                } as CSSProperties
-              }
-              onClick={() => change({ accent: a.id })}
-            >
-              <span>
-                <Check size={15} strokeWidth={2.5} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <span className="mail-divider" />
+        {ACCENTS.map((a) => (
+          <RadioGroup.Swatch
+            key={a.id}
+            label={a.label}
+            value={a.id}
+            color={dark ? a.dark : a.light}
+            checkColor={dark ? (a.onSignalDark ?? a.onSignal) : a.onSignal}
+          />
+        ))}
+      </RadioGroup.Root>
+      <Separator className="mail-divider" orientation="vertical" />
       <AppearanceMenu name="Font" options={fonts} value={look.font} change={(font) => change({ font })} />
-      <span className="mail-divider" />
+      <Separator className="mail-divider" orientation="vertical" />
       <AppearanceMenu name="Corners" options={radii} value={look.corners} change={(corners) => change({ corners })} />
-      <span className="mail-divider" />
+      <Separator className="mail-divider" orientation="vertical" />
       <IconButton
         variant="ghost"
         label={switchTheme}
@@ -133,7 +118,7 @@ function Appearance({ look, change }: { look: Required<Look>; change: (patch: Pa
       >
         <JuiceSwap state={look.theme}>{dark ? <Sun size={19} /> : <Moon size={19} />}</JuiceSwap>
       </IconButton>
-    </div>
+    </Surface>
   );
 }
 
@@ -143,14 +128,16 @@ function appPrompt(look: Required<Look>, tuning: Tuning) {
     projectSetup(reactInstallCommand()),
     'Build Juice Mail, a responsive local inbox for a travel magazine, in React 18 or 19. Use fictional data only. Never send a real email.',
     'Use Juice Tabs to switch between Web and Mobile previews. Give the Web mailbox the full stage with a sidebar, searchable list and reader. Center the phone preview. Start with Mobile on small screens and open messages in place with a back button.',
+    'Use AppShell.Root and AppShell.Body for the layout. Compose Sidebar.Root with Sidebar.Header, Sidebar.Content, Sidebar.Group, Sidebar.GroupLabel and Sidebar.Footer. Give each Sidebar.Item an icon, an active state and a count where relevant. Collapse to an icon rail at medium widths and a DropdownMenu on narrow screens. Use the accent for the current folder and a tinted surface with an accent border for the selected message.',
     'Share stars, unread counts, archives, replies and drafts. Keep each device’s search and navigation independent. Include an undo action.',
     'Use JuiceProvider with Button, IconButton, Avatar, TextField, Textarea, DropdownMenu and Dialog. On mobile, swipe a SwipeRow to reveal Archive, then tap to confirm. Keep the same action in the reader. Include keyboard controls, named actions and focus return.',
     'Set the interface font to ' +
       fonts[look.font] +
       ' and control corner radius to ' +
       radii[look.corners] +
-      'px. Use an orange slice photo behind the active preview.',
-    'Offer live accent, typeface, corner radius and light/dark controls scoped to this inbox.',
+      'px. Frame the preview with a screen-printed coast scene featuring an orange sky, halftone mountains and turquoise water. Keep the artwork outside the inbox.',
+    'Build the list with AppHeader, ScrollArea, Button and EmptyState. Use Toolbar for message actions, Form for drafts, and an inline Alert inside Collapsible for undo and dismissal.',
+    'Place RadioGroup.Swatch choices, font and corner menus, and the theme switch in a Surface with vertical Separator elements. Scope appearance changes to the inbox.',
     accentStyles(look.accent),
   ].join('\n\n');
 }
@@ -158,16 +145,17 @@ function appPrompt(look: Required<Look>, tuning: Tuning) {
 function useMailPreview() {
   const cache = useContext(PatternCache);
   const stage = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
+  const [layout, setLayout] = useState<'single' | 'rail' | 'full'>('full');
   const [preference, prefer] = useState<Device | undefined>(cache?.mailPreview);
-  const preview = preference ?? (compact ? 'phone' : 'desktop');
+  const preview = preference ?? (layout === 'single' ? 'phone' : 'desktop');
 
   // Measure the available stage, not the animated device inside it. Choosing a
   // tab pins that preview, even when rotating a phone or resizing an embed.
   useLayoutEffect(() => {
     const el = stage.current!;
     const measure = () => {
-      setCompact(el.clientWidth < 36 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+      const width = el.getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setLayout(width < 36 ? 'single' : width < 48 ? 'rail' : 'full');
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -179,15 +167,15 @@ function useMailPreview() {
     if (cache) cache.mailPreview = device;
     prefer(device);
   }
-  return { stage, preview, compact, select };
+  return { stage, preview, layout, select };
 }
 
 export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accent }) {
   const { theme } = useJuice();
   const spring = springFor(tuning);
   const cache = useContext(PatternCache);
-  const { stage, preview, compact, select } = useMailPreview();
-  const [state, dispatch] = useReducer(mailbox, accent, () => cache?.mail ?? initialMailbox(accent));
+  const { stage, preview, layout, select } = useMailPreview();
+  const [state, dispatch] = useReducer(mailbox, cache?.mail, (cached) => cached ?? initialMailbox());
   // A trip to the component docs should not throw away a half-written reply.
   useLayoutEffect(() => {
     if (cache) cache.mail = state;
@@ -195,17 +183,11 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
   const [manual, setManual] = useState(false);
   const promptField = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
-  const look = { ...state.look, theme: state.look.theme ?? theme };
+  const look = { ...state.look, accent: state.look.accent ?? accent, theme: state.look.theme ?? theme };
   const spec = getAccentSpec(look.accent);
   const prompt = appPrompt(look, tuning);
   const style = {
-    '--site-acc-light': spec.light,
-    '--site-acc-dark': spec.dark,
-    '--site-acc-on': spec.onSignal,
-    '--site-acc-on-dark': spec.onSignalDark ?? spec.onSignal,
-    '--site-acc-ink-light': spec.inkLight,
-    '--site-acc-ink-dark': spec.inkDark,
-    '--site-acc-tint-light': spec.tintLight,
+    ...siteAccent(spec),
     '--mail-radius': radii[look.corners] + 'px',
     '--mail-family': look.font === 'Inter' ? 'var(--juice-font-ui)' : fonts[look.font],
   } as CSSProperties;
@@ -260,6 +242,7 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
       role="region"
       aria-labelledby="mail-title"
       className="mail-showcase"
+      style={style}
       tabIndex={-1}
       keepMounted
       value={preview}
@@ -276,7 +259,7 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
           <span>Star a message on Web, then switch to Mobile to find it.</span>
           <span>Your messages stay in sync.</span>
         </p>
-        <Tabs.List className="mail-tabs" aria-label="Mail preview">
+        <Tabs.List className="mail-tabs juice-root" data-theme={theme} aria-label="Mail preview">
           <Tabs.Trigger value="desktop"><Monitor size={17} aria-hidden="true" /> Web</Tabs.Trigger>
           <Tabs.Trigger value="phone"><Smartphone size={17} aria-hidden="true" /> Mobile</Tabs.Trigger>
         </Tabs.List>
@@ -287,7 +270,7 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
             aria-label="Reset demo"
             leftIcon={<RotateCcw size={16} />}
             onClick={() => {
-              dispatch({ type: 'reset', accent });
+              dispatch({ type: 'reset' });
               setManual(false);
             }}
           >
@@ -303,8 +286,10 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
             onDenied={() => {
               setManual(true);
               requestAnimationFrame(() => {
-                promptField.current?.focus();
-                promptField.current?.select();
+                const field = promptField.current;
+                field?.focus({ preventScroll: true });
+                field?.select();
+                field?.closest('.mail-manual')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
               });
             }}
           />
@@ -312,8 +297,8 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
       </div>
       {manual && (
         <div className="mail-manual">
-          <label htmlFor="mail-prompt">Select and copy the app prompt</label>
-          <textarea
+          <Textarea
+            label="Select and copy the app prompt"
             id="mail-prompt"
             ref={promptField}
             readOnly
@@ -334,7 +319,7 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
       <span className="j-sr-only" role="status">
         {state.notice && notices[state.notice.kind]}
       </span>
-      <div className="mail-stage" style={style}>
+      <div className="mail-stage">
         <JuiceProvider theme={look.theme}>
           <div className="mail-devices" ref={stage}>
             <div className="mail-frame" data-preview={preview}>
@@ -347,11 +332,11 @@ export function MailShowcase({ tuning, accent }: { tuning: Tuning; accent: Accen
                   aria-hidden={device !== preview || undefined}
                 >
                   <Boundary>
-                    <Suspense fallback={<div className="mail-loading" role="status">Opening Juice Mail…</div>}>
+                    <Suspense fallback={<div className="mail-loading"><Spinner label="Opening Juice Mail" /></div>}>
                       <JuiceProvider device={device === 'phone' ? 'mobile' : 'web'}>
                         <MailWindow
                           device={device}
-                          compact={compact}
+                          layout={layout}
                           state={state}
                           dispatch={dispatch}
                           spring={spring}

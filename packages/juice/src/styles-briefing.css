@@ -37,7 +37,8 @@
 .j-brief-stats .j-workspace-metric {
   min-height: var(--juice-target-min);
   padding: clamp(9px, 1.7cqi, 16px);
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-brief-stats .j-workspace-metric:not([data-selected]) .j-workspace-value {
   color: var(--juice-soft);
@@ -71,24 +72,15 @@
 .j-brief-message > * { grid-area: 1 / 1; }
 /* Reserve exactly the lines needed before the first word arrives. */
 .j-brief-message > span:first-child { visibility: hidden; user-select: none; }
+/* Account for the field insets so a narrow screen can show the full selection. */
+.j-brief-message:has(.j-textarea-box) > span:first-child { padding: 8px 10px; }
+.j-brief-message .j-textarea-box { flex: 1 0 auto; }
+.j-brief-message .j-input-el { padding-inline: 0; font: inherit; letter-spacing: inherit; }
 .j-brief-foot { min-height: max(38px, var(--juice-control-height)); gap: var(--juice-space-4); }
 .j-brief-foot [role="status"] { flex: 1; min-width: 0; text-wrap: pretty; }
 .j-brief-foot .j-btn { color: var(--juice-signal-ink); }
 .j-brief-foot .j-btn[aria-disabled="true"] { opacity: 1; color: var(--juice-soft); }
-.j-brief-recap textarea {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 3lh;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: var(--fill-slab);
-  color: var(--fill-on);
-  font: inherit;
-  letter-spacing: inherit;
-  resize: vertical;
-}
-.j-brief-recap textarea:focus-visible, .j-brief-editor:focus-visible {
+.j-brief-editor:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 3px;
 }
@@ -103,7 +95,8 @@
   gap: 12px 16px;
   padding: 16px;
   background: var(--juice-w4);
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   transition: var(--juice-paint);
 }
 .j-brief-wheel { grid-column: 2; grid-row: 1 / 3; min-width: 0; }

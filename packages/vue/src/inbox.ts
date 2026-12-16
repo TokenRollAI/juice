@@ -186,7 +186,7 @@ export const JNotificationCenter = defineComponent({
               else actions.markUnread(item.id);
             },
           }, [
-            h('span', { class: 'j-inbox-symbol', 'aria-hidden': true }, [glyph(item.kind, 17)]),
+            h('span', { class: 'j-inbox-symbol', 'data-kind': item.kind, 'aria-hidden': true }, [glyph(item.kind, 17)]),
             h('span', { class: 'j-inbox-message' }, [h('strong', item.title), h('span', item.detail)]),
             h('span', { class: 'j-inbox-when' }, item.time),
             h('span', { class: 'j-sr-only' }, item.unread ? copy.markRead : copy.markUnread),

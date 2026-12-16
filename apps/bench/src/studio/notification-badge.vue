@@ -10,7 +10,7 @@ useJuiceAgentNode('notification-badge', 'NotificationBadge', () => ({ count: cou
 </script>
 
 <template>
-  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center">
+  <div class="j-slab j-notify-example">
     <JButton variant="secondary" style="min-width: 102px" :disabled="!count" @click="clear">
       Inbox <JNotificationBadge :count="count" /><span class="j-sr-only">Mark all as read</span>
     </JButton>

@@ -87,6 +87,8 @@ export function useAppShell(): AppShellContextValue | null {
 }
 
 export type AppShellRootProps = HTMLAttributes<HTMLDivElement> & {
+  /** Use the document scrollbar on long pages with anchor links and sticky navigation. */
+  scrollMode?: 'viewport' | 'document';
   collapsed?: boolean;
   defaultCollapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
@@ -99,6 +101,7 @@ export type AppShellRootProps = HTMLAttributes<HTMLDivElement> & {
 
 const AppShellRoot = forwardRef<HTMLDivElement, AppShellRootProps>(function AppShellRoot(
   {
+    scrollMode = 'viewport',
     collapsed: controlledCollapsed,
     defaultCollapsed = false,
     onCollapsedChange,
@@ -154,6 +157,7 @@ const AppShellRoot = forwardRef<HTMLDivElement, AppShellRootProps>(function AppS
         {...rest}
         ref={forwardedRef}
         className={clsx('j-app-shell', className)}
+        data-scroll={scrollMode === 'document' ? scrollMode : undefined}
         data-collapsed={collapsed ? 'true' : undefined}
         data-mobile-open={mobileOpen ? 'true' : undefined}
         style={shellStyle}
@@ -754,16 +758,15 @@ const SidebarItem = forwardRef<HTMLElement, SidebarItemProps>(function SidebarIt
     }
   }
 
-  if (collapsed && resolvedLabel) {
-    return (
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>{element}</Tooltip.Trigger>
-        <Tooltip.Content side="right" sideOffset={8}>{resolvedLabel}</Tooltip.Content>
-      </Tooltip.Root>
-    );
-  }
-
-  return element;
+  // Resizing between icon-only and expanded rails must preserve the focused
+  // button (or slotted link) even when its hint is no longer needed.
+  const hint = collapsed && resolvedLabel;
+  return (
+    <Tooltip.Root disabled={!hint}>
+      <Tooltip.Trigger asChild>{element}</Tooltip.Trigger>
+      {hint && <Tooltip.Content side="right" sideOffset={8}>{hint}</Tooltip.Content>}
+    </Tooltip.Root>
+  );
 });
 
 export type SidebarSeparatorProps = {

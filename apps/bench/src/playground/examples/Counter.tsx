@@ -10,14 +10,14 @@ export function Counter({ spring }: { spring: JuiceSpring }) {
   const subtract = () => set((n) => Math.max(n - 1, 0));
   const add = () => set((n) => Math.min(n + 1, 999));
   useJuiceAgentNode('demo-count', 'Counter', { value }, { add, subtract });
-  const press = { unstyled: true, pressScale: 0.84, spring };
+  const press = { variant: 'secondary', size: 'icon-lg', pressScale: 0.88, spring } as const;
   return (
     <div className="s-count">
       <JuiceSpringButton {...press} disabled={value === 0} aria-label="Decrease" onClick={subtract}>
         <Minus size={19} />
       </JuiceSpringButton>
       <output>
-        <RollingNumber value={value} />
+        <RollingNumber value={value} reserveDigits={3} motion="step" />
       </output>
       <JuiceSpringButton {...press} disabled={value === 999} aria-label="Increase" onClick={add}>
         <Plus size={19} />

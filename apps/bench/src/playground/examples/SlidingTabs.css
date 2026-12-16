@@ -10,8 +10,4 @@
   justify-content: center;
   height: 40px;
   font-size: 14px;
-  color: var(--juice-soft);
-}
-.s-tabs .j-seg-btn[aria-pressed='true'] {
-  color: var(--fill-on);
 }

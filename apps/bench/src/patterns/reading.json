@@ -1,7 +1,7 @@
 {
   "title": "Reading",
   "summary": "Read a motion guide, try the examples and change the text size without losing your place.",
-  "components": ["Prose", "PageOutline", "Callout", "Button", "SegmentedControl"],
+  "components": ["Prose", "PageOutline", "Callout", "Button", "SegmentedControl", "Kbd"],
   "actions": [
     {
       "label": "Star the guide",

@@ -13,29 +13,39 @@ import {
   type VNodeChild,
 } from 'vue';
 import {
+  feedback,
+  guardActionKey,
+  onDragInterrupt,
+  slideKeyAction,
   startScrubGesture,
   startSlideGesture,
   type JuiceSoundName,
 } from './internal/core.ts';
-import { icon, JSwitch } from './forms.ts';
+import { icon, JButton, JSwitch } from './forms.ts';
 import { pressEvents, useJuice, useJuiceMotion, useJuiceAgentNode, useModel } from './runtime.ts';
 export { JProvider, useJuice, useJuiceMotion, useJuiceAgentNode, type JuiceConfig } from './runtime.ts';
-export { JSwitch, JCheckbox, JButton, JIconButton, JTextField, type JButtonVariant, type JButtonSize } from './forms.ts';
+export { JSwitch, JCheckbox, JButton, JIconButton, JTextField, JTextarea, type JButtonVariant, type JButtonSize } from './forms.ts';
+export { JSlider, JNumberField } from './slider.ts';
 import { JBadge, JRollingNumber, JSegmentedControl, type BadgeTone } from './primitives.ts';
-export { JBadge, JRollingNumber, JSegmentedControl, JKbd, type SegmentedOption, type BadgeTone, type BadgeSize, type BadgeVariant } from './primitives.ts';
+export { JBadge, JProgress, JRollingNumber, JSegmentedControl, JKbd, type SegmentedOption, type BadgeTone, type BadgeSize, type BadgeVariant } from './primitives.ts';
 export { JAccordion, JTabs } from './disclosure.ts';
 export { JBreadcrumbs, JPagination, type BreadcrumbItem, type PaginationLabels } from './navigation.ts';
 
-export type ActionButtonStage = 'idle' | 'confirming' | 'pending' | 'success' | 'error';
+export type ActionButtonStage = feedback.TransferStage;
 export type IslandMode = 'compact' | 'active' | 'expanded';
 
 export {
+  createJuiceAccent,
+  type JuiceAccent,
+  observeJuiceContact,
+  type JuiceContact,
   JUICE_SOUND_CATALOG,
   ensureJuiceAgentBridge,
   isJuiceSoundEnabled,
   playJuiceSound,
   registerJuiceAgentNode,
   setJuiceSoundEnabled,
+  syncJuicePalette,
   unregisterJuiceAgentNode,
 } from './internal/core.ts';
 
@@ -48,12 +58,12 @@ function button(label: string, className: string, onClick: () => void, attrs = {
     label ? [h('span', label)] : undefined);
 }
 
-const stateLabels: Record<ActionButtonStage, [string, BadgeTone]> = {
-  idle: ['Ready', 'neutral'],
-  confirming: ['Confirm', 'signal'],
-  pending: ['Signing…', 'neutral'],
-  success: ['Settled', 'ok'],
-  error: ['Failed', 'danger'],
+const transferIcons = {
+  idle: 'M1 10h30M23 2l8 8-8 8',
+  confirming: 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5Z M9 12l2 2 4-4',
+  pending: 'M21 12a9 9 0 1 1-9-9',
+  success: 'M5 12l4 4L19 6',
+  error: 'M3 10a9 9 0 1 1 1 7M3 4v6h6',
 };
 
 export const JStateButton = /* @__PURE__ */ defineComponent({
@@ -68,86 +78,63 @@ export const JStateButton = /* @__PURE__ */ defineComponent({
   emits: ['update:stage'],
   setup(props, { emit }) {
     const { playSound } = useJuice();
-    const { active: animate } = useJuiceMotion();
+    const { active } = useJuiceMotion();
     const stage = useModel<ActionButtonStage>(() => props.stage, 'idle', value => emit('update:stage', value));
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    function clearPending() {
-      clearTimeout(timer);
-      timer = undefined;
-    }
-
-    function setStage(next: ActionButtonStage) {
-      clearPending();
-      stage.value = next;
-    }
-
-    function reset() {
-      playSound('tap');
-      setStage('idle');
-    }
-
-    function settle() {
-      timer = undefined;
-      if (stage.value !== 'pending') return;
-      playSound('paid');
-      stage.value = 'success';
-    }
-
-    function press() {
-      switch (stage.value) {
-        case 'idle':
-          playSound('tap');
-          setStage('confirming');
-          break;
-        case 'confirming':
-          playSound('latch');
-          setStage('pending');
-          timer = setTimeout(settle, animate.value ? 650 : 0);
-          break;
-        case 'success':
-        case 'error':
-          reset();
-          break;
-      }
-    }
-
-    watch(stage, value => { if (value !== 'pending') clearPending(); });
-    watch(animate, value => {
-      if (!value && stage.value === 'pending' && timer !== undefined) {
-        clearPending();
-        settle();
-      }
+    const action = ref<HTMLButtonElement | null>(null);
+    const cancel = ref<HTMLButtonElement | null>(null);
+    const { actions, activate, keyDown, clear } = feedback.createTransferActions(() => ({
+      stage: stage.value, amount: props.amount, controlled: props.stage !== undefined,
+      update: value => { stage.value = value; }, playSound,
+    }), () => feedback.returnActionFocus(cancel.value, action.value));
+    watch(() => props.stage, clear);
+    watch([() => props.id, () => props.amount, () => props.recipient], () => {
+      if (props.stage === undefined && stage.value !== 'idle') actions.setStage('idle');
     });
-    onBeforeUnmount(clearPending);
+    onBeforeUnmount(clear);
+    watch(stage, value => {
+      if (value !== 'confirming') feedback.returnActionFocus(cancel.value, action.value);
+    });
     useJuiceAgentNode(() => props.id, 'StateButton', () => ({
       stage: stage.value, amount: props.amount, recipient: props.recipient,
-    }), {
-      press, reset,
-      setStage: (value: ActionButtonStage) => { if (Object.hasOwn(stateLabels, value)) setStage(value); },
-    });
+    }), actions);
 
     return () => {
       const current = stage.value;
-      const [status, tone] = stateLabels[current];
-      const label = {
-        idle: 'Send Transfer', confirming: `Tap again to confirm $${props.amount}`,
-        pending: 'Broadcasting…', success: 'Transfer settled · Reset', error: 'Retry transfer',
-      }[current];
-
-      return h('div', { id: props.id, class: 'j-slab j-state-card', 'data-state': current }, [
+      const { status, tone, label, busy, unavailable, amountLength } = feedback.transferFeedback(current, props.amount);
+      const mark = icon([h('path', { d: transferIcons[current] })], 20);
+      return h('div', {
+        id: props.id, class: 'j-slab j-state-card', 'data-state': current, ...pressEvents,
+        style: { '--j-amount-length': amountLength },
+        'data-animate': active.value ? undefined : 'off',
+        onKeydown(event: KeyboardEvent) {
+          guardActionKey(event);
+          keyDown(event);
+        },
+      }, [
         h('div', { class: 'j-state-meta' }, [
-          h('div', [
-            h('div', { class: 'j-state-title' }, props.title),
-            h('div', { class: 'j-state-amount' }, [h(JRollingNumber, { value: props.amount, prefix: '$', decimals: 2 })]),
-          ]),
-          h(JBadge, { tone, role: 'status' }, () => status),
+          h('div', { class: 'j-state-title', 'data-part': 'title' }, props.title),
+          h('div', { class: 'j-state-amount', 'data-part': 'amount', dir: 'ltr' }, [h(JRollingNumber, { value: props.amount, prefix: '$', decimals: 2 })]),
+          h('span', { role: 'status', class: current === 'confirming' ? 'j-sr-only' : undefined },
+            h(JBadge, { tone }, () => status)),
         ]),
-        h('div', { class: 'j-state-recipient' }, [h('span', 'Recipient'), h('span', props.recipient)]),
-        h('div', { style: { display: 'flex', gap: '6px' } }, [
-          button(label, 'j-state-btn', press, { 'data-state': current, disabled: current === 'pending' }),
-          current === 'confirming' && button('Cancel', 'j-chip', reset),
+        h('div', { class: 'j-state-recipient' }, [
+          h('span', 'Recipient'), h('span', { 'data-part': 'recipient', dir: 'auto' }, props.recipient),
         ]),
+        h('button', {
+          ref: action, type: 'button', class: 'j-state-btn', 'data-part': 'action', 'data-state': current,
+          'aria-disabled': busy || unavailable || undefined, 'aria-busy': busy || undefined, onClick: activate,
+        }, h('span', {
+          class: 'j-action-face', 'data-confirm': feedback.transferFeedback('confirming', props.amount).label,
+          'data-settled': feedback.transferFeedback('success', props.amount).label,
+        }, h('span', { key: current, class: 'j-action-label', 'data-part': 'label' }, [
+          h('span', { dir: 'auto' }, label),
+          unavailable ? null : current === 'idle' ? cloneVNode(mark, {
+            width: 34, viewBox: '0 0 34 20', 'stroke-width': 2.15, 'stroke-linejoin': 'miter',
+          }) : busy ? cloneVNode(mark, { class: 'j-spin' }) : mark,
+        ]))),
+        current === 'confirming' && h('button', {
+          ref: cancel, type: 'button', class: 'j-state-cancel j-chip', 'data-part': 'cancel', 'aria-label': 'Cancel confirmation', onClick: actions.reset,
+        }, h('span', 'Cancel')),
       ]);
     };
   },
@@ -156,12 +143,15 @@ export const JStateButton = /* @__PURE__ */ defineComponent({
 const swatches = [
   { id: 'cobalt', color: '#2249df', label: 'Cobalt' },
   { id: 'emerald', color: '#15803d', label: 'Emerald' },
-  { id: 'ember', color: '#d94314', label: 'Ember' },
+  { id: 'ember', color: '#d23f12', label: 'Ember' },
   { id: 'violet', color: '#7c3aed', label: 'Violet' },
 ];
 
 function useScrubRow(label: string, value: Ref<number>, min: number, max: number, suffix: string, snap: Ref<boolean>, onChange: (value: number) => void) {
   const pointer = shallowRef<ReturnType<typeof startScrubGesture>>();
+  let initial: number;
+  let stopListening: (() => void) | undefined;
+  onBeforeUnmount(() => stopListening?.());
 
   function move(event: PointerEvent) {
     const x = pointer.value?.read(event, event.type === 'pointerup');
@@ -173,10 +163,20 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
     onChange(min + Math.round((ratio * (max - min)) / step) * step);
   }
 
+  function finish(row: HTMLElement, canceled: boolean) {
+    const drag = pointer.value;
+    if (!drag) return;
+    pointer.value = undefined;
+    stopListening?.();
+    stopListening = undefined;
+    if (row.hasPointerCapture(drag.id)) row.releasePointerCapture(drag.id);
+    if (canceled && initial !== value.value) onChange(initial);
+  }
+
   function stop(event: PointerEvent) {
     if (pointer.value?.id !== event.pointerId) return;
     if (event.type === 'pointerup' && event.pointerType === 'touch') move(event);
-    pointer.value = undefined;
+    finish(event.currentTarget as HTMLElement, event.type !== 'pointerup');
   }
 
   return () => h('div', {
@@ -191,11 +191,13 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
     'aria-valuenow': value.value,
     'aria-valuetext': `${value.value}${suffix}`,
     onPointerdown(event: PointerEvent) {
-      if (event.button !== 0 || pointer.value !== undefined) return;
+      if (!event.isPrimary || event.button !== 0 || pointer.value !== undefined) return;
       const row = event.currentTarget as HTMLElement;
-      row.focus();
+      row.focus({ preventScroll: true });
       row.setPointerCapture(event.pointerId);
+      initial = value.value;
       pointer.value = startScrubGesture(event);
+      stopListening = onDragInterrupt(row, () => finish(row, true));
       move(event);
     },
     onPointermove: move,
@@ -203,6 +205,7 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
     onPointercancel: stop,
     onLostpointercapture: stop,
     onKeydown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
       const step = snap.value ? 2 : 1;
       let next: number;
       switch (event.key) {
@@ -217,13 +220,14 @@ function useScrubRow(label: string, value: Ref<number>, min: number, max: number
         default: return;
       }
       event.preventDefault();
+      if (pointer.value) return;
       onChange(Math.max(min, Math.min(max, min + Math.round((next - min) / step) * step)));
     },
   }, [
     h('span', { class: 'j-scrub-fill', style: { width: `${(100 * (value.value - min)) / (max - min)}%` } }),
     h('span', { class: 'j-scrub-label' }, label),
     h('span', { class: 'j-scrub-dots', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, key) => h('i', { key }))),
-    h('span', { class: 'j-scrub-value' }, `${value.value}${suffix}`),
+    h('span', { class: 'j-scrub-value' }, [h(JRollingNumber, { value: value.value, suffix, motion: 'step' })]),
   ]);
 }
 
@@ -333,6 +337,7 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
   props: {
     id: String,
     label: { type: String, default: 'Slide to deploy production' },
+    releaseLabel: { type: String, default: 'Release to confirm' },
     confirmedLabel: { type: String, default: 'Production deployed' },
     confirmed: { type: Boolean, default: undefined },
   },
@@ -341,15 +346,19 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
     const { playSound } = useJuice();
     const confirmed = useModel(() => props.confirmed, false, value => emit('update:confirmed', value));
     const { active } = useJuiceMotion();
-    const dragged = ref(0);
+    const preview = shallowRef<{ progress: number; ready: boolean }>();
     const pointer = shallowRef<ReturnType<typeof startSlideGesture>>();
-    const progress = computed(() => confirmed.value ? 1 : dragged.value);
+    const progress = computed(() => confirmed.value ? 1 : preview.value?.progress ?? 0);
     let suppressClick = false;
 
     function finishDrag() {
+      const drag = pointer.value;
       pointer.value = undefined;
-      dragged.value = 0;
+      drag?.dispose();
+      preview.value = undefined;
     }
+    onBeforeUnmount(() => pointer.value?.dispose());
+    watch(confirmed, value => { if (value && pointer.value) finishDrag(); });
 
     function confirm() {
       finishDrag();
@@ -378,6 +387,7 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
     return () => h('div', { id: props.id, class: 'j-slab j-slide-wrap', 'data-animate': active.value ? undefined : 'off' }, [
       h('div', {
         dir: 'ltr', class: 'j-slide-track', 'data-confirmed': String(confirmed.value),
+        'data-ready': preview.value?.ready || undefined,
         'data-dragging': pointer.value ? 'true' : undefined, style: { '--j-slide-progress': progress.value },
       }, [
         h('div', { class: 'j-slide-progress' }, [
@@ -388,6 +398,7 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
             'aria-label': confirmed.value ? 'Reset confirmation' : props.label,
             'data-dragging': pointer.value ? 'true' : undefined,
             onClick(event: MouseEvent) {
+              if (pointer.value) return;
               if (event.detail === 0) {
                 if (confirmed.value) reset();
                 else confirm();
@@ -395,28 +406,28 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
               suppressClick = false;
             },
             onKeydown(event: KeyboardEvent) {
-              if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-              if (confirmed.value && (event.key === 'Escape' || event.key === 'ArrowLeft')) reset();
-              else if (!confirmed.value && event.key === 'ArrowRight') confirm();
-              else return;
+              const action = slideKeyAction(event, confirmed.value, !!pointer.value);
+              if (!action) return;
               event.preventDefault();
+              if (action === 'confirm') confirm();
+              else reset();
             },
             onPointerdown(event: PointerEvent) {
               if (!event.isPrimary || event.button !== 0 || pointer.value) return;
               suppressClick = false;
               if (confirmed.value) return;
               const thumb = event.currentTarget as HTMLElement;
-              pointer.value = startSlideGesture(thumb, event);
+              pointer.value = startSlideGesture(thumb, event, finishDrag);
               thumb.setPointerCapture(event.pointerId);
-              dragged.value = pointer.value.read(event.clientX);
+              preview.value = pointer.value.preview(event.clientX, event.clientY);
               playSound('lift');
             },
             onPointermove(event: PointerEvent) {
-              if (pointer.value?.id === event.pointerId) dragged.value = pointer.value.read(event.clientX);
+              if (pointer.value?.id === event.pointerId) preview.value = pointer.value.preview(event.clientX, event.clientY);
             },
             onPointerup(event: PointerEvent) {
               if (pointer.value?.id !== event.pointerId) return;
-              if (pointer.value.committed(event.clientX)) {
+              if (pointer.value.committed(event.clientX, event.clientY)) {
                 suppressClick = true;
                 confirm();
               } else cancel(event);
@@ -427,8 +438,8 @@ export const JSlideConfirm = /* @__PURE__ */ defineComponent({
         ]),
         h('div', {
           class: 'j-slide-label', dir: 'auto', 'aria-live': 'polite',
-          style: { opacity: confirmed.value ? 1 : Math.max(0.2, 1 - dragged.value * 1.15) },
-        }, confirmed.value ? props.confirmedLabel : props.label),
+          style: { opacity: confirmed.value || preview.value?.ready ? 1 : Math.max(0.2, 1 - progress.value * 1.15) },
+        }, confirmed.value ? props.confirmedLabel : preview.value?.ready ? props.releaseLabel : props.label),
       ]),
     ]);
   },
@@ -601,19 +612,18 @@ export const JMorphCard = /* @__PURE__ */ defineComponent({
         disclosure(opened.value, detailId, h('div', { class: 'j-morph-detail' }, [
           h('span', 'Monthly limit'),
           h('div', { class: 'j-morph-options', role: 'group', 'aria-label': 'Monthly limit' }, [1000, 2500, 5000].map(preset =>
-            button('$' + preset.toLocaleString('en-US'), 'j-chip', () => setLimit(preset), {
-              key: preset, 'aria-pressed': limit.value === preset,
-            }),
+            h(JButton, {
+              key: preset, size: 'sm', variant: 'secondary', pressed: limit.value === preset, onClick: () => setLimit(preset),
+            }, () => '$' + preset.toLocaleString('en-US')),
           )),
-          h('button', {
-            type: 'button', class: 'j-chip',
+          h(JButton, {
             onClick() {
               trigger.value?.focus({ preventScroll: true });
               playSound('paid');
               savedLimit.value = limit.value;
               opened.value = false;
             },
-          }, [checkIcon(), 'Apply cap']),
+          }, () => [checkIcon(), 'Apply cap']),
         ])),
       ]);
     };
@@ -673,7 +683,7 @@ export const JThinkingMorph = /* @__PURE__ */ defineComponent({
         ))),
         h('div', { class: 'j-artifact-pill' }, [
           h('span', [h('code', 'juice-tokens.css'), h('span', step.value === 2 ? 'Ready to use' : 'In progress')]),
-          button(step.value === 2 ? 'Replay' : 'Next', 'j-chip', nextStep),
+          h(JButton, { size: 'sm', variant: 'secondary', onClick: nextStep }, () => step.value === 2 ? 'Replay' : 'Next'),
         ]),
       ]);
     };
@@ -709,7 +719,7 @@ export const JToolApprovalGate = /* @__PURE__ */ defineComponent({
       playSound(sound);
     }
 
-    const firstAction = ref<HTMLButtonElement | null>(null);
+    const firstAction = shallowRef<{ focus(opts?: FocusOptions): void } | null>(null);
     function choose(action: () => void) {
       const before = status.value;
       action();
@@ -730,17 +740,23 @@ export const JToolApprovalGate = /* @__PURE__ */ defineComponent({
       const [label, tone] = approvalLabels[status.value];
       return h('div', { id: props.id, class: 'j-slab j-ai-card', 'data-state': status.value }, [
         aiHeader('Tool approval', h(JBadge, { tone, role: 'status' }, () => label)),
-        h('div', { class: 'j-ai-surface' }, [
-          h('span', props.tool),
-          h('code', { class: 'j-ai-mono-box' }, props.command),
-          h('div', { style: { display: 'flex', gap: '6px' } }, status.value === 'pending'
-            ? [
-              button('Approve', 'j-ai-pill-btn', () => choose(approve), { ref: firstAction, 'data-primary': 'true' }),
-              button('Deny', 'j-ai-pill-btn', () => choose(deny), { 'data-tone': 'danger' }),
-            ]
-            : [button('Reset', 'j-ai-pill-btn', () => choose(reset), { ref: firstAction })],
-          ),
+        h('div', { class: 'j-ai-mono-box j-ai-command' }, [
+          h('strong', props.tool),
+          h('code', props.command),
         ]),
+        h('div', {
+          class: 'j-ai-actions',
+          onKeydown(event: KeyboardEvent) {
+            // Focus follows the outcome. A held key must not activate Reset.
+            if (event.repeat && event.key === 'Enter') event.preventDefault();
+          },
+        }, status.value === 'pending'
+          ? [
+            h(JButton, { key: 'approve', ref: firstAction, onClick: () => choose(approve) }, () => 'Approve'),
+            h(JButton, { key: 'deny', variant: 'secondary', onClick: () => choose(deny) }, () => 'Deny'),
+          ]
+          : [h(JButton, { key: 'reset', ref: firstAction, variant: 'secondary', onClick: () => choose(reset) }, () => 'Reset')],
+        ),
       ]);
     };
   },

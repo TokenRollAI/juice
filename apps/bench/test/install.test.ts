@@ -100,7 +100,8 @@ describe('copying Juice into an app', () => {
     const command = (name: string) => reactInstallCommand(sources['../src/playground/examples/' + name + '.tsx']!);
     expect(command('SpringSwitch')).toBe(reactInstall);
     expect(command('Counter')).toBe(reactInstall + ' lucide-react');
-    expect(command('VoiceCapsule')).toBe(reactInstall + ' motion@14 lucide-react');
+    expect(command('VoiceCapsule')).toBe(reactInstall + ' lucide-react');
+    expect(reactInstallCommand("import { animate } from 'motion/react';")).toBe(reactInstall + ' motion@14');
     for (const [path, code] of Object.entries(sources)) expect(code, path).not.toMatch(fullSheet);
   });
 

@@ -10,7 +10,8 @@
   content: '';
   display: inline-block;
   inline-size: 0;
-  block-size: 0.85em;
+  block-size: 0.88em;
+  border-radius: 2px;
   vertical-align: -0.06em;
   box-shadow: 0.12em 0 0 0.06em var(--juice-signal);
   pointer-events: none;
@@ -43,8 +44,8 @@
   min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  padding: clamp(14px, 4cqi, 20px);
+  gap: 16px;
+  padding: clamp(16px, 4vw, 22px);
   color: var(--fill-on);
   font: var(--juice-type-body);
   font-variant-numeric: tabular-nums;
@@ -65,12 +66,37 @@
   letter-spacing: var(--juice-tracking-heading);
 }
 .j-stream-head [role="status"] {
-  font: var(--juice-type-caption);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--juice-content-status-font);
   font-variant-numeric: tabular-nums;
   color: var(--juice-mute);
   transition: var(--juice-paint);
 }
+.j-stream-head [role="status"]::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 50%;
+  transition: var(--juice-paint);
+}
+.j-stream-head .j-stream-paused::before { border-radius: 0; background: linear-gradient(to right, currentColor 36%, transparent 36% 64%, currentColor 64%); }
+.j-stream-head .j-stream-stopped::before { border-radius: 2px; }
 .j-stream-head .j-stream-streaming { color: var(--juice-signal-ink); }
+.j-stream-head .j-stream-streaming::before { background: var(--juice-signal); }
+.j-stream-head .j-stream-done::before {
+  background: transparent;
+  width: 9px;
+  height: 5px;
+  border-radius: 0;
+  border-inline-start: 2px solid;
+  border-bottom: 2px solid;
+  rotate: -45deg;
+  translate: 0 -1px;
+  direction: ltr;
+}
 .j-stream-head .j-stream-error { color: var(--juice-danger-ink); font-weight: 590; }
 .j-stream-head .j-stream-done { color: var(--juice-ok-ink); }
 .j-stream-reader {
@@ -90,7 +116,13 @@
   outline: 2px solid var(--juice-ring);
   outline-offset: 4px;
 }
+.j-stream-actions { padding-block-start: 12px; border-block-start: var(--juice-hairline) solid var(--juice-edge); }
 .j-stream-playback { margin-inline-start: auto; }
+.j-stream-demo:has(.j-stream-error) .j-stream-reader { color: var(--fill-on); }
+@container stream-demo (width < 20rem) {
+  .j-stream-demo .j-btn { --j-btn-pad: 8px; }
+  .j-stream-actions { gap: 6px 2px; }
+}
 .j-stream-demo .j-btn { min-height: var(--juice-control-height); }
 .j-stream-actions > .j-btn { margin-inline-start: -7px; }
 .j-stream-demo .j-stream-primary { min-inline-size: 6.4em; }

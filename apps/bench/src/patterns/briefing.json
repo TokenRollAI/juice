@@ -1,7 +1,7 @@
 {
   "title": "Weekly briefing",
   "summary": "See which article led on the busiest day. Replay the recap, pin a topic and prepare a calendar reminder.",
-  "components": ["MetricCard", "StreamingText", "QuickActions", "DurationPicker", "Button"],
+  "components": ["MetricCard", "StreamingText", "QuickActions", "DurationPicker", "Button", "Textarea"],
   "actions": [
     { "label": "Review shares", "action": "select", "payload": "shares", "expect": "Friday accounts for 22 of 98 shares. The article on async work led with 10.", "matches": { "topic": "shares", "total": 98, "peak": 22 } },
     { "label": "Review saves", "action": "select", "payload": "saves", "expect": "The article about reviewing updates earned 32 of Friday’s 65 saves.", "matches": { "topic": "saves", "total": 243, "peak": 65 } },

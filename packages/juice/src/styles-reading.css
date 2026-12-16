@@ -12,11 +12,11 @@
 }
 .j-reading-prose {
   max-inline-size: 66ch;
-  font: var(--juice-type-body);
+  font: var(--juice-content-body-font);
   font-variant-numeric: tabular-nums;
   line-height: 1.65;
-  letter-spacing: var(--juice-tracking-body);
-  color: var(--juice-soft);
+  letter-spacing: var(--juice-content-body-tracking);
+  color: var(--juice-content-body-ink);
   -webkit-user-select: text;
   user-select: text;
 }
@@ -173,7 +173,8 @@
 
 .j-reading-callout {
   padding: 1em 1.15em;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--juice-soft);
   line-height: 1.55;
@@ -232,7 +233,8 @@
   padding-inline: 1em 0.6em;
   color: var(--juice-mute);
   text-decoration: none;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   font-weight: 460;
   line-height: 1.45;
   touch-action: manipulation;
@@ -249,19 +251,20 @@
   transition: background-color var(--juice-fade);
 }
 .j-reading-links a[aria-current] {
-  color: var(--fill-on);
+  color: var(--juice-signal-ink);
+  background-color: var(--juice-signal-tint);
   font-weight: 600;
 }
 .j-reading-links a[aria-current]::before {
-  background-color: var(--juice-signal);
+  background-color: var(--juice-control-active);
 }
 @media (hover: hover) {
-  .j-reading-links a:hover {
+  .j-reading-links a:not([aria-current]):hover {
     color: var(--fill-on);
     background-color: var(--juice-w4);
   }
 }
-.j-reading-links a:active {
+.j-reading-links a:not([aria-current]):active {
   background-color: var(--juice-w6);
 }
 .j-reading-prose:focus-visible,
@@ -326,7 +329,8 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   scroll-padding-block-end: 20px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 /* At the end the fade returns to its own 15px of blank space after the
    article. Nothing covers the last line, scrollbar or any keyboard focus. */
@@ -444,7 +448,8 @@
     inset-inline-start: 0;
     z-index: 2;
     inline-size: min(14rem, 100%);
-    border-radius: var(--juice-r-inner);
+    border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+    corner-shape: var(--juice-corner-shape);
     box-shadow: var(--juice-shadow-pop);
   }
   .j-reading-tools .j-reading-links {
@@ -455,14 +460,12 @@
     margin: 0;
     padding: var(--juice-space-6);
     border: 0;
-    border-radius: var(--juice-r-inner);
+    border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+    corner-shape: var(--juice-corner-shape);
     background: var(--juice-raised);
   }
   .j-reading-tools .j-reading-links a::before {
     inset-inline-start: 2px;
-  }
-  .j-reading-tools .j-reading-links a[aria-current] {
-    background: var(--juice-w6);
   }
   .j-reading-tools .j-reading-size {
     flex: none;

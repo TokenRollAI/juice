@@ -14,8 +14,8 @@ useJuiceAgentNode('notification-bell', 'NotificationBell', () => ({ count: count
 </script>
 
 <template>
-  <div style="display: grid; justify-items: center; gap: 18px; padding-block: 12px">
-    <div style="display: flex; align-items: center; gap: 22px">
+  <div class="j-slab j-notify-example j-bell-example">
+    <div class="j-notify-tools">
       <JIconButton size="lg" label="Read one notification" :disabled="!count" @click="read">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M2 8h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />

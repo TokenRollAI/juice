@@ -34,6 +34,13 @@ try {
     // nonempty bounding box. Check painted rows in both directions.
     async function checkFolder(name, count) {
       await active.getByRole('group', { name: name + ' messages' }).waitFor();
+      const sidebar = active.getByRole('navigation', { name: 'Mailboxes' });
+      if (await sidebar.count()) {
+        const current = sidebar.locator('[aria-current="page"]');
+        assert.equal(await current.count(), 1, 'Only one folder or label should be active');
+        assert.equal(await current.locator('.j-sidebar-item-label').innerText(), name);
+        assert.ok(await current.locator('.j-sidebar-item-indicator').isVisible());
+      }
       await page.waitForFunction(expected => {
         const rows = document.querySelectorAll('#mail [role="tabpanel"]:not([hidden]) .mail-entry:not([inert])');
         return rows.length === expected && [...rows].every(el =>
@@ -80,17 +87,60 @@ try {
     }
     await selected(mobile ? 'Mobile' : 'Web').waitFor();
     await checkFolder('Inbox', 8);
+    const pill = demo.locator('.mail-tabs .j-morph-pill');
+    const accent = await pill.evaluate(el => {
+      const mark = getComputedStyle(el, '::after');
+      return {
+        ink: mark.backgroundColor,
+        face: getComputedStyle(el).backgroundColor,
+        visible: mark.content !== 'none' && parseFloat(mark.height) >= 2 && parseFloat(mark.width) > 0,
+      };
+    });
+    assert.ok(accent.visible && accent.ink !== 'rgba(0, 0, 0, 0)' && accent.ink !== accent.face,
+      'The active device needs a distinct accent mark on its neutral face');
+    assert.doesNotMatch(await pill.evaluate(el => getComputedStyle(el).boxShadow), /inset/,
+      'The moving face must keep a single exterior shadow');
+    async function checkStar(minTarget) {
+      await button('Star message').click();
+      await page.mouse.move(0, 0);
+      // A quick click can finish before the minimum visual press. Wait for
+      // release before collecting the animations that return the icon to rest.
+      const released = button('Remove star').and(active.locator('.mail-star:not([data-juice-press])'));
+      const star = await released.evaluate(async el => {
+        await Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished));
+        const icon = el.querySelector('svg');
+        return {
+          target: Math.min(el.offsetWidth, el.offsetHeight),
+          glyph: icon.getBoundingClientRect().width,
+          fill: getComputedStyle(icon).fill,
+          background: getComputedStyle(el).backgroundColor,
+        };
+      });
+      assert.ok(star.target >= minTarget && Math.abs(star.glyph - 16) < 0.5, JSON.stringify(star));
+      assert.equal(star.fill, accent.ink);
+      assert.equal(star.background, 'rgba(0, 0, 0, 0)', 'Only the star should stay filled');
+    }
 
     if (!mobile) {
       const folders = active.getByRole('navigation', { name: 'Mailboxes' });
+      const folder = folders.locator('[aria-current="page"]');
+      assert.equal(await folder.locator('.j-sidebar-item-indicator').evaluate(el => getComputedStyle(el).backgroundColor), accent.ink);
+      assert.notEqual(await folder.evaluate(el => getComputedStyle(el).backgroundColor), accent.ink);
       for (let i = 0; i < 2; i++) {
         await folders.getByRole('button', { name: 'Archive', exact: true }).click();
         await checkFolder('Archive', 1);
         await folders.getByRole('button', { name: /^Inbox/ }).click();
         await checkFolder('Inbox', 8);
       }
+      // Labels and folders share a single selection, including for keyboard users.
+      const label = folders.getByRole('button', { name: 'Travel' });
+      await label.press('Enter');
+      assert.equal(await label.getAttribute('aria-current'), 'page');
+      assert.equal(await folders.locator('[aria-current]').count(), 1);
+      await folders.getByRole('button', { name: /^Inbox/ }).press('Enter');
+      await checkFolder('Inbox', 8);
       await checkSearch(36);
-      await button('Star message').click();
+      await checkStar(36);
       await selected('Web').press('ArrowRight');
       await selected('Mobile').waitFor();
       assert.match(await row.getAttribute('aria-label'), /Starred/);
@@ -102,11 +152,14 @@ try {
       const pane = document.querySelector('#mail [role="tabpanel"]:not([hidden]) .mail-pane:not([inert])');
       return pane && pane.offsetHeight > 0 && Number(getComputedStyle(pane).opacity) > 0.99;
     });
+    if (mobile) await checkStar(44);
     await button('Back to list').click();
     await button(/^Mailboxes/).click();
+    assert.equal(await page.getByRole('menuitem', { name: /^Inbox/ }).getAttribute('aria-current'), 'page');
     await page.getByRole('menuitem', { name: /^Archive/ }).click();
     await checkFolder('Archive', 1);
     await button(/^Mailboxes/).click();
+    assert.equal(await page.getByRole('menuitem', { name: /^Archive/ }).getAttribute('aria-current'), 'page');
     await page.getByRole('menuitem', { name: /^Inbox/ }).click();
     await checkFolder('Inbox', 8);
     // Keep the last message reachable through two overlapping transitions.

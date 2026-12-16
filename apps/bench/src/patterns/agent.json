@@ -1,7 +1,7 @@
 {
   "title": "Agent run",
   "summary": "Inspect the sources behind a release note, retry one missing link and edit a draft. Apply it locally or restore the original. Nothing is published.",
-  "components": ["AgentRun", "RunTimeline", "RunCheckpoint", "Button"],
+  "components": ["AgentRun", "RunTimeline", "RunCheckpoint", "Button", "Textarea"],
   "actions": [
     {
       "label": "Inspect changes",

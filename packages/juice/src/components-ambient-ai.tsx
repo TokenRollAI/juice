@@ -45,7 +45,7 @@ export function Beam({ active = true, paint = 'signal', thickness = 1.5, duratio
   const motionEnabled = useJuiceMotionEnabled();
   return (
     <span aria-hidden="true" className={clsx('j-amb-beam', className)} data-active={active} data-amb-paint={paint}
-      style={{ animationName: motionEnabled && active ? undefined : 'none', transition: motionEnabled ? undefined : 'none',
+      style={{ animationName: motionEnabled ? undefined : 'none', transition: motionEnabled ? undefined : 'none',
         padding: dimension(thickness, 1.5), animationDuration: `${Math.max(1, dimension(durationMs, 2500))}ms` }} />
   );
 }
@@ -161,7 +161,7 @@ export function WorkingArc({ active = true, size = 32, strokeWidth = 1.5, classN
   const extent = radius * 2 + stroke;
   return <svg aria-hidden="true" focusable="false" className={clsx('j-amb-arc', className)} data-active={active} style={{ transition: motionEnabled ? undefined : 'none' }}
     width={extent} height={extent} viewBox={`0 0 ${extent} ${extent}`} fill="none" stroke="currentColor">
-    <g className="j-amb-arc-rotor" style={{ animationName: motionEnabled && active ? undefined : 'none' }}><g transform={`translate(${extent / 2} ${extent / 2}) scale(${radius})`}>
+    <g className="j-amb-arc-rotor" style={{ animationName: motionEnabled ? undefined : 'none' }}><g transform={`translate(${extent / 2} ${extent / 2}) scale(${radius})`}>
       {arcSegments.map((d, i) => <path key={i} d={d} strokeWidth={stroke / radius} strokeLinecap="round" opacity={i / 27} />)}
     </g></g>
   </svg>;
@@ -236,7 +236,7 @@ function Scrubber({ label, value, max, readout, onChange }: {
 
 function Panel({ id, className, label, preview, children }: BlockProps & { label: string; preview: ReactNode; children: ReactNode }) {
   const motionEnabled = useJuiceMotionEnabled();
-  return <section id={id} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-amb-panel', className)}>
+  return <section id={id} {...pressEvents} data-animate={motionEnabled ? undefined : 'off'} aria-label={label} className={clsx('j-slab', 'j-task-card', 'j-amb-panel', className)}>
     <div className="j-amb-stage">{preview}</div>
     <div className="j-amb-controls">{children}</div>
   </section>;
@@ -256,7 +256,9 @@ export function BeamCard({ id = 'beam-card', className, ...props }: BeamCardProp
   useJuiceAgentNode(id, 'BeamCard', { active, paint, shape }, { setActive, toggleActive: () => setActive(!active), setPaint, setShape });
   return <Panel id={id} className={className} label="Beam" preview={
     <jm.adapter.div className="j-amb-beam-host" data-shape={shape} layout={jm.active}
-      transition={jm.spring('fluid')} style={{ borderRadius: shape === 'pill' ? 999 : shape === 'input' ? 'var(--juice-r-inner-card)' : 'var(--juice-r-outer)' }}>
+      transition={jm.spring('fluid')} style={{ borderRadius: shape === 'pill' ? 999 : shape === 'input'
+        ? 'calc(var(--juice-r-inner-card) * var(--juice-corner-scale))'
+        : 'calc(var(--juice-r-outer) * var(--juice-corner-scale))' }}>
       {shape === 'card' && <><FileText aria-hidden="true" size={22} strokeWidth={1.5} /><div><strong>Session notes</strong><small>Transcript attached</small></div></>}
       {shape === 'input' && <><Search aria-hidden="true" size={15} /><input aria-label="Search transcript" placeholder="Search transcript…"
         value={query} onChange={event => setQuery(event.currentTarget.value)} /></>}
@@ -314,7 +316,7 @@ export function VoiceGlowCard({ id = 'voice-glow', className, ...props }: VoiceG
   return <Panel id={id} className={className} label="Voice glow" preview={
     <div className="j-amb-dictation">
       <VoiceGlow state={state} level={level} paint={paint} />
-      <span className="j-amb-field-status"><Mic aria-hidden="true" size={14} />{glowLabels[state]}</span>
+      <span className="j-amb-field-status" role="status"><Mic aria-hidden="true" size={14} />{glowLabels[state]}</span>
       <textarea aria-label="Dictation draft" spellCheck={false} rows={2} defaultValue="Leave a little room before the next take." />
     </div>
   }>

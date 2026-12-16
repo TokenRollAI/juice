@@ -1,4 +1,17 @@
 import { Component, type ReactNode } from 'react';
+import { Button, EmptyState } from '@tokenroll/juice';
+
+export function LoadError({ title = 'Couldn’t load this view' }: { title?: string }) {
+  return (
+    <EmptyState
+      variant="inline"
+      role="alert"
+      title={title}
+      description="Check your connection and try again."
+      actions={<Button variant="secondary" onClick={() => location.reload()}>Reload page</Button>}
+    />
+  );
+}
 
 export class Boundary extends Component<{ children: ReactNode }> {
   state = { failed: false };
@@ -6,14 +19,6 @@ export class Boundary extends Component<{ children: ReactNode }> {
     return { failed: true };
   }
   render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <div className="site-loading" role="alert">
-        <p>Couldn’t load this view. Check your connection and try again.</p>
-        <button type="button" className="secondary" onClick={() => location.reload()}>
-          Reload page
-        </button>
-      </div>
-    );
+    return this.state.failed ? <LoadError /> : this.props.children;
   }
 }

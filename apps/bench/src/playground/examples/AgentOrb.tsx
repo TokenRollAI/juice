@@ -8,7 +8,8 @@ export function AgentOrb({ spring }: { spring: JuiceSpring }) {
   const [complete, set] = useState(false);
   return (
     <JuiceSpringButton
-      unstyled
+      variant="secondary"
+      size="lg"
       className="s-orb"
       aria-label={complete ? 'Complete, restart agent' : 'Thinking, finish agent'}
       aria-pressed={complete}

@@ -19,7 +19,7 @@ useJuiceAgentNode('input-fields', 'InputFields', () => ({
 </script>
 
 <template>
-    <div class="j-slab j-fnd-card"><JTextField id="address" v-model="address" label="Workspace address"
+    <div class="j-slab j-task-card"><JTextField id="address" v-model="address" label="Workspace address"
       hint="Use lowercase letters and hyphens." clearable
       :error="/^[a-z]+(-[a-z]+)*$/.test(address) ? '' : 'Enter a valid address.'" /></div>
 </template>

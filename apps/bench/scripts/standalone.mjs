@@ -46,7 +46,7 @@ function linkDownloads(files) {
   });
 }
 const files = Object.fromEntries(
-  ['patterns.json', 'components.json', 'llms.txt'].map((name) => ['/' + name, asset(name)]),
+  ['patterns.json', 'components.json', 'tokens.json', 'llms.txt'].map((name) => ['/' + name, asset(name)]),
 );
 const licenses = ['Inter', 'JetBrainsMono']
   .map((name) => readFileSync(new URL('packages/juice/assets/fonts/' + name + '-LICENSE.txt', root), 'utf8'))

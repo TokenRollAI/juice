@@ -73,16 +73,18 @@
     background-color var(--juice-fade);
 }
 .patterns-layout > nav [aria-current='page'] {
-  background: var(--well);
-  color: var(--ink);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
   font-weight: 620;
 }
 .patterns-layout > nav [aria-current='page']::before {
+  background: currentColor;
   opacity: 1;
   transform: none;
 }
-.patterns-layout > nav [aria-current='page'] svg {
-  color: var(--juice-signal-ink);
+.patterns-layout > nav [aria-current='page']:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 .pattern-title {
   grid-area: title;
@@ -121,12 +123,12 @@
   touch-action: manipulation;
 }
 .pattern-menu .j-menu-item[aria-current] {
-  color: var(--fill-on);
-  background-color: var(--juice-w6);
+  color: var(--juice-on-control-active);
+  background-color: var(--juice-control-active);
   font-weight: 620;
 }
 .pattern-menu .j-menu-item[aria-current] svg {
-  color: var(--juice-signal-ink);
+  color: inherit;
 }
 .pattern-menu .j-menu-item[aria-current] svg:last-child {
   margin-inline-start: auto;
@@ -286,28 +288,22 @@
   flex: 1;
   min-width: 0;
 }
-.walkthrough-count {
-  display: flex;
+.walkthrough-progress.j-field {
+  --juice-progress-height: 5px;
+  --juice-progress-gap: 3px;
+  display: grid;
+  grid-template-columns: auto minmax(2.5rem, 6rem);
   align-items: center;
+  justify-content: start;
   gap: 10px;
   margin-bottom: 5px;
+}
+.walkthrough-progress .j-field-label-row { gap: 5px; padding: 0; }
+.walkthrough-progress .j-field-label-row > span {
+  color: var(--ink);
   font: var(--juice-type-label);
+  font-weight: 640;
   font-variant-numeric: tabular-nums;
-}
-.walkthrough-progress {
-  display: flex;
-  gap: 3px;
-  width: 96px;
-}
-.walkthrough-progress span {
-  flex: 1;
-  height: 4px;
-  background: var(--site-hairline-strong);
-  border-radius: 2px;
-  transition: var(--juice-paint);
-}
-.walkthrough-progress span[data-complete='true'] {
-  background: var(--accent);
 }
 .walkthrough-message p {
   color: var(--site-copy);
@@ -317,10 +313,6 @@
 }
 .walkthrough-message p[data-error='true'] {
   color: var(--juice-danger-ink);
-}
-.walkthrough-message strong {
-  color: var(--ink);
-  font-weight: 640;
 }
 .walkthrough-done {
   width: var(--juice-control-height);
@@ -665,8 +657,8 @@
   transition: var(--juice-paint);
 }
 .pattern-example .site-code-line[data-selected] {
-  border-color: var(--accent);
-  background: var(--site-subtle);
+  border-color: var(--juice-control-active);
+  background: color-mix(in oklab, var(--juice-control-active) 8%, var(--site-elevated));
 }
 .site-comp-code-pre[data-wrapped] .site-code-lines {
   min-width: 0;

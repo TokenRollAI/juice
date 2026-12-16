@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Check, Copy, X } from 'lucide-react';
-import { Button, IconButton } from '@tokenroll/juice';
+import { Button, IconButton, Textarea } from '@tokenroll/juice';
 import './feedback.css';
 
 function useClipboard(text: string, onDenied?: () => void, onCopied?: () => void) {
@@ -8,7 +8,7 @@ function useClipboard(text: string, onDenied?: () => void, onCopied?: () => void
   const generation = useRef(0);
   const pending = useRef(false);
   const timer = useRef<number>(undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setStatus('idle');
     return () => {
       generation.current++;
@@ -47,11 +47,15 @@ export function CopyAction({
   onDenied,
   onCopied,
   successLabel = 'Copied',
+  failureLabel,
+  disabled,
   buttonRef,
 }: {
   text: string;
   label?: string;
   successLabel?: string;
+  failureLabel?: string;
+  disabled?: boolean;
   name?: string;
   className?: string;
   onDenied?: () => void;
@@ -65,17 +69,23 @@ export function CopyAction({
   const feedback = {
     idle: action,
     copying: `${action}, copying`,
-    copied: `${action}, copied`,
-    failed: `${action}, copy failed`,
+    copied: `${action}, ${successLabel.toLowerCase()}`,
+    failed: `${action}, ${failureLabel?.toLowerCase() ?? 'copy failed'}`,
   };
   return (
     <Button
       ref={buttonRef}
       type="button"
+      size={compact ? 'sm' : 'md'}
       variant={compact ? 'ghost' : className === 'secondary' ? 'secondary' : 'primary'}
       className={`copy-action ${className}`}
       data-state={status}
-      onClick={copy}
+      disabled={disabled}
+      onClick={(event) => {
+        // WebKit doesn't focus a tapped button. A fallback sheet needs its opener.
+        event.currentTarget.focus({ preventScroll: true });
+        void copy();
+      }}
       aria-label={feedback[status]}
       aria-live="polite"
       loading={status === 'copying'}
@@ -91,7 +101,7 @@ export function CopyAction({
       <span className="copy-caption" aria-hidden="true">
         <span data-visible={current === 'idle'}>{label}</span>
         <span data-visible={current === 'copied'}>{successLabel}</span>
-        <span data-visible={current === 'failed'}>{compact ? 'Failed' : 'Copy failed'}</span>
+        <span data-visible={current === 'failed'}>{failureLabel ?? (compact ? 'Failed' : 'Copy failed')}</span>
       </span>
     </Button>
   );
@@ -100,10 +110,11 @@ export function CopyAction({
 // The manual field contains the exact payload, without line numbers or markup.
 // Keep it next to the source even when clipboard access is blocked in an embed.
 export function useCopyField(text: string, name?: string, className = 'site-copy-btn') {
+  const hintId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [manual, show] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     show(false);
   }, [text]);
 
@@ -133,7 +144,7 @@ export function useCopyField(text: string, name?: string, className = 'site-copy
       <div
         className="site-manual-copy enter"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
             event.preventDefault();
             event.stopPropagation();
             close();
@@ -141,15 +152,17 @@ export function useCopyField(text: string, name?: string, className = 'site-copy
         }}
       >
         <div>
-          <span>Clipboard unavailable. Copy the selected text.</span>
+          <span id={hintId}>Clipboard unavailable. Copy the selected text.</span>
           <IconButton label={name ? 'Close manual copy' : 'Close prompt'} variant="ghost" onClick={close}>
             <X size={15} />
           </IconButton>
         </div>
-        <textarea
+        <Textarea
           aria-label={name ? name + ' manually' : 'Complete AI prompt'}
+          aria-describedby={hintId}
           ref={field}
           value={text}
+          rows={text.includes('\n') ? 6 : 2}
           readOnly
           autoFocus
           onFocus={(event) => event.currentTarget.select()}

@@ -51,10 +51,11 @@ export function ToastStack(props: ToastStackProps = {}) {
       role="region" aria-label={labels.region} tabIndex={-1} data-expanded={open}
       data-animate={motionEnabled ? undefined : 'off'} data-depth={open ? 0 : Math.max(0, Math.min(2, count - 1))}
       onKeyDown={event => {
+        if (event.repeat && event.key === 'Enter') event.preventDefault();
         if (open && event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          root.current?.querySelector<HTMLButtonElement>('[data-expand]')?.focus();
+          root.current?.querySelector<HTMLButtonElement>('[data-expand]')?.focus({ preventScroll: true });
           queue.setExpanded(false);
         }
       }}>
@@ -89,13 +90,15 @@ export function ToastStack(props: ToastStackProps = {}) {
                     swipe.current = swipeToast(event.currentTarget, event.nativeEvent, () => queue.remove(item, 'swipe'));
                   }}>
                   <span className="j-toasts-symbol" aria-hidden="true"><ToastSymbol tone={tone} /></span>
-                  <div className="j-toasts-body">
-                    <strong>{item.title}</strong>
-                    {item.detail && <span>{item.detail}</span>}
-                    {error && <span role="alert">{item.errorMessage ?? labels.failure}</span>}
+                  <div className="j-toasts-content">
+                    <div className="j-toasts-body">
+                      <strong>{item.title}</strong>
+                      {item.detail && <span>{item.detail}</span>}
+                      {error && <span role="alert" aria-hidden={pending || undefined}>{item.errorMessage ?? labels.failure}</span>}
+                    </div>
+                    {action && <Button variant="secondary" data-action="" loading={pending} aria-description={item.title}
+                      onClick={() => queue.act(item)}>{error ? labels.retry : item.action}</Button>}
                   </div>
-                  {action && <Button variant="secondary" data-action="" loading={pending} aria-description={item.title}
-                    onClick={() => queue.act(item)}>{error ? labels.retry : item.action}</Button>}
                   <IconButton label={labels.dismiss + ' ' + item.title} data-close="" variant="ghost"
                     aria-disabled={pending || undefined} onClick={() => queue.remove(item, 'dismiss')}>
                     <X size={15} aria-hidden="true" />

@@ -35,6 +35,7 @@ import {
   BackgroundTaskMenu,
   Badge,
   BreadcrumbDropdownBar,
+  Button,
   ButtonKit,
   CalendarRangePicker,
   Carousel,
@@ -165,6 +166,7 @@ export const views = {
   BackgroundTaskMenu,
   BeamCard,
   BreadcrumbDropdownBar,
+  Button,
   ButtonKit,
   CalendarRangePicker,
   Carousel,
@@ -267,13 +269,20 @@ export default function BlockView({ block }: { block: BlockSpec }) {
 }
 
 function PeriodExample({ id }: { id: string }) {
+  const reads = { day: 1820, week: 12806, month: 51482 };
+  const [period, setPeriod] = useState<keyof typeof reads>('day');
   return (
-    <div className="j-slab" style={{ padding: 24, display: 'grid', placeItems: 'center' }}>
-      <SegmentedControl
+    <div className="j-slab j-task-card j-period-example">
+      <div className="j-kit-heading">
+        <strong>Article reads</strong>
+        <span role="status"><RollingNumber value={reads[period]} /></span>
+      </div>
+      <SegmentedControl<keyof typeof reads>
         id={id}
         role="group"
         aria-label="Time period"
-        defaultValue="day"
+        value={period}
+        onChange={setPeriod}
         spring="bouncy"
         options={[
           { value: 'day', label: 'Day' },
@@ -287,35 +296,30 @@ function PeriodExample({ id }: { id: string }) {
 
 function OdometerPlayground({ id }: { id: string }) {
   const [val, setVal] = useState(148920);
+  const growth = (val / 119328 - 1) * 100;
   function adjust(delta: unknown) {
     if (typeof delta !== 'number' || !Number.isSafeInteger(delta)) return false;
     setVal((value) => Math.max(0, Math.min(value + delta, Number.MAX_SAFE_INTEGER)));
   }
   useJuiceAgentNode(id, 'RollingNumber', { value: val }, { adjust, reset: () => setVal(148920) });
   return (
-    <div className="j-slab j-fnd-card" style={{ padding: 14, gap: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 12, color: 'var(--juice-mute)' }}>Annual Recurring Revenue</span>
-        <Badge tone="ok">+24.8% YoY</Badge>
+    <div className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Recurring revenue</strong>
+        <Badge tone={growth < 0 ? 'warn' : 'ok'}>{growth > 0 ? '+' : ''}{growth.toFixed(1)}% YoY</Badge>
       </div>
-      <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-0.03em' }}>
+      <div className="j-revenue" role="status">
         <RollingNumber value={val} prefix="$" />
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div className="j-revenue-actions">
         {[
           { label: '-$1,250', delta: -1250 },
           { label: '+$4,800', delta: 4800 },
           { label: '+$25,000', delta: 25000 },
         ].map((btn) => (
-          <button
-            key={btn.label}
-            type="button"
-            className="j-chip"
-            style={{ flex: 1, justifyContent: 'center' }}
-            onClick={() => adjust(btn.delta)}
-          >
+          <Button key={btn.label} size="sm" variant="secondary" onClick={() => adjust(btn.delta)}>
             {btn.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

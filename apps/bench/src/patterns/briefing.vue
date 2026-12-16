@@ -7,6 +7,7 @@ import {
   JMetricCard,
   JQuickActions,
   JStreamingText,
+  JTextarea,
   useJuiceAgentNode,
 } from '@tokenroll/juice-vue';
 import {
@@ -32,7 +33,7 @@ onBeforeUnmount(() => {
 const view = computed(() => describeBrief(state.value));
 const panel = ref<HTMLElement>();
 const recap = ref<HTMLElement>();
-const manual = ref<HTMLTextAreaElement>();
+const manual = ref<InstanceType<typeof JTextarea>>();
 useJuiceAgentNode('pattern-briefing', 'WeeklyBriefing', () => model.snapshot(state.value), actions);
 
 watch(
@@ -43,9 +44,6 @@ watch(
     }
   },
 );
-watch(manual, (node) => {
-  if (node && document.activeElement?.matches('body, .j-actions-trigger')) node.focus();
-});
 
 function reminderAction(action: () => void) {
   const previous = document.activeElement;
@@ -57,9 +55,15 @@ function reminderAction(action: () => void) {
     panel.value?.querySelector<HTMLElement>(target + ', .j-brief-primary')?.focus();
   });
 }
-function choose(id: string) {
-  if (id === 'remind') reminderAction(actions.editReminder);
-  else void model.choose(id);
+async function choose(id: string) {
+  if (id === 'remind') return reminderAction(actions.editReminder);
+  const trigger = document.activeElement;
+  await model.choose(id);
+  // An unavailable clipboard can fail twice without remounting the field.
+  if (id === 'copy') {
+    await nextTick();
+    if (document.activeElement === trigger) manual.value?.focus();
+  }
 }
 function play() {
   if (view.value.done) actions.replay();
@@ -130,22 +134,25 @@ function reminderKey(event: KeyboardEvent) {
       </div>
       <div :key="state.topic" class="j-brief-message">
         <span aria-hidden="true">{{ view.report.message }}</span>
-        <textarea
+        <JTextarea
           v-if="state.clipboard === 'manual'"
           ref="manual"
           aria-label="Copy recap manually"
-          :value="view.report.message"
+          aria-describedby="recap-copy-status"
+          :model-value="view.report.message"
+          :rows="3"
           readonly
-          @focus="($event.currentTarget as HTMLTextAreaElement).select()"
+          @focus="manual?.select()"
+          @keyup.tab="manual?.select()"
         />
         <JStreamingText v-else :text="view.text" :status="state.phase" />
       </div>
       <div class="j-brief-foot">
-        <span role="status">{{
+        <span id="recap-copy-status" role="status">{{
           state.clipboard === 'copied'
             ? 'Recap copied'
             : state.clipboard === 'manual'
-              ? 'Select the text to copy it.'
+              ? 'Copy failed. Use your device’s Copy command.'
               : view.report.baseline
         }}</span>
         <JButton

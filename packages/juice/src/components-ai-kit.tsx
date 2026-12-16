@@ -674,6 +674,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
 
     return (
       <button
+        {...pressEvents}
         {...rest}
         ref={ref}
         type={type}
@@ -681,7 +682,7 @@ export const ChainOfThoughtTrigger = forwardRef<HTMLButtonElement, ChainOfThough
         aria-controls={collapsible && ctx ? ctx.contentId : undefined}
         data-collapsible={collapsible ? 'true' : 'false'}
         data-state={isOpen ? 'open' : 'closed'}
-        className={clsx('j-cot-trigger', className)}
+        className={clsx('j-cot-trigger', collapsible && 'j-press-row', className)}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented && collapsible && ctx) {
@@ -818,8 +819,9 @@ export const ToolCallCard = forwardRef<HTMLDivElement, ToolCallCardProps>(functi
       <div className="j-tool-card-head">
         {hasBody ? (
           <button
+            {...pressEvents}
             type="button"
-            className="j-tool-card-trigger"
+            className="j-tool-card-trigger j-press-row"
             aria-expanded={expanded}
             aria-controls={bodyId}
             onClick={() => {
@@ -940,8 +942,9 @@ export const ThinkingBar = forwardRef<HTMLDivElement, ThinkingBarProps>(function
     >
       {onExpand ? (
         <button
+          {...pressEvents}
           type="button"
-          className="j-thinking-bar-main j-thinking-bar-expand"
+          className="j-thinking-bar-main j-thinking-bar-expand j-press-row"
           onClick={() => {
             playSound('tap');
             onExpand();
@@ -955,6 +958,7 @@ export const ThinkingBar = forwardRef<HTMLDivElement, ThinkingBarProps>(function
 
       {onStop && (
         <button
+          {...pressEvents}
           type="button"
           className="j-thinking-bar-stop"
           aria-label={stopLabel}

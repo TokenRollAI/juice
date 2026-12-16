@@ -3,6 +3,7 @@ import {
 } from 'vue';
 import { JButton, JIconButton } from './forms.ts';
 import { pressEvents, useJuiceAgentNode, useJuiceMotion, useModel } from './runtime.ts';
+import { JRollingNumber } from './primitives.ts';
 import { trends } from './internal/core.ts';
 
 const { isReading, formatReading, difference, inBounds, validRange, orderedRange, sameRange, rangeText, chartScale, hasPart, tickLayout } = trends;
@@ -71,8 +72,9 @@ export const JMetricCard = defineComponent({
       const content = h('span', { class: 'j-workspace-metric-body', 'aria-hidden': true }, [
         h('span', { class: 'j-workspace-metric-label' }, label), ' ',
         h('span', { class: 'j-workspace-metric-line' }, [
-          h('strong', { class: 'j-workspace-value' }, amount),
-          trend && trend.length > 0 && h('span', { class: 'j-workspace-spark' },
+          h('strong', { class: 'j-workspace-value' }, isReading(value)
+            ? [h(JRollingNumber, { value, motion: 'step', format: formatValue })] : amount),
+          trend && trend.length > 0 && h('span', { class: 'j-workspace-spark', style: { '--j-points': trend.length } },
             trend.map((n, index) => h('span', { key: index }, [
               isReading(n) && h('i', { style: {
                 bottom: (Math.min(0, n) - low) / span * 100 + '%',
