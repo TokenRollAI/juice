@@ -1,15 +1,6 @@
-import type { Accent } from '../palette.ts';
+import { printInks, type Accent } from '../palette.ts';
 
-// The poster has its own inks. The control beneath it keeps the product palette.
-const inks = {
-  juice: ['#ff6321', '#ce3412', '#ff9b48'],
-  cobalt: ['#416bff', '#20249c', '#86b5ff'],
-  lime: ['#75ce43', '#14572a', '#bde457'],
-  berry: ['#ff4275', '#ae1545', '#ff9c91'],
-} as const;
-const black = '#171919';
-const paper = '#fff9e8';
-const blue = '#25bac5';
+const { black, paper, blue, fruit: inks } = printInks;
 const turn = Math.PI * 2;
 type Brush = CanvasRenderingContext2D;
 

@@ -172,7 +172,7 @@ function Shell() {
       </Link>
       <AppShell.Header className="mast">
         <div className="page row">
-          <AppHeader.Brand asChild className="logo" icon={<JuiceMark />} title="Juice UI">
+          <AppHeader.Brand asChild className="logo" icon={<JuiceMark accent={accent} />} title="Juice UI">
             <Link variant="quiet" aria-label="Juice UI home" href="#/" />
           </AppHeader.Brand>
           <nav aria-label="Main navigation">

@@ -23,18 +23,28 @@
 .mast .page { min-height: 84px; }
 .logo {
   flex: none;
-  gap: 9px;
+  min-height: 44px;
+  gap: 8px;
   font-size: 1.5rem;
-  font-weight: 740;
+  font-weight: 760;
   line-height: 1.2;
-  letter-spacing: -.065em;
+  letter-spacing: -.06em;
 }
 .logo svg {
-  color: var(--accent);
-  transition: rotate .6s var(--juice-pop), color var(--juice-fade);
+  transition: scale var(--juice-rebound), fill var(--juice-fade);
 }
-@media (hover: hover) {
-  .logo:hover svg { rotate: 90deg; }
+.logo svg [fill], .logo svg [stroke] { transition: fill var(--juice-fade), stroke var(--juice-fade); }
+.logo .logo-leaf {
+  transform-origin: 1px -3.8px;
+  transition: transform var(--juice-rebound);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .logo:not([data-animate="off"]):hover .logo-leaf { transform: rotate(-9deg); }
+}
+/* Firefox can keep :active after cancelling a native link drag. */
+.logo[data-juice-press] svg {
+  scale: var(--juice-press-scale);
+  transition: scale var(--juice-press), fill var(--juice-fade);
 }
 .mast nav {
   margin-inline-start: clamp(1.5rem, 4vw, 4rem);
@@ -246,7 +256,7 @@
   .mast .page { min-height: var(--nav-h); }
   [data-section="library"] .mast .page { width: calc(100% - 36px); }
   .logo { font-size: 1.3125rem; gap: 7px; }
-  .logo svg { width: 29px; height: 29px; }
+  .logo svg { width: 36px; height: 36px; }
   .mast nav, .tools .github { display: none; }
   .tools .compact { display: inline-flex; }
   .mast .tools :is(.j-btn, .search) { width: 44px; height: 44px; }
@@ -290,7 +300,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .site-shell * { transition: none !important; animation: none !important; }
-  .site-shell .logo:hover svg { rotate: 0; }
 }
 
 .bar .browse {
