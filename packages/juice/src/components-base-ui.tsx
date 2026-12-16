@@ -48,14 +48,17 @@ import {
   SegmentedControl,
 } from './components.tsx';
 
+import { Button } from './button.tsx';
 import { JuicePortal } from './components-composable.tsx';
 import { floatingEntrance, floatingRest, placeFloating } from './components-portal-floating.tsx';
 import { inertValue } from './react-compat.ts';
+import { progressReading, syncProgress, type ProgressStatus } from './feedback.ts';
 import { juiceTiming } from './motion-tokens.ts';
 import { pressEvents } from './press.ts';
+import { createStepScale, numberFieldReading } from './track.ts';
 
 // ---------------------------------------------------------------------------
-// Shared Layout Helpers (320px Concentric Slab Geometry: 20px -> 14px -> 10px)
+// Shared layout helpers
 // ---------------------------------------------------------------------------
 
 const rowStyle: CSSProperties = {
@@ -70,22 +73,6 @@ const betweenStyle: CSSProperties = {
   justifyContent: 'space-between',
   gap: 8,
 };
-
-const surfaceStyle: CSSProperties = {
-  borderRadius: 'var(--juice-r-inner-card)',
-  background: 'var(--juice-w6)',
-  padding: '9px 10px',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 7,
-};
-
-function clampSnap(raw: number, min: number, max: number, step: number, decimals = 4): number {
-  if (!Number.isFinite(raw)) return min;
-  const bounded = Math.min(max, Math.max(min, raw));
-  const snapped = Math.round((bounded - min) / step) * step + min;
-  return Number(Math.min(max, Math.max(min, snapped)).toFixed(decimals));
-}
 
 // ---------------------------------------------------------------------------
 // 0. Base UI Compound Primitives: Form, Fieldset, Field, Meter, Progress,
@@ -504,12 +491,14 @@ export function Meter({
   max = 100,
   label,
   valueLabel,
+  variant = 'bar',
 }: {
   value: number;
   min?: number;
   max?: number;
   label: string;
   valueLabel?: string;
+  variant?: 'bar' | 'dial';
 }) {
   const labelId = useId();
   const { low, high, bounded, percent: pct } = rangeMetrics(value, min, max);
@@ -521,6 +510,24 @@ export function Meter({
         ? 'var(--juice-warn)'
         : 'var(--juice-ok)';
   const displayValue = valueLabel ?? `${Math.round(pct)}%`;
+  const readout = valueLabel ?? <RollingNumber value={Math.round(pct)} motion="step" suffix="%" />;
+
+  if (variant === 'dial') {
+    return (
+      <div className="j-meter-dial" role="meter" aria-label={label} aria-valuemin={low}
+        aria-valuemax={high} aria-valuenow={bounded} aria-valuetext={displayValue} data-status={tone}
+        style={{ '--meter-color': fillColor } as CSSProperties}>
+        <svg viewBox="0 0 144 88" aria-hidden="true" fill="none" strokeWidth="4" strokeLinecap="round">
+          {Array.from({ length: 32 }, (_, index) => (
+            <path key={index} d="M72 4v15" transform={`rotate(${(index / 31 - .5) * 200} 72 72)`}
+              style={{ '--tick-index': index } as CSSProperties}
+              data-lit={index < Math.round(pct * .32) || undefined} />
+          ))}
+        </svg>
+        <span aria-hidden="true">{readout}</span>
+      </div>
+    );
+  }
 
   return (
     <div className="j-field" data-status={tone}>
@@ -529,7 +536,7 @@ export function Meter({
           {label}
         </span>
         <span style={{ font: 'var(--juice-type-item)', fontVariantNumeric: 'tabular-nums', color: 'var(--fill-on)' }}>
-          {displayValue}
+          {readout}
         </span>
       </div>
       <div
@@ -556,6 +563,7 @@ export function Progress({
   label,
   valueLabel,
   compact = false,
+  status,
   indeterminateLabel = 'In progress',
   'aria-label': ariaLabel,
   'aria-labelledby': labelledBy,
@@ -567,6 +575,7 @@ export function Progress({
   max?: number;
   label?: string;
   compact?: boolean;
+  status?: ProgressStatus;
   indeterminateLabel?: string;
   'aria-label'?: string;
   'aria-labelledby'?: string;
@@ -575,52 +584,46 @@ export function Progress({
   valueLabel?: string;
 } & ({ label: string } | { 'aria-label': string } | { 'aria-labelledby': string } | { compact: true })) {
   const labelId = useId();
-  const indeterminate = value === null || !Number.isFinite(value);
   const motionEnabled = useJuiceMotionEnabled();
-  const { low, high, bounded, percent: pct } = rangeMetrics(value, min, max);
-  const complete = !indeterminate && bounded >= high;
-  const displayValue = indeterminate ? indeterminateLabel : (valueLabel ?? `${Math.round(pct)}%`);
-  const visibleLabel = !compact && label && !ariaLabel ? labelId : undefined;
-  const compactLabel = compact && !labelledBy ? label ?? 'Progress' : undefined;
-
+  const reading = progressReading({ value, min, max, status, valueLabel, indeterminateLabel });
+  const fillRef = useRef<HTMLDivElement>(null);
+  useIsomorphicLayoutEffect(() => syncProgress(fillRef.current, reading.percent), [reading.percent]);
+  const animatedValue = reading.rounded !== null && valueLabel === undefined &&
+    (reading.state === 'active' || reading.state === 'complete');
   const track = (
     <div
       role="progressbar"
-      aria-labelledby={labelledBy ?? visibleLabel}
-      aria-label={ariaLabel ?? compactLabel}
-      aria-valuemin={low}
-      aria-valuemax={high}
-      aria-valuenow={indeterminate ? undefined : bounded}
-      aria-valuetext={displayValue}
-      data-indeterminate={indeterminate ? 'true' : undefined}
-      data-complete={complete ? 'true' : undefined}
-      className={clsx('j-slider-rail', compact && className)}
-      style={{ height: 7, ...(compact && style) }}
+      aria-labelledby={labelledBy ?? (!compact && label && !ariaLabel ? labelId : undefined)}
+      aria-label={ariaLabel ?? (compact && !labelledBy ? label ?? 'Progress' : undefined)}
+      {...reading.attributes}
+      data-animate={motionEnabled ? undefined : 'off'}
+      className={clsx('j-slider-rail j-progress-rail', compact && className)}
+      data-part="track"
+      style={{
+        ...(compact && style),
+        '--juice-position': reading.percent === null ? undefined : reading.percent + '%',
+      } as CSSProperties}
     >
-      {indeterminate ? (
-        <div className="j-skel-bar" style={{ width: '100%', height: '100%', borderRadius: 99, animation: motionEnabled ? undefined : 'none' }} />
-      ) : (
-        <GaugeFill percent={pct} color={complete ? 'var(--juice-ok)' : 'var(--juice-signal)'} />
-      )}
+      <div ref={fillRef} className="j-progress-fill" data-part="fill" style={{ width: (reading.percent ?? 0) + '%' }} />
     </div>
   );
   if (compact) return track;
 
   return (
     <div
-      className={clsx('j-field', className)}
+      className={clsx('j-field j-progress', className)}
       style={style}
-      data-indeterminate={indeterminate ? 'true' : undefined}
-      data-complete={complete ? 'true' : undefined}
+      data-animate={motionEnabled ? undefined : 'off'}
+      data-indeterminate={reading.attributes['data-indeterminate']}
+      data-complete={reading.attributes['data-complete']}
+      data-status={reading.state}
     >
       <div className="j-field-label-row">
-        {label && (
-          <span id={labelId} style={{ color: 'var(--juice-soft)', fontWeight: 510 }}>
-            {label}
-          </span>
-        )}
-        <span style={{ font: 'var(--juice-type-item)', fontVariantNumeric: 'tabular-nums', color: 'var(--fill-on)' }}>
-          {displayValue}
+        {label && <span id={labelId}>{label}</span>}
+        <span className="j-progress-value" data-part="value" aria-hidden="true">
+          {animatedValue
+            ? <RollingNumber value={reading.rounded!} motion="step" suffix="%" />
+            : reading.text}
         </span>
       </div>
       {track}
@@ -731,11 +734,11 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
 
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <Form errors={errors} onClearErrors={setErrors} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Fieldset.Root>
-          <Fieldset.Legend style={{ padding: '1px 2px' }}>
-            <span>API route</span>
+    <div id={id} className="j-slab j-task-card">
+      <Form errors={errors} onClearErrors={setErrors} onSubmit={handleSubmit} className="j-route-form">
+        <Fieldset.Root style={{ gap: 16 }}>
+          <Fieldset.Legend className="j-kit-heading">
+            <strong>API route</strong>
             <Badge tone={errorEntries.length > 0 ? 'danger' : status === 'submitted' ? 'ok' : 'neutral'}>
               {errorEntries.length > 0
                 ? `${errorEntries.length} ${errorEntries.length === 1 ? 'error' : 'errors'}`
@@ -761,7 +764,7 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
                 }}
               />
             </div>
-            <Field.Description>Choose a name for this route.</Field.Description>
+            <Field.Description>Use lowercase letters, digits and hyphens.</Field.Description>
             <Field.Error />
           </Field.Root>
 
@@ -787,42 +790,24 @@ export function FieldsetFormKit({ id = 'fieldset-form-kit' }: { id?: string } = 
         </Fieldset.Root>
 
         <div className="j-reveal" data-open={!!errorEntries.length} aria-hidden={!errorEntries.length}
-          inert={errorEntries.length ? undefined : inertValue} style={{ alignSelf: 'stretch', marginTop: -8 }}>
+          inert={errorEntries.length ? undefined : inertValue} style={{ alignSelf: 'stretch', marginTop: -16 }}>
           <div><div
             role="status"
             className="j-alert"
             data-tone="danger"
-            style={{ marginTop: 8, padding: '7px 9px', fontSize: '0.8125rem', alignItems: 'center' }}
+            style={{ marginTop: 16, padding: '7px 9px', fontSize: '0.8125rem', alignItems: 'center' }}
           >
             <span>Check the highlighted fields.</span>
-            <button
-              type="button"
-              className="j-btn"
-              data-size="xs"
-              data-variant="ghost"
-              aria-label="Clear form errors"
-              onClick={() => { saveButton.current?.focus({ preventScroll: true }); clearErrors(); }}
-              style={{ height: 22, padding: '0 6px' }}
-            >
-              <RotateCcw size={11} aria-hidden="true" />
-              Clear
-            </button>
+            <Button size="sm" variant="ghost" aria-label="Clear form errors"
+              onClick={() => { saveButton.current?.focus({ preventScroll: true }); clearErrors(); }}>
+              <RotateCcw size={13} aria-hidden="true" /> Clear
+            </Button>
           </div></div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button ref={saveButton} type="submit" className="j-btn" data-size="sm" data-variant="primary" style={{ flex: 1 }}>
-            Save route
-          </button>
-          <button
-            type="button"
-            className="j-btn"
-            data-size="sm"
-            data-variant="danger"
-            onClick={injectError}
-          >
-            Preview errors
-          </button>
+        <div className="j-route-actions">
+          <Button ref={saveButton} type="submit">Save route</Button>
+          <Button variant="secondary" onClick={injectError}>Preview errors</Button>
         </div>
       </Form>
     </div>
@@ -1216,7 +1201,7 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-task-card j-header-search">
       <Autocomplete
         label="Response header" placeholder="Find or enter a header…"
         value={input}
@@ -1227,31 +1212,12 @@ export function AutocompleteKit({ id = 'autocomplete-kit' }: { id?: string } = {
         onAccept={setCommitted}
       />
 
-      <div
-        style={{
-          borderRadius: 'var(--juice-r-control)',
-          background: 'var(--juice-w6)',
-          padding: '7px 10px',
-          ...betweenStyle,
-        }}
-      >
-        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>Applied header</span>
-          <code
-            style={{
-              fontFamily: 'var(--juice-font-mono)',
-              fontSize: '0.8125rem',
-              color: 'var(--fill-on)',
-              lineHeight: 1.45,
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {committed}
-          </code>
+      <div className="j-applied-header" role="status">
+        <div style={betweenStyle}>
+          <span>Applied header</span>
+          <Badge tone={isPresetMatch ? 'signal' : 'neutral'}>{isPresetMatch ? 'Preset' : 'Custom'}</Badge>
         </div>
-        <Badge tone={isPresetMatch ? 'signal' : 'neutral'}>
-          {isPresetMatch ? 'Preset' : 'Custom'}
-        </Badge>
+        <code>{committed}</code>
       </div>
     </div>
   );
@@ -1341,8 +1307,7 @@ function CheckboxGroupRoot({
         role="group"
         aria-label={label}
         data-disabled={disabled ? 'true' : undefined}
-        className="j-menu-list"
-        style={{ padding: 6, gap: 3 }}
+        className="j-scope-list"
       >
         {children}
       </div>
@@ -1367,7 +1332,7 @@ function CheckboxGroupParent({
     <div
       style={{
         ...betweenStyle,
-        padding: '5px 6px 7px',
+        padding: '0 6px 12px', minHeight: 36,
         borderBottom: '1px solid var(--juice-edge)',
         marginBottom: 2,
       }}
@@ -1421,13 +1386,13 @@ function CheckboxGroupItem({
     <div
       style={{
         ...betweenStyle,
-        minHeight: 36,
-        padding: '4px 6px',
-        borderRadius: 9,
+        minHeight: 42,
+        padding: '6px',
         flexWrap: 'wrap',
         gap: '2px 10px',
         cursor: ctx?.disabled ? 'default' : 'pointer',
       }}
+      className="j-scope-item"
       onClick={() => ctx?.toggleItem(value)}
     >
       <div style={{ ...rowStyle, minWidth: 0 }} onClick={(e) => e.stopPropagation()}>
@@ -1452,7 +1417,7 @@ function CheckboxGroupItem({
           {value}
         </code>
       </div>
-      {description && <span style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', marginInlineStart: 25, flex: '1 1 100%' }}>{description}</span>}
+      {description && <span className="j-scope-description">{description}</span>}
     </div>
   );
 }
@@ -1529,7 +1494,7 @@ export function CheckboxGroupKit({ id = 'checkbox-group-kit' }: { id?: string } 
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-task-card">
       <CheckboxGroup.Root
         label="API Token Permissions"
         allValues={ALL_PERMISSION_KEYS}
@@ -1553,15 +1518,7 @@ export function CheckboxGroupKit({ id = 'checkbox-group-kit' }: { id?: string } 
         <span style={{ font: 'var(--juice-type-caption)', fontVariantNumeric: 'tabular-nums', color: 'var(--juice-mute)' }}>
           {selected.length} of {ALL_PERMISSION_KEYS.length} permissions
         </span>
-        <button
-          type="button"
-          className="j-btn"
-          data-size="xs"
-          data-variant="ghost"
-          onClick={selectSubset}
-        >
-          Apply preset
-        </button>
+        <Button variant="secondary" size="sm" onClick={selectSubset}>Apply preset</Button>
       </div>
     </div>
   );
@@ -1576,7 +1533,6 @@ type ScrubNumberFieldContextValue = {
   value: number;
   min: number;
   max: number;
-  step: number;
   decimals: number;
   suffix: string;
   scrub: ReturnType<typeof useScrubDrag>;
@@ -1592,9 +1548,10 @@ function ScrubNumberRoot({
   min = 0,
   max = 100,
   step = 1,
-  decimals = 0,
+  decimals: requestedDecimals = 0,
   suffix = '',
   onValueChange,
+  onValueCommit,
   children,
 }: {
   value?: number;
@@ -1605,58 +1562,44 @@ function ScrubNumberRoot({
   decimals?: number;
   suffix?: string;
   onValueChange?: (next: number) => void;
+  onValueCommit?: (next: number) => void;
   children: ReactNode;
 }) {
   const { playSound } = useJuice();
   const labelId = useId();
-  const [value, setValue] = useControllableState({
+  const [raw, setValue] = useControllableState({
     value: controlledValue,
     defaultValue,
     onChange: onValueChange,
   });
 
-  const commit = useCallback(
-    (raw: number) => {
-      const snapped = clampSnap(raw, min, max, step, decimals);
-      setValue(snapped);
-    },
-    [decimals, max, min, setValue, step],
-  );
-
   const scrub = useScrubDrag({
-    value,
-    min,
-    max,
-    step,
-    panY: true,
-    onChange: commit,
+    value: raw, min, max, step, panY: true,
+    onChange: setValue, onValueCommit,
     onScrubSound: () => playSound('scrub'),
   });
+  const { 'aria-valuemin': lower, 'aria-valuemax': upper } = scrub.scrubProps;
+  const reading = numberFieldReading(scrub.value, lower, upper, step);
+  const decimals = Number.isFinite(requestedDecimals)
+    ? Math.min(100, Math.max(reading.decimals, Math.trunc(requestedDecimals)))
+    : reading.decimals;
 
-  const decrement = useCallback(() => {
-    const next = clampSnap(value - step, min, max, step, decimals);
-    if (next !== value) {
-      playSound('tap');
-      setValue(next);
-    }
-  }, [decimals, max, min, playSound, setValue, step, value]);
+  function change(next: number) {
+    if (next === reading.value) return;
+    playSound('tap');
+    setValue(next);
+    onValueCommit?.(next);
+  }
 
-  const increment = useCallback(() => {
-    const next = clampSnap(value + step, min, max, step, decimals);
-    if (next !== value) {
-      playSound('tap');
-      setValue(next);
-    }
-  }, [decimals, max, min, playSound, setValue, step, value]);
-
-  const ctx = useMemo<ScrubNumberFieldContextValue>(
-    () => ({ labelId, value, min, max, step, decimals, suffix, scrub, decrement, increment }),
-    [labelId, value, min, max, step, decimals, suffix, scrub, decrement, increment],
-  );
+  const ctx = {
+    labelId, value: reading.value, min: lower, max: upper, decimals, suffix, scrub,
+    decrement: () => change(reading.decrease),
+    increment: () => change(reading.increase),
+  };
 
   return (
     <ScrubNumberFieldContext.Provider value={ctx}>
-      <div style={{ ...surfaceStyle, padding: '8px 9px', gap: 6 }}>{children}</div>
+      <div className="j-studio-scrub">{children}</div>
     </ScrubNumberFieldContext.Provider>
   );
 }
@@ -1679,13 +1622,13 @@ function ScrubNumberScrubArea({
       }}
       {...ctx.scrub.scrubProps}
       aria-label={`${label} scrub control`}
+      aria-valuetext={ctx.value.toFixed(ctx.decimals) + ctx.suffix}
       data-scrubbing={ctx.scrub.held ? 'true' : undefined}
       style={{
         position: 'relative',
         minHeight: 'var(--juice-target-min)',
         boxShadow: ctx.scrub.held ? 'inset 0 0 0 1px var(--juice-signal)' : undefined,
-        padding: '0 8px',
-        borderRadius: 9,
+        padding: '0 12px',
         background: 'var(--juice-w6)',
         overflow: 'hidden',
         cursor: 'ew-resize',
@@ -1704,7 +1647,7 @@ function ScrubNumberScrubArea({
             ? 'color-mix(in oklab, var(--juice-control-active, var(--juice-signal)) 34%, transparent)'
             : 'color-mix(in oklab, var(--juice-control-active, var(--juice-signal)) 22%, transparent)',
           boxShadow: ctx.scrub.percent > 0
-            ? 'inset -2px 0 0 var(--juice-control-active, var(--juice-signal))'
+            ? 'inset 0 -3px 0 var(--juice-control-active, var(--juice-signal))'
             : undefined,
           transition: ctx.scrub.held || !motionEnabled ? 'none' : 'width var(--juice-swap), background-color var(--juice-fade)',
           pointerEvents: 'none',
@@ -1765,7 +1708,7 @@ function ScrubNumberGroup({ label }: { label: string }) {
           <Minus size={13} aria-hidden="true" />
         </button>
         <output className="j-num-val" aria-label={formatted} style={{ fontVariantNumeric: 'tabular-nums', minWidth: 58, padding: '0 4px' }}>
-          {motionEnabled ? <RollingNumber value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
+          {motionEnabled ? <RollingNumber motion="step" value={ctx.value} decimals={ctx.decimals} suffix={ctx.suffix} /> : formatted}
         </output>
         <button
           type="button"
@@ -1797,18 +1740,19 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
 
   const setFps = useCallback(
     (next: number) => {
-      if (!Number.isFinite(next)) return;
+      if (!Number.isFinite(next)) return false;
       playSound('scrub');
-      setFpsState(clampSnap(next, FPS_BOUNDS.min, FPS_BOUNDS.max, FPS_BOUNDS.step, 0));
+      setFpsState(createStepScale(FPS_BOUNDS.min, FPS_BOUNDS.max, FPS_BOUNDS.step).snap(next));
     },
     [playSound],
   );
 
   const setDamping = useCallback(
     (next: number) => {
-      if (!Number.isFinite(next)) return;
+      if (!Number.isFinite(next)) return false;
       playSound('scrub');
-      setDampingState(clampSnap(next, DAMPING_BOUNDS.min, DAMPING_BOUNDS.max, 0.01, 2));
+      // Direct entry supports hundredths. A drag follows the coarser detents.
+      setDampingState(createStepScale(DAMPING_BOUNDS.min, DAMPING_BOUNDS.max, 0.01).snap(next));
     },
     [playSound],
   );
@@ -1838,7 +1782,7 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-task-card">
       <ScrubNumberField.Root
         value={fps}
         min={FPS_BOUNDS.min}
@@ -1864,24 +1808,13 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
         <ScrubNumberField.Group label="Damping Ratio" />
       </ScrubNumberField.Root>
 
-      <div style={{ ...betweenStyle, padding: '0 3px', font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {frameBudgetMs} ms/frame · {springRegime}
-        </span>
-        {(fps !== FPS_BOUNDS.defaultValue || damping !== DAMPING_BOUNDS.defaultValue) && (
-          <button
-            type="button"
-            className="j-btn"
-            data-size="xs"
-            data-variant="ghost"
-            aria-label="Reset scrub fields"
-            onClick={resetDefaults}
-            style={{ height: 22, padding: '0 6px' }}
-          >
-            <RotateCcw size={11} aria-hidden="true" />
-            Reset
-          </button>
-        )}
+      <div className="j-scrub-summary">
+        <span><RollingNumber value={Number(frameBudgetMs)} motion="step" decimals={1} /> ms/frame · {springRegime}</span>
+        <Button size="sm" variant="ghost" aria-label="Reset scrub fields"
+          disabled={fps === FPS_BOUNDS.defaultValue && damping === DAMPING_BOUNDS.defaultValue}
+          onClick={resetDefaults}>
+          <RotateCcw size={13} aria-hidden="true" /> Reset
+        </Button>
       </div>
     </div>
   );
@@ -1891,12 +1824,7 @@ export function NumberScrubFieldKit({ id = 'number-scrub-field-kit' }: { id?: st
 // 5. MeterProgressKit (id = 'meter-progress-kit')
 // ---------------------------------------------------------------------------
 
-const PROGRESS_MODES = [
-  { value: 'determinate', label: 'Running' },
-  { value: 'indeterminate', label: 'Queued' },
-] as const;
-
-type ProgressMode = (typeof PROGRESS_MODES)[number]['value'];
+type ProgressMode = 'determinate' | 'indeterminate';
 
 export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } = {}) {
   const { playSound } = useJuice();
@@ -1910,13 +1838,6 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
     meterTone === 'danger' ? 'Critical' : meterTone === 'warn' ? 'High' : 'Normal';
 
   const isIndeterminate = mode === 'indeterminate';
-  const progressTone: 'ok' | 'signal' | 'neutral' = isIndeterminate
-    ? 'neutral'
-    : progressVal >= 100
-      ? 'ok'
-      : 'signal';
-  const progressStatus = isIndeterminate ? 'Queued' : progressVal >= 100 ? 'Ready' : 'Building';
-
   const setMeterLoad = useCallback(
     (pct: number) => {
       if (!Number.isFinite(pct)) return;
@@ -1956,83 +1877,35 @@ export function MeterProgressKit({ id = 'meter-progress-kit' }: { id?: string } 
     { setMeterLoad, setProgressVal },
   );
 
-  const miniChipStyle: CSSProperties = {
-    flex: 1,
-    padding: 0,
-    fontSize: '0.8125rem',
-    fontVariantNumeric: 'tabular-nums',
-  };
-
+  const presets = (values: number[], current: number | null, change: (value: number) => void, label: string) => (
+    <div className="j-monitor-presets" role="group" aria-label={label}>
+      {values.map(preset => (
+        <Button key={preset} size="sm" variant="secondary" pressed={current === preset}
+          onClick={() => { if (current !== preset) change(preset); }}>{preset}%</Button>
+      ))}
+    </div>
+  );
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div style={{ ...betweenStyle, padding: '0 2px', flexWrap: 'wrap' }}>
-        <span style={{ font: 'var(--juice-type-item)' }}>Build monitor</span>
-        <SegmentedControl
-          options={PROGRESS_MODES}
-          value={mode}
-          onChange={setMode}
-        />
+    <div id={id} className="j-slab j-task-card j-monitor">
+      <div className="j-kit-heading"><strong>Build monitor</strong>
+        <SegmentedControl<ProgressMode> role="group" aria-label="Build mode" value={mode} onChange={setMode}
+          options={[
+            { value: 'determinate', label: progressVal === 100 ? 'Ready' : 'Running' },
+            { value: 'indeterminate', label: 'Queued' },
+          ]} />
       </div>
-
-      <div className="j-ai-grid-2">
-        <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
-          <div style={betweenStyle}>
-            <code style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>
-              Server
-            </code>
-            <Badge tone={meterTone}>{meterStatus}</Badge>
+      <div className="j-monitor-server">
+        <Meter label="CPU Load" variant="dial" value={meterLoad} />
+        <div>
+          <div className="j-monitor-heading">
+            <span>CPU Load</span><span role="status"><Badge tone={meterTone}>{meterStatus}</Badge></span>
           </div>
-
-          <Meter label="CPU Load" value={meterLoad} min={0} max={100} />
-
-          <div style={{ display: 'flex', gap: 4 }}>
-            {[42, 82, 95].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="j-btn"
-                data-size="xs"
-                data-variant={meterLoad === preset ? 'primary' : 'secondary'}
-                style={miniChipStyle}
-                onClick={() => setMeterLoad(preset)}
-              >
-                {preset}%
-              </button>
-            ))}
-          </div>
+          {presets([42, 82, 95], meterLoad, setMeterLoad, 'CPU load presets')}
         </div>
-
-        <div className="j-ai-col" style={{ justifyContent: 'space-between', gap: 8 }}>
-          <div style={betweenStyle}>
-            <code style={{ font: 'var(--juice-type-micro)', color: 'var(--juice-mute)' }}>
-              Release
-            </code>
-            <Badge tone={progressTone}>{progressStatus}</Badge>
-          </div>
-
-          <Progress
-            label="Build progress"
-            value={isIndeterminate ? null : progressVal}
-            min={0}
-            max={100}
-          />
-
-          <div style={{ display: 'flex', gap: 4 }}>
-            {[35, 72, 100].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                className="j-btn"
-                data-size="xs"
-                data-variant={!isIndeterminate && progressVal === preset ? 'primary' : 'secondary'}
-                style={miniChipStyle}
-                onClick={() => setProgressVal(preset)}
-              >
-                {preset}%
-              </button>
-            ))}
-          </div>
-        </div>
+      </div>
+      <div className="j-monitor-release">
+        <Progress label="Build progress" value={isIndeterminate ? null : progressVal} indeterminateLabel="Queued" />
+        {presets([35, 72, 100], isIndeterminate ? null : progressVal, setProgressVal, 'Build progress presets')}
       </div>
     </div>
   );
@@ -2250,14 +2123,16 @@ export function PreviewCardKit({ id = 'preview-card-kit' }: { id?: string } = {}
   const guide = guides[target];
   useJuiceAgentNode(id, 'PreviewCardKit', { target, open, package: { name: target, ...guide } }, { previewTarget });
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-task-card">
       <PreviewCard.Root open={open} onOpenChange={setOpen} delay={110} closeDelay={220}>
-        <div style={surfaceStyle}>
-          <strong>Prepare a release</strong>
-          <ul style={{ margin: 0, paddingInlineStart: 18, lineHeight: 1.9 }}>
+        <div className="j-release-guides">
+          <div className="j-kit-heading"><strong>Prepare a release</strong></div>
+          <ul>
             {(Object.keys(guides) as PreviewPackageName[]).map((key) => (
               <li key={key}><PreviewCard.Trigger href={guides[key].href} active={target === key}
-                onActivate={() => setTarget(key)}>{guides[key].title}</PreviewCard.Trigger></li>
+                onActivate={() => setTarget(key)} style={{ textDecoration: 'none' }}>
+                {guides[key].title}<ExternalLink size={14} aria-hidden="true" />
+              </PreviewCard.Trigger></li>
             ))}
           </ul>
         </div>

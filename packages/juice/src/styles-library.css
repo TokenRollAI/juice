@@ -106,7 +106,8 @@
   gap: 5px;
   padding: 4px 8px;
   border: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -169,7 +170,10 @@
   display: none;
 }
 .j-library-table tr[data-selected] {
-  background-color: color-mix(in oklab, var(--juice-control-active) 7%, var(--fill-slab));
+  background-color: var(--juice-signal-tint);
+}
+.j-library-table tr[data-selected] :is(.j-library-caption, .j-library-value time) {
+  color: var(--juice-soft);
 }
 @media (hover: hover) {
   .j-library-table tbody tr:not([data-selected], .j-library-placeholder):hover,
@@ -178,7 +182,7 @@
     color: var(--fill-on);
   }
   .j-library-table tr[data-selected]:hover {
-    background-color: color-mix(in oklab, var(--juice-control-active) 11%, var(--fill-slab));
+    background-color: color-mix(in oklab, var(--juice-control-active) 6%, var(--juice-signal-tint));
   }
   .j-library-pick .j-checkbox[aria-checked='false']:hover:enabled {
     background-color: var(--juice-w20);
@@ -384,7 +388,8 @@
 }
 .j-library-search .j-input-box {
   min-height: max(42px, var(--juice-control-height));
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   color: var(--juice-mute);
   padding-inline-start: var(--juice-space-12);
 }

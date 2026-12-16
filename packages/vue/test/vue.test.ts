@@ -346,8 +346,11 @@ describe('@juice-ui/vue Agent Bridge', () => {
     expect(changes.mock.results.map(result => result.value)).toEqual(['day', 'month', 'day', undefined]);
   });
 
-  it('settles a pending transfer and cancels stale timers on reset', async () => {
-    const host = renderer.createApp({ render: () => h(juice.JStateButton, { id: 'vue-transfer' }) });
+  it('only settles an outstanding transfer for the reviewed recipient', async () => {
+    const recipient = ref('one@example.com');
+    const host = renderer.createApp({ render: () => h(juice.JStateButton, {
+      id: 'vue-transfer', recipient: recipient.value,
+    }) });
     vi.useFakeTimers();
     host.mount(hostNode());
     try {
@@ -363,6 +366,13 @@ describe('@juice-ui/vue Agent Bridge', () => {
       agent.act('vue-transfer', 'press');
       agent.act('vue-transfer', 'press');
       agent.act('vue-transfer', 'reset');
+      await vi.advanceTimersByTimeAsync(650);
+      expect(stage()).toBe('idle');
+      agent.act('vue-transfer', 'press');
+      agent.act('vue-transfer', 'press');
+      recipient.value = 'two@example.com';
+      await nextTick();
+      expect(stage()).toBe('idle');
       await vi.advanceTimersByTimeAsync(650);
       expect(stage()).toBe('idle');
     } finally {

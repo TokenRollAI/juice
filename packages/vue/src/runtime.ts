@@ -24,6 +24,7 @@ import {
   registerJuiceAgentNode,
   setJuiceSoundEnabled,
   subscribeJuiceSound,
+  syncJuicePalette,
   type JuiceFill,
   type JuiceSoundName,
   type JuiceTheme,
@@ -141,6 +142,8 @@ export const JProvider = defineComponent({
     );
     const theme = computed(() => localTheme.value ?? parent?.theme.value ?? 'light');
     const fill = computed(() => localFill.value ?? parent?.fill.value ?? 'slab');
+    const root = shallowRef<HTMLElement | null>(null);
+    watch([theme, fill], () => syncJuicePalette(root.value), { flush: 'post' });
     const animate = computed(() => (parent?.animate.value ?? true) && localAnimate.value);
     const reduced = useSystemReducedMotion();
     const sharedSound = useSharedSound(props.defaultSound ?? parent?.sound.value ?? false);
@@ -186,6 +189,7 @@ export const JProvider = defineComponent({
         'div',
         {
           class: 'juice-root',
+          ref: root,
           ...pressEvents,
           'data-theme': theme.value,
           'data-juice-device': props.device,

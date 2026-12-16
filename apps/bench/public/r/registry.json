@@ -83,6 +83,16 @@
           "type": "registry:lib"
         },
         {
+          "path": "components/juice/internal/accent.ts",
+          "target": "components/juice/internal/accent.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/internal/palette.ts",
+          "target": "components/juice/internal/palette.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "components/juice/internal/react-compat.ts",
           "target": "components/juice/internal/react-compat.ts",
           "type": "registry:lib"
@@ -161,6 +171,110 @@
         {
           "path": "components/juice/styles/text-field.css",
           "target": "components/juice/styles/text-field.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "number-field",
+      "type": "registry:component",
+      "title": "NumberField",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/number-field.tsx",
+          "target": "components/juice/number-field.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/number-field.css",
+          "target": "components/juice/styles/number-field.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "slider",
+      "type": "registry:component",
+      "title": "Slider",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
+      ],
+      "dependencies": [
+        "clsx"
+      ],
+      "files": [
+        {
+          "path": "components/juice/slider.tsx",
+          "target": "components/juice/slider.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/slider.css",
+          "target": "components/juice/styles/slider.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "progress",
+      "type": "registry:component",
+      "title": "Progress",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json",
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
+      ],
+      "dependencies": [
+        "clsx"
+      ],
+      "files": [
+        {
+          "path": "components/juice/progress.tsx",
+          "target": "components/juice/progress.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/feedback.ts",
+          "target": "components/juice/internal/feedback.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "components/juice/styles/progress.css",
+          "target": "components/juice/styles/progress.css",
+          "type": "registry:style"
+        }
+      ]
+    },
+    {
+      "name": "alert",
+      "type": "registry:component",
+      "title": "Alert",
+      "registryDependencies": [
+        "https://juice.tokenroll.ai/r/juice-tokens.json"
+      ],
+      "dependencies": [
+        "clsx",
+        "lucide-react"
+      ],
+      "files": [
+        {
+          "path": "components/juice/alert.tsx",
+          "target": "components/juice/alert.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "components/juice/styles/alert.css",
+          "target": "components/juice/styles/alert.css",
           "type": "registry:style"
         }
       ]
@@ -342,6 +456,7 @@
         "https://juice.tokenroll.ai/r/juice-primitives.json"
       ],
       "dependencies": [
+        "clsx",
         "lucide-react"
       ],
       "files": [
@@ -349,6 +464,11 @@
           "path": "components/juice/state-button.tsx",
           "target": "components/juice/state-button.tsx",
           "type": "registry:component"
+        },
+        {
+          "path": "components/juice/internal/feedback.ts",
+          "target": "components/juice/internal/feedback.ts",
+          "type": "registry:lib"
         },
         {
           "path": "components/juice/styles/state-button.css",
@@ -435,7 +555,8 @@
       "title": "ThinkingMorph",
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json"
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
         "lucide-react"
@@ -461,9 +582,12 @@
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
         "https://juice.tokenroll.ai/r/dialog.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
-      "dependencies": [],
+      "dependencies": [
+        "lucide-react"
+      ],
       "files": [
         {
           "path": "components/juice/drawer-sheet.tsx",
@@ -526,7 +650,8 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
         "clsx",
@@ -605,7 +730,8 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/juice-primitives.json"
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
+        "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
         "clsx",
@@ -642,16 +768,6 @@
           "path": "components/juice/rich-text-editor.tsx",
           "target": "components/juice/rich-text-editor.tsx",
           "type": "registry:component"
-        },
-        {
-          "path": "components/juice/internal/height-motion.ts",
-          "target": "components/juice/internal/height-motion.ts",
-          "type": "registry:lib"
-        },
-        {
-          "path": "components/juice/internal/auto-height.ts",
-          "target": "components/juice/internal/auto-height.ts",
-          "type": "registry:lib"
         },
         {
           "path": "components/juice/styles/rich-text-editor.css",
@@ -805,7 +921,9 @@
       "title": "RatingCard",
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json"
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/button.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
       ],
       "dependencies": [
         "lucide-react"
@@ -829,7 +947,8 @@
       "title": "SortableList",
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
-        "https://juice.tokenroll.ai/r/juice-core.json"
+        "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
       ],
       "dependencies": [
         "clsx",
@@ -921,6 +1040,7 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
         "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [
@@ -1100,7 +1220,8 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
-        "https://juice.tokenroll.ai/r/button.json"
+        "https://juice.tokenroll.ai/r/button.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json"
       ],
       "dependencies": [
         "clsx",
@@ -1163,6 +1284,7 @@
       "registryDependencies": [
         "https://juice.tokenroll.ai/r/juice-tokens.json",
         "https://juice.tokenroll.ai/r/juice-core.json",
+        "https://juice.tokenroll.ai/r/juice-primitives.json",
         "https://juice.tokenroll.ai/r/button.json"
       ],
       "dependencies": [

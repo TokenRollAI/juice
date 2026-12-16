@@ -1,28 +1,47 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useIsPresent } from 'motion/react';
 import { ChevronRight, Search as SearchIcon } from 'lucide-react';
-import { TextField, useJuice } from '@tokenroll/juice';
-import { COMPONENT_COUNT, componentHref, matchesVueExample, searchComponents } from '../component-meta.ts';
-import { patternHref, searchPatterns } from '../pattern-data.ts';
-import { DOC_NAV_ITEMS, docHref } from '../guides.ts';
+import { Button, EmptyState, Kbd, Spinner, TextField, useJuice } from '@tokenroll/juice';
+import { LoadError } from './boundary.tsx';
+
+// Mount the input synchronously. A first-time shortcut can be followed by
+// several keystrokes before the examples and guides finish loading.
+async function loadCatalog() {
+  const [library, patterns, docs] = await Promise.all([
+    import('../component-meta.ts'),
+    import('../pattern-data.ts'),
+    import('../guides.ts'),
+  ]);
+  return { library, patterns, docs };
+}
+type Catalog = Awaited<ReturnType<typeof loadCatalog>>;
+let request: Promise<Catalog> | undefined;
+export function preloadSearch() {
+  // Hover, a shortcut and Strict Mode can race the same first import.
+  return request ??= loadCatalog().catch((error) => {
+    request = undefined;
+    throw error;
+  });
+}
 
 type Result = { label: string; hint: string; href?: string; vue?: boolean };
-function matches(query: string, theme: string): Result[] {
+function matches(query: string, theme: string, { library, patterns, docs }: Catalog): Result[] {
   const q = query.trim().toLowerCase();
   const sections: Result[] = [
     { label: 'All components', hint: 'Library', href: '#/components/overview' },
     { label: 'Home', hint: 'Playground', href: '#/' },
     { label: theme === 'dark' ? 'Light theme' : 'Dark theme', hint: 'Appearance' },
-    ...DOC_NAV_ITEMS.map((doc) => ({ label: doc.label, hint: 'Docs', href: docHref(doc.id) })),
+    ...docs.DOC_NAV_ITEMS.map((doc) => ({ label: doc.label, hint: 'Docs', href: docs.docHref(doc.id) })),
   ];
   const pages = sections.filter((item) =>
     (item.label + ' ' + item.hint + ' ' + (item.href ?? '')).toLowerCase().includes(q),
   );
-  for (const item of searchPatterns(q)) {
-    pages.push({ label: item.title, hint: 'Pattern', href: patternHref(item, q) });
+  for (const item of patterns.searchPatterns(q)) {
+    pages.push({ label: item.title, hint: 'Pattern', href: patterns.patternHref(item, q) });
   }
-  const components = searchComponents(query).map((entry) => {
-    const vue = matchesVueExample(entry, query);
-    return { label: entry.title, hint: vue ? 'Vue 3' : entry.pillarLabel, href: componentHref(entry, query), vue };
+  const components = library.searchComponents(query).map((entry) => {
+    const vue = library.matchesVueExample(entry, query);
+    return { label: entry.title, hint: vue ? 'Vue 3' : entry.pillarLabel, href: library.componentHref(entry, query), vue };
   });
   if (!q) return [...components, ...pages];
   return [
@@ -34,15 +53,21 @@ function matches(query: string, theme: string): Result[] {
 
 export default function Search({ close, toggleTheme }: { close: () => void; toggleTheme: () => void }) {
   const { theme } = useJuice();
+  const present = useIsPresent();
+  const [catalog, setCatalog] = useState<Catalog | null>();
   const [query, setQuery] = useState('');
   const [index, select] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const hovered = useRef(false);
-  const results = useMemo(() => matches(query, theme), [query, theme]);
-  useLayoutEffect(() => {
-    input.current?.focus({ preventScroll: true });
+  const results = useMemo(() => catalog ? matches(query, theme, catalog) : [], [catalog, query, theme]);
+  useEffect(() => {
+    void preloadSearch().then(setCatalog, () => setCatalog(null));
   }, []);
+  // Let Sheet capture its opener before taking focus, including on a fast reopen.
+  useEffect(() => {
+    if (present) input.current?.focus({ preventScroll: true });
+  }, [present]);
   useLayoutEffect(() => {
     // A clipped row under the pointer should never pull the list away from
     // the user. Only keyboard navigation scrolls, and only inside this list.
@@ -53,12 +78,14 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
     const item = row.getBoundingClientRect();
     if (item.top < bounds.top) viewport.scrollTop += item.top - bounds.top;
     else if (item.bottom > bounds.bottom) viewport.scrollTop += item.bottom - bounds.bottom;
-  }, [query, index]);
+  }, [results, index]);
   function follow(item: Result) {
+    if (!present) return;
     close();
     if (item.href) location.hash = item.href;
     else toggleTheme();
   }
+  const count = catalog ? catalog.library.COMPONENT_COUNT + ' ' : '';
   return (
     <div className="finder">
       <TextField
@@ -72,7 +99,7 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
         aria-activedescendant={results.length ? 'choice-' + index : undefined}
         autoComplete="off"
         aria-label="Search components, patterns and docs"
-        placeholder={'Search ' + COMPONENT_COUNT + ' components, patterns and docs'}
+        placeholder={'Search ' + count + 'components, patterns and docs'}
         value={query}
         clearable
         clearLabel="Clear search"
@@ -82,7 +109,8 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
           select(0);
         }}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing || !results.length || e.altKey || e.metaKey || e.ctrlKey) return;
+          if (!present || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+          if (!results.length || e.altKey || e.metaKey || e.ctrlKey) return;
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             hovered.current = false;
@@ -101,13 +129,16 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
           }
         }}
       />
-      <div role="listbox" id="choices" ref={list} aria-label="Components, patterns and docs">
+      <div role="listbox" id="choices" ref={list} aria-busy={catalog === undefined} aria-label="Components, patterns and docs">
         {results.map((item, i) => (
-          <div
+          <Button
+            variant="ghost"
+            tabIndex={-1}
             role="option"
             id={'choice-' + i}
             key={item.href ?? 'theme'}
             aria-selected={index === i}
+            onMouseDown={(event) => event.preventDefault()}
             onPointerMove={(e) => {
               if (e.pointerType !== 'mouse' || !(e.movementX || e.movementY)) return;
               hovered.current = true;
@@ -117,11 +148,23 @@ export default function Search({ close, toggleTheme }: { close: () => void; togg
           >
             <span>{item.label}</span>
             <small data-framework={item.vue ? 'vue' : undefined}>{item.hint}</small>
-            <ChevronRight size={16} />
-          </div>
+            <ChevronRight size={16} aria-hidden="true" />
+          </Button>
         ))}
       </div>
-      {!results.length && <p role="status">No matches. Try “switch” or “agent”.</p>}
+      {catalog === null ? (
+        <LoadError title="Couldn’t load search results" />
+      ) : !catalog ? (
+        <Spinner label="Opening search…" />
+      ) : !results.length ? (
+        <EmptyState variant="inline" role="status" title="No matches" description="Try “switch” or “agent”." />
+      ) : (
+        <div className="finder-keys" aria-hidden="true">
+          <span><Kbd>↑</Kbd><Kbd>↓</Kbd> Move</span>
+          <span><Kbd>Enter</Kbd> Open</span>
+          <span><Kbd>Esc</Kbd> Close</span>
+        </div>
+      )}
     </div>
   );
 }

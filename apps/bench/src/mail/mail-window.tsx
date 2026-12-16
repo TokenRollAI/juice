@@ -16,13 +16,17 @@ import {
   SquarePen,
   Star,
   Wifi,
-  X,
 } from 'lucide-react';
 import { AnimatePresence, m, useIsPresent } from 'motion/react';
 import {
+  AppHeader,
+  AppShell,
   Button,
   DropdownMenu,
+  EmptyState,
   IconButton,
+  ScrollArea,
+  Sidebar,
   SwipeRow,
   TextField,
   useJuiceMotion,
@@ -37,7 +41,6 @@ import {
   folderItems,
   folders,
   labels,
-  notices,
   owner,
   people,
   visibleMail,
@@ -48,27 +51,23 @@ import {
   type Mailbox,
   type View,
 } from './mailbox.ts';
-import { MailEditor, MailReader, Portrait } from './mail-message.tsx';
+import { MailEditor, MailNotice, MailReader, Portrait } from './mail-message.tsx';
 
 const symbols = { Inbox, Starred: Star, Sent: Send, Drafts: File, Archive };
 
-function FolderName({ name, items }: { name: Folder; items: Letter[] }) {
+function folderDetails(name: Folder, items: Letter[]) {
   const Glyph = name in symbols && symbols[name as keyof typeof symbols];
   const count =
     name === 'Inbox'
       ? items.filter((item) => item.folder === name && item.unread).length
       : name === 'Starred' || name === 'Drafts'
         ? folderItems(items, name).length
-        : 0;
-  return (
-    <>
-      {Glyph ? <Glyph size={16} /> : <i className="mail-label" data-label={name} />}
-      <span>{name}</span>
-      <JuiceSwap className="mail-count" state={String(count)}>
-        {count || ''}
-      </JuiceSwap>
-    </>
-  );
+        : undefined;
+  return {
+    icon: Glyph ? <Glyph size={16} /> : <i className="mail-label" data-label={name} />,
+    count,
+    badge: count === undefined ? undefined : <JuiceSwap className="mail-count" state={count}>{count || ''}</JuiceSwap>,
+  };
 }
 
 function FolderMenu({ value, items, select }: { value: Folder; items: Letter[]; select: (folder: Folder) => void }) {
@@ -86,12 +85,17 @@ function FolderMenu({ value, items, select }: { value: Folder; items: Letter[]; 
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="mail-folder-menu" aria-label="Mailboxes">
-          {[...folders, ...labels].map((name) => (
-            <DropdownMenu.Item key={name} onSelect={() => select(name)}>
-              <FolderName name={name} items={items} />
-              {value === name && <Check size={16} />}
-            </DropdownMenu.Item>
-          ))}
+          {[...folders, ...labels].map((name) => {
+            const { icon, badge } = folderDetails(name, items);
+            return (
+              <DropdownMenu.Item key={name} aria-current={value === name ? 'page' : undefined} onSelect={() => select(name)}>
+                {icon}
+                <span className="mail-folder-title">{name}</span>
+                {badge}
+                <Check className="mail-folder-check" size={16} aria-hidden="true" />
+              </DropdownMenu.Item>
+            );
+          })}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -116,8 +120,8 @@ function MailRow({ item, selected, phone, open, tabStop, swiping, swipe, archive
   const recipient = people.findIndex((person) => person[1] === item.to);
   const handle = phone && item.author !== owner;
   const button = (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       className="mail-row"
       data-letter={item.id}
       data-unread={unread}
@@ -145,7 +149,7 @@ function MailRow({ item, selected, phone, open, tabStop, swiping, swipe, archive
           {item.body || (draft && 'Draft')}
         </span>
       </span>
-    </button>
+    </Button>
   );
   if (!handle) return button;
   const restore = item.folder === 'Archive';
@@ -213,19 +217,19 @@ function MailTransition({
 
 export default function MailWindow({
   device,
-  compact,
+  layout,
   state,
   dispatch,
   spring,
 }: {
   device: Device;
-  compact: boolean;
+  layout: 'single' | 'rail' | 'full';
   state: Mailbox;
   dispatch: Dispatch<MailAction>;
   spring: JuiceSpring;
 }) {
   const phone = device === 'phone';
-  const singlePane = phone || compact;
+  const singlePane = phone || layout === 'single';
   const { items, notice } = state;
   const { folder, selected, editing, query, unread } = state[device];
   const rows = visibleMail(items, state[device]);
@@ -235,7 +239,6 @@ export default function MailWindow({
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const anchor = useRef<string | null>(null);
-  const noticeText = useRef('');
   const focusAfter = useRef<'list' | 'editor' | 'back' | 'undo' | 'origin' | null>(null);
   const [swiped, setSwiped] = useState<string>();
   const [focused, setFocused] = useState<string>();
@@ -303,6 +306,21 @@ export default function MailWindow({
     setFocused(undefined);
     dispatch({ type: 'folder', device, folder: next });
   }
+  function mailboxItem(name: Folder) {
+    const { icon, badge, count } = folderDetails(name, items);
+    return (
+      <Sidebar.Item
+        key={name}
+        active={folder === name}
+        icon={icon}
+        badge={badge}
+        label={count ? name + ', ' + count : name}
+        onClick={() => changeFolder(name)}
+      >
+        {name}
+      </Sidebar.Item>
+    );
+  }
   useLayoutEffect(() => {
     // Safari can leave focus on the page after a mouse drag. Keep Escape
     // available without taking focus from an already focused swipe action.
@@ -313,7 +331,6 @@ export default function MailWindow({
     }
   }, [swiped]);
   useLayoutEffect(() => {
-    if (notice) noticeText.current = notices[notice.kind];
     const pending = focusAfter.current;
     focusAfter.current = null;
     if (!pending) return;
@@ -335,12 +352,28 @@ export default function MailWindow({
             find('.mail-row') ??
             find('.mail-search input'));
     target?.focus({ preventScroll: true });
+    if (target?.matches('.mail-back:focus-visible')) {
+      target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
     if (target?.matches('.mail-row')) revealRow(target);
+    if (target?.matches('textarea')) {
+      // Focus stays inside the preview. On short screens reveal the reply
+      // field without pulling the surrounding page away from the example.
+      const fields = target.closest('.mail-fields');
+      if (fields) fields.scrollTop = fields.scrollHeight;
+    }
   });
   function revealRow(el: HTMLElement, smooth = jm.active) {
     if (!list.current) return;
     const parent = list.current.getBoundingClientRect();
     const box = (el.closest('.mail-entry') ?? el).getBoundingClientRect();
+    // Undo can restore a row inside the list but below a short screen. A resize
+    // after leaving the demo must not pull the page back to a stale focus.
+    const listInView = parent.top < window.innerHeight && parent.bottom > 0;
+    if (listInView && el.matches(':focus-visible') && (box.top < 0 || box.bottom > window.innerHeight)) {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      return;
+    }
     const end = parent.bottom - parseFloat(getComputedStyle(list.current).scrollPaddingBlockEnd);
     if (box.top < parent.top - 0.5 || box.bottom > end + 0.5) {
       list.current.scrollBy({
@@ -384,15 +417,15 @@ export default function MailWindow({
       singlePane={singlePane}
       back={back}
       reply={() => compose(current.id)}
-      spring={spring}
       replies={items.filter((m) => m.replyTo === current.id && m.folder === 'Sent').reverse()}
       previous={activeIndex > 0 ? () => open(rows[activeIndex - 1]!) : undefined}
       next={activeIndex + 1 < rows.length ? () => open(rows[activeIndex + 1]!) : undefined}
     />
   ) : null;
   return (
-    <div
+    <AppShell.Root
       className="mail-window"
+      collapsed={!singlePane && layout === 'rail'}
       data-single={singlePane || undefined}
       role="region"
       aria-label={phone ? 'Phone mail' : 'Desktop mail'}
@@ -428,15 +461,15 @@ export default function MailWindow({
           <BatteryFull size={19} />
         </div>
       )}
-      <div className="mail-layout">
+      <AppShell.Body className="mail-layout">
         {!singlePane && (
-          <div className="mail-sidebar mail-scroll">
-            <div className="mail-logo">
+          <Sidebar.Root className="mail-sidebar">
+            <Sidebar.Header className="mail-logo">
               <Mail size={21} />
               Juice Mail
-            </div>
+            </Sidebar.Header>
             <Button
-              variant="signal"
+              variant="primary"
               className="mail-compose"
               title="Compose"
               leftIcon={<SquarePen size={16} />}
@@ -444,56 +477,52 @@ export default function MailWindow({
             >
               <span className="mail-compose-label">Compose</span>
             </Button>
-            <nav aria-label="Mailboxes">
-              {[...folders, ...labels].map((name) => (
-                <div key={name}>
-                  {name === labels[0] && <p>Labels</p>}
-                  <button
-                    type="button"
-                    title={name}
-                    aria-current={folder === name ? 'page' : undefined}
-                    onClick={() => changeFolder(name)}
-                  >
-                    <FolderName name={name} items={items} />
-                  </button>
-                </div>
-              ))}
-            </nav>
-            <div className="mail-account">
+            <Sidebar.Content aria-label="Mailboxes">
+              <Sidebar.Group aria-label="Folders">{folders.map(mailboxItem)}</Sidebar.Group>
+              <Sidebar.Group aria-label="Labels">
+                <Sidebar.GroupLabel>Labels</Sidebar.GroupLabel>
+                {labels.map(mailboxItem)}
+              </Sidebar.Group>
+            </Sidebar.Content>
+            <Sidebar.Footer className="mail-account">
               <Portrait person={owner} size={32} />
               <span>
                 <strong>{people[owner][0]}</strong>Fieldwork
               </span>
-            </div>
-          </div>
+            </Sidebar.Footer>
+          </Sidebar.Root>
         )}
         <div className="mail-list" inert={singlePane && reading} data-open={singlePane && reading}>
-          <div className="mail-list-head">
-            {singlePane ? (
-              <FolderMenu value={folder} items={items} select={changeFolder} />
-            ) : (
-              <h3>
-                <JuiceSwap state={folder}>{folder}</JuiceSwap>
-              </h3>
-            )}
-            {folder !== 'Drafts' && folder !== 'Sent' && (
-              <IconButton
-                variant="ghost"
-                label={filter}
-                title={filter}
-                pressed={unread}
-                className="mail-filter"
-                onClick={() => filterMail({ unread: !unread })}
-              >
-                <ListFilter size={18} />
-              </IconButton>
-            )}
-            {singlePane && (
-              <IconButton variant="signal" className="mail-compose" label="Compose" onClick={() => compose()}>
-                <SquarePen size={19} />
-              </IconButton>
-            )}
-          </div>
+          <AppHeader.Root className="mail-list-head">
+            <AppHeader.Left>
+              {singlePane ? (
+                <FolderMenu value={folder} items={items} select={changeFolder} />
+              ) : (
+                <h3>
+                  <JuiceSwap state={folder}>{folder}</JuiceSwap>
+                </h3>
+              )}
+            </AppHeader.Left>
+            <AppHeader.Right>
+              {folder !== 'Drafts' && folder !== 'Sent' && (
+                <IconButton
+                  variant="ghost"
+                  label={filter}
+                  title={filter}
+                  pressed={unread}
+                  className="mail-filter"
+                  onClick={() => filterMail({ unread: !unread })}
+                >
+                  <ListFilter size={18} />
+                </IconButton>
+              )}
+              {singlePane && (
+                <IconButton variant="signal" className="mail-compose" label="Compose" onClick={() => compose()}>
+                  <SquarePen size={19} />
+                </IconButton>
+              )}
+            </AppHeader.Right>
+          </AppHeader.Root>
           <TextField
             aria-label="Search mail"
             placeholder="Search mail"
@@ -523,18 +552,21 @@ export default function MailWindow({
               focusRow(rows[0].id);
             }}
           />
-          <div
-            ref={list}
-            className="mail-rows mail-scroll"
-            role="group"
-            aria-label={folder + ' messages'}
-            tabIndex={-1}
-            aria-description="Use the up and down arrows to browse. Press Enter to open."
-            onFocus={(e) => {
-              if (e.target.dataset.letter) setFocused(e.target.dataset.letter);
-            }}
-            onKeyDown={(e) => {
-              if ((e.target as HTMLElement).dataset.letter) navigation.onKeyDown(e);
+          <ScrollArea
+            label={folder + ' messages'}
+            className="mail-list-scroll"
+            viewportRef={list}
+            viewportProps={{
+              className: 'mail-rows',
+              role: 'group',
+              tabIndex: -1,
+              'aria-description': 'Use the up and down arrows to browse. Press Enter to open.',
+              onFocus(e) {
+                if (e.target.dataset.letter) setFocused(e.target.dataset.letter);
+              },
+              onKeyDown(e) {
+                if ((e.target as HTMLElement).dataset.letter) navigation.onKeyDown(e);
+              },
             }}
           >
             {/* Empty states and folder changes replace the whole page. Never
@@ -558,23 +590,27 @@ export default function MailWindow({
               </AnimatePresence>
             </div>
             {rows.length === 0 && (
-              <div className="mail-empty">
-                <MailOpen size={24} />
-                <p role="status">{query ? 'No results' : unread ? 'No unread messages' : 'No messages in ' + folder}</p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    focusAfter.current = 'list';
-                    if (!reason && folder === 'Inbox') changeFolder('Archive');
-                    else changeFolder(reason ? folder : 'Inbox');
-                  }}
-                >
-                  {reason ? 'Clear filters' : folder === 'Inbox' ? 'View archive' : 'Back to inbox'}
-                </Button>
-              </div>
+              <EmptyState
+                className="mail-empty"
+                variant="inline"
+                icon={<MailOpen size={22} />}
+                title={<span role="status">{query ? 'No results' : unread ? 'No unread messages' : 'No messages in ' + folder}</span>}
+                actions={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      focusAfter.current = 'list';
+                      if (!reason && folder === 'Inbox') changeFolder('Archive');
+                      else changeFolder(reason ? folder : 'Inbox');
+                    }}
+                  >
+                    {reason ? 'Clear filters' : folder === 'Inbox' ? 'View archive' : 'Back to inbox'}
+                  </Button>
+                }
+              />
             )}
-          </div>
+          </ScrollArea>
         </div>
         <div className="mail-detail" data-active={reading}>
           {/* A draft slides over the reader, preserving the reading position. */}
@@ -596,25 +632,15 @@ export default function MailWindow({
             )}
           </AnimatePresence>
           {!singlePane && !reading && (
-            <div className="mail-empty">
-              <p>{rows.length ? 'Open a draft to continue writing.' : 'Choose a message to read.'}</p>
-            </div>
+            <EmptyState
+              className="mail-empty"
+              variant="inline"
+              title={rows.length ? 'Open a draft to continue writing.' : 'Choose a message to read.'}
+            />
           )}
         </div>
-      </div>
-      <div className="j-reveal mail-notice" data-open={!!notice} aria-hidden={!notice} inert={!notice}>
-        <div>
-          <div>
-            <span>{notice ? notices[notice.kind] : noticeText.current}</span>
-            <Button className="mail-undo" variant="ghost" size="sm" onClick={() => act({ type: 'undo' })}>
-              Undo
-            </Button>
-            <IconButton variant="ghost" size="sm" label="Dismiss" onClick={() => act({ type: 'dismiss' })}>
-              <X size={15} />
-            </IconButton>
-          </div>
-        </div>
-      </div>
-    </div>
+      </AppShell.Body>
+      <MailNotice notice={notice} dispatch={act} />
+    </AppShell.Root>
   );
 }

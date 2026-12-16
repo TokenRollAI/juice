@@ -206,7 +206,7 @@ export function NotificationCenter({
                       if (item.unread) actions.markRead(item.id);
                       else actions.markUnread(item.id);
                     }}>
-                    <span className="j-inbox-symbol" aria-hidden="true"><Icon size={17} /></span>
+                    <span className="j-inbox-symbol" data-kind={item.kind} aria-hidden="true"><Icon size={17} /></span>
                     <span className="j-inbox-message"><strong>{item.title}</strong><span>{item.detail}</span></span>
                     <span className="j-inbox-when">{item.time}</span>
                     <span className="j-sr-only">{item.unread ? copy.markRead : copy.markUnread}</span>

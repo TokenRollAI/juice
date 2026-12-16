@@ -7,6 +7,7 @@ import {
   Button,
   RunCheckpoint,
   RunTimeline,
+  Textarea,
   useIsomorphicLayoutEffect,
   useJuiceAgentNode,
   type RunStep,
@@ -29,7 +30,6 @@ export default function ReleaseRun({ session }: { session?: ReleaseSession } = {
   const focus = useRef<'edit' | 'restore' | 'saved' | keyof Draft | null>(null);
   const composing = useRef(false);
   const formId = useId();
-  const errorId = useId();
 
   useEffect(() => (session ? undefined : model.dispose), [model, session]);
   useJuiceAgentNode('pattern-agent', 'AgentRun', view.snapshot, actions);
@@ -221,16 +221,17 @@ export default function ReleaseRun({ session }: { session?: ReleaseSession } = {
                   }
                 }}
               >
-                <label>
-                  <span className="j-release-label">
-                    Title
+                <div className="j-release-field">
+                  <div className="j-release-label">
+                    <label htmlFor={formId + '-title'}>Title</label>
                     <span aria-hidden="true">
                       {editor.title.length} / {limits.title}
                     </span>
-                  </span>
-                  <span className="j-agent-title-field">
+                  </div>
+                  <div className="j-agent-title-field">
                     <span aria-hidden="true">{editor.title + '\u200b'}</span>
-                    <textarea
+                    <Textarea
+                      id={formId + '-title'}
                       ref={titleInput}
                       value={editor.title}
                       rows={1}
@@ -239,40 +240,30 @@ export default function ReleaseRun({ session }: { session?: ReleaseSession } = {
                       enterKeyHint="done"
                       aria-multiline="false"
                       aria-keyshortcuts="Enter"
-                      aria-invalid={invalid === 'title'}
-                      aria-describedby={invalid === 'title' ? errorId : undefined}
-                      onChange={(e) => model.input('title', e.target.value.replace(/[\r\n\u2028\u2029]/g, ' '))}
+                      error={invalid === 'title' ? 'Enter a title to save this version.' : undefined}
+                      onChange={(value) => model.input('title', value.replace(/[\r\n\u2028\u2029]/g, ' '))}
                     />
-                  </span>
-                </label>
-                {invalid === 'title' && (
-                  <p id={errorId} role="alert">
-                    Enter a title to save this version.
-                  </p>
-                )}
-                <label>
-                  <span className="j-release-label">
-                    Summary
+                  </div>
+                </div>
+                <div className="j-release-field">
+                  <div className="j-release-label">
+                    <label htmlFor={formId + '-summary'}>Summary</label>
                     <span aria-hidden="true">
                       {editor.summary.length} / {limits.summary}
                     </span>
-                  </span>
-                  <textarea
+                  </div>
+                  <Textarea
+                    id={formId + '-summary'}
                     ref={summaryInput}
                     value={editor.summary}
                     rows={3}
                     maxLength={limits.summary}
                     required
-                    aria-invalid={invalid === 'summary'}
-                    aria-describedby={invalid === 'summary' ? errorId : undefined}
-                    onChange={(e) => model.input('summary', e.target.value)}
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    error={invalid === 'summary' ? 'Enter a summary to save this version.' : undefined}
+                    onChange={(value) => model.input('summary', value)}
                   />
-                </label>
-                {invalid === 'summary' && (
-                  <p id={errorId} role="alert">
-                    Enter a summary to save this version.
-                  </p>
-                )}
+                </div>
               </form>
             ) : (
               <div className="j-agent-draft" key={scope}>

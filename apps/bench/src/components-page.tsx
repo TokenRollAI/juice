@@ -3,8 +3,10 @@ import { patternHref, searchPatterns } from './pattern-data.ts';
 import { usePageTitle } from './library.tsx';
 import BlockView from './block-view.tsx';
 import './library.css';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { JuiceProvider, SegmentedControl, TextField, useJuice } from '@tokenroll/juice';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Badge, Button, EmptyState, IconButton, JuiceProvider, Kbd, Link, SegmentedControl, Switch, Tag, TextField, useJuice,
+} from '@tokenroll/juice';
 import { Boundary } from './ui/boundary.tsx';
 import { AnimatePresence, useInView } from 'motion/react';
 import { Drawer } from './ui/panel.tsx';
@@ -59,12 +61,8 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
               This moves the project out of your active workspace. You can restore it anytime.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <span className="j-btn" data-size="sm" data-variant="ghost">
-                Cancel
-              </span>
-              <span className="j-btn" data-size="sm" data-variant="primary">
-                Confirm Archive
-              </span>
+              <Button size="sm" variant="ghost">Cancel</Button>
+              <Button size="sm" variant="primary">Confirm Archive</Button>
             </div>
           </div>
         </div>
@@ -102,12 +100,8 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
               immediately.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-              <span className="j-btn" data-size="sm" data-variant="secondary">
-                Cancel
-              </span>
-              <span className="j-btn" data-size="sm" data-variant="danger">
-                Revoke token
-              </span>
+              <Button size="sm" variant="secondary">Cancel</Button>
+              <Button size="sm" variant="danger">Revoke token</Button>
             </div>
           </div>
         </div>
@@ -119,20 +113,14 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
             <div className="site-thumb-sheet-handle" />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ font: 'var(--juice-type-heading)' }}>Rollback release</span>
-              <span className="j-badge" data-tone="warn">
-                v2.3.9
-              </span>
+              <Badge tone="warn">v2.3.9</Badge>
             </div>
             <div style={{ font: 'var(--juice-type-compact)', color: 'var(--juice-soft)' }}>
               Restore traffic to the last verified deployment across 14 edge regions.
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-              <span className="j-btn" data-size="sm" data-variant="ghost">
-                Close
-              </span>
-              <span className="j-btn" data-size="sm" data-variant="signal">
-                Promote v2.3.9
-              </span>
+              <Button size="sm" variant="ghost">Close</Button>
+              <Button size="sm" variant="signal">Promote v2.3.9</Button>
             </div>
           </div>
         </div>
@@ -143,11 +131,11 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
           <div className="j-floating-pop j-menu-list site-thumb-menu">
             <div className="j-menu-item" data-highlighted="true">
               <span>Duplicate layer</span>
-              <kbd className="j-kbd">⌘D</kbd>
+              <Kbd>⌘D</Kbd>
             </div>
             <div className="j-menu-item">
               <span>Copy CSS selector</span>
-              <kbd className="j-kbd">⌘C</kbd>
+              <Kbd>⌘C</Kbd>
             </div>
             <div className="j-menu-item">
               <span>Show grid guides</span>
@@ -158,7 +146,7 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Trash2 size={13} /> Delete layer
               </span>
-              <kbd className="j-kbd">⌫</kbd>
+              <Kbd>⌫</Kbd>
             </div>
           </div>
         </div>
@@ -167,9 +155,7 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
       return (
         <div className="site-thumb-dropdown-frame">
           <div style={{ display: 'flex', justifyContent: 'flex-end', width: 248 }}>
-            <span className="j-btn" data-size="sm" data-variant="secondary">
-              Block actions ▾
-            </span>
+            <Button size="sm" variant="secondary">Block actions ▾</Button>
           </div>
           <div className="j-floating-pop j-menu-list site-thumb-menu">
             <div className="j-menu-item">
@@ -178,15 +164,15 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
             </div>
             <div className="j-menu-item" data-highlighted="true">
               <span>Duplicate</span>
-              <kbd className="j-kbd">⌘D</kbd>
+              <Kbd>⌘D</Kbd>
             </div>
             <div className="j-menu-item">
               <span>Copy Link</span>
-              <kbd className="j-kbd">⌘L</kbd>
+              <Kbd>⌘L</Kbd>
             </div>
             <div className="j-menu-item" data-tone="danger">
               <span>Delete Block</span>
-              <kbd className="j-kbd">⌫</kbd>
+              <Kbd>⌫</Kbd>
             </div>
           </div>
         </div>
@@ -199,9 +185,7 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, font: 'var(--juice-type-item)' }}>
                 <SlidersHorizontal size={13} /> Inspector
               </span>
-              <span className="j-badge" data-tone="signal">
-                Live
-              </span>
+              <Badge tone="signal">Live</Badge>
             </div>
             <div style={{ display: 'grid', gap: 8 }}>
               <div
@@ -215,9 +199,7 @@ function renderContainedOverlayThumb(blockId: string): ReactNode | null {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', font: 'var(--juice-type-label)' }}>
                 <span>Snap to grid</span>
-                <span className="j-switch" data-checked="true" style={{ pointerEvents: 'none' }}>
-                  <span className="j-switch-thumb" />
-                </span>
+                <Switch defaultChecked aria-label="Snap to grid" />
               </div>
             </div>
           </div>
@@ -268,10 +250,11 @@ function LiveThumbnail({ entry }: { entry: EnrichedComponentEntry }) {
 
 // Avoid running 120 offscreen demos. Keep a live example after a person
 // touches it, and reserve the measured height of untouched examples on scroll.
-function InteractiveExample({ entry }: { entry: EnrichedComponentEntry }) {
+function InteractiveExample({ entry, returning }: { entry: EnrichedComponentEntry; returning: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const visible = useInView(ref, { margin: '600px 0px' });
-  const [used, keep] = useState(false);
+  // Render the return destination before restoring the position of its title.
+  const [used, keep] = useState(returning);
   const mounted = visible || used;
   const height = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -313,61 +296,85 @@ function NotFoundState({ slug }: { slug: string }) {
       <div className="site-notfound">
         <h1 className="site-comp-h1">Component not found</h1>
         <p className="site-comp-lead">
-          Nothing on this site is called <code>{slug}</code>. It may have been renamed — search below or browse the full
-          list.
+          <code>{slug}</code> may have been renamed. Search for another name or browse the full list.
         </p>
-        <label className="site-notfound-search">
-          <Search size={15} aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            autoFocus
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search components"
-            placeholder="Search components…"
-          />
-        </label>
+        <TextField
+          wrapperClassName="site-notfound-search"
+          prefix={<Search size={15} aria-hidden="true" />}
+          type="search"
+          value={query}
+          autoFocus
+          clearable
+          clearLabel="Clear search"
+          onChange={setQuery}
+          aria-label="Search components"
+          placeholder="Search components…"
+        />
         {results.length > 0 ? (
           <ul className="site-notfound-results">
             {results.map((entry) => (
               <li key={entry.block.id}>
-                <a href={componentHref(entry, query)}>
+                <Link variant="quiet" href={componentHref(entry, query)}>
                   <span>{entry.title}</span>
                   <span className="site-notfound-cat">{entry.pillarLabel}</span>
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="site-comp-subnote">No matches for &ldquo;{query}&rdquo;.</p>
+          <EmptyState variant="inline" role="status" title="No matching components" />
         )}
-        <a href="#/components/overview" className="site-text-link">
+        <Link variant="quiet" href="#/components/overview" className="site-text-link">
           <LayoutGrid size={14} aria-hidden="true" />
           <span>All {COMPONENT_COUNT} components</span>
-        </a>
+        </Link>
       </div>
     </article>
   );
 }
 
+type OverviewMode = 'browse' | 'live';
+type OverviewCategory = 'all' | ComponentPillarId;
+type GalleryPosition = { href: string; id: string; top: number; query: string };
+
+function overviewHref(mode: OverviewMode, category: OverviewCategory) {
+  const params = new URLSearchParams();
+  if (mode === 'live') params.set('mode', mode);
+  if (category !== 'all') params.set('category', category);
+  return '#/components/overview' + (params.size ? '?' + params.toString() : '');
+}
+
 export function ComponentsPage({
   activeView,
+  gallery = 'browse',
+  overviewPillar = 'all',
   vue = false,
   prompt,
   onOpenSearch,
 }: {
   activeView: ComponentViewTarget;
+  gallery?: OverviewMode;
+  overviewPillar?: OverviewCategory;
   vue?: boolean;
   prompt: string;
   onOpenSearch: () => void;
 }) {
   const [sidebarQuery, setSidebarQuery] = useState('');
-  const [gallery, setGallery] = useState<'browse' | 'live'>('browse');
   const live = gallery === 'live';
-  const [overviewPillar, setOverviewPillar] = useState<'all' | ComponentPillarId>('all');
+  const setGallery = (mode: OverviewMode) => { location.hash = overviewHref(mode, overviewPillar); };
+  function setOverviewPillar(category: OverviewCategory) {
+    if (activeView === 'overview' && category !== overviewPillar) location.hash = overviewHref(gallery, category);
+  }
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [returnTile, setReturnTile] = useState<GalleryPosition>();
+  const previousView = useRef(activeView);
 
-  const sidebarRef = useRef<HTMLElement | null>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const filterRef = useRef<HTMLInputElement>(null);
+  const drawerFilterRef = useRef<HTMLInputElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const allCategories = useRef<HTMLButtonElement>(null);
 
   const isOverview = activeView === 'overview';
   const activeEntry = useMemo(() => (isOverview ? null : findComponentEntry(activeView)), [activeView, isOverview]);
@@ -376,34 +383,74 @@ export function ComponentsPage({
   const prevEntry = ORDERED_COMPONENTS[index - 1];
   const nextEntry = ORDERED_COMPONENTS[index + 1];
 
+  // The shell starts new pages at the top. On the way back, keep the tile
+  // the reader opened at the same height, even if a preview changed size.
+  useLayoutEffect(() => {
+    const from = previousView.current;
+    previousView.current = activeView;
+    if (!isOverview || from === 'overview' || !returnTile) return;
+    setReturnTile(undefined);
+    if (returnTile.query !== sidebarQuery || location.hash !== returnTile.href) return;
+    const link = document.getElementById('catalog-' + returnTile.id);
+    if (!link) return;
+    link.focus({ preventScroll: true });
+    window.scrollBy({ top: link.getBoundingClientRect().top - returnTile.top, behavior: 'instant' });
+  }, [activeView, isOverview, returnTile, sidebarQuery]);
+
   useEffect(() => {
-    const container = sidebarRef.current;
-    const active = container?.querySelector<HTMLElement>('[data-sidebar-active="true"]');
+    const container = mobileNavOpen ? drawerRef.current : sidebarRef.current;
+    const active = container?.querySelector<HTMLElement>('[aria-current="page"]');
     const scroll = active?.closest<HTMLElement>('.site-comp-sidebar-scroll');
     if (active && scroll) {
       const delta = active.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
       if (delta < 0 || delta + active.offsetHeight > scroll.clientHeight) scroll.scrollTop += delta - 60;
     }
-  }, [activeView]);
+  }, [activeView, mobileNavOpen]);
 
-  const filteredPillars = useMemo(() => {
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const desktop = matchMedia('(min-width: 961px)');
+    const close = () => setMobileNavOpen(false);
+    desktop.addEventListener('change', close);
+    window.addEventListener('hashchange', close);
+    return () => {
+      desktop.removeEventListener('change', close);
+      window.removeEventListener('hashchange', close);
+    };
+  }, [mobileNavOpen]);
+
+  function filter(query: string) {
+    setSidebarQuery(query);
+    // Typing inside the sheet must not navigate or change its focus return point.
+    if (!mobileNavOpen) setOverviewPillar('all');
+    const container = mobileNavOpen ? drawerRef.current : sidebarRef.current;
+    container?.querySelector('.site-comp-sidebar-scroll')?.scrollTo(0, 0);
+  }
+
+  function clearFilters() {
+    filter('');
+    const input = mobileNavOpen ? drawerFilterRef.current : filterRef.current;
+    (input?.getClientRects().length ? input : mobileTrigger.current)?.focus({ preventScroll: true });
+  }
+
+  const categories = useMemo(() => {
     const q = sidebarQuery.trim();
     if (!q) return PILLAR_GROUPS;
     const hits = new Set(searchComponents(q).map((e) => e.block.id));
     return PILLAR_GROUPS.map((group) => ({
       ...group,
       entries: group.entries.filter((entry) => hits.has(entry.block.id)),
-    })).filter((group) => group.entries.length > 0);
+    }));
   }, [sidebarQuery]);
 
-  const overviewGroups = useMemo(() => {
-    const base = sidebarQuery.trim() ? filteredPillars : PILLAR_GROUPS;
-    return overviewPillar === 'all' ? base : base.filter((g) => g.id === overviewPillar);
-  }, [filteredPillars, overviewPillar, sidebarQuery]);
+  const filteredPillars = categories.filter((group) => group.entries.length > 0);
+  const overviewGroups = filteredPillars.filter((g) => overviewPillar === 'all' || g.id === overviewPillar);
+  const matchCount = filteredPillars.reduce((sum, group) => sum + group.entries.length, 0);
 
   const matchingPatterns = sidebarQuery.trim() ? searchPatterns(sidebarQuery) : [];
   const showPatterns = matchingPatterns.length > 0 && overviewPillar === 'all';
   const totalFilteredCount = overviewGroups.reduce((sum, group) => sum + group.entries.length, 0);
+  const otherMatches = !totalFilteredCount && (matchCount > 0 || matchingPatterns.length > 0);
 
   const linkTo = (entry: EnrichedComponentEntry) => componentHref(entry, sidebarQuery, vue);
 
@@ -413,12 +460,16 @@ export function ComponentsPage({
       <>
         <div className="site-comp-sidebar-top">
           <TextField
+            ref={isMobileDrawer ? drawerFilterRef : filterRef}
             wrapperClassName="site-comp-filter-box"
             prefix={<Search size={14} aria-hidden="true" />}
             value={sidebarQuery}
-            onChange={(query) => {
-              setSidebarQuery(query);
-              setOverviewPillar('all');
+            onChange={filter}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || event.nativeEvent.isComposing || !sidebarQuery) return;
+              event.preventDefault();
+              event.stopPropagation();
+              filter('');
             }}
             placeholder={`Filter ${COMPONENT_COUNT} components`}
             aria-label="Filter components"
@@ -434,23 +485,23 @@ export function ComponentsPage({
               <ul className="site-comp-nav-list">
                 {GET_STARTED_LINKS.map((item) => (
                   <li key={item.href}>
-                    <a href={item.href} className="site-comp-nav-link" onClick={() => setMobileNavOpen(false)}>
+                    <Link variant="quiet" href={item.href} className="site-comp-nav-link" onClick={() => setMobileNavOpen(false)}>
                       {item.label}
-                    </a>
+                    </Link>
                   </li>
                 ))}
                 <li>
-                  <a
+                  <Link
+                    variant="quiet"
                     href="#/components/overview"
                     className="site-comp-nav-link"
                     data-active={isOverview ? 'true' : undefined}
-                    data-sidebar-active={!isMobileDrawer && isOverview ? 'true' : undefined}
                     aria-current={isOverview ? 'page' : undefined}
                     onClick={() => setMobileNavOpen(false)}
                   >
                     <span>All components</span>
                     <span className="site-comp-nav-count">{COMPONENT_COUNT}</span>
-                  </a>
+                  </Link>
                 </li>
               </ul>
             </div>
@@ -462,13 +513,14 @@ export function ComponentsPage({
               <ul className="site-comp-nav-list">
                 {matchingPatterns.map((item) => (
                   <li key={item.id}>
-                    <a
+                    <Link
+                      variant="quiet"
                       className="site-comp-nav-link"
                       href={patternHref(item, sidebarQuery)}
                       onClick={() => setMobileNavOpen(false)}
                     >
                       {item.title}
-                    </a>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -486,16 +538,16 @@ export function ComponentsPage({
                       const active = activeEntry?.block.id === entry.block.id;
                       return (
                         <li key={entry.block.id}>
-                          <a
+                          <Link
+                            variant="quiet"
                             href={linkTo(entry)}
                             className="site-comp-nav-link"
                             data-active={active ? 'true' : undefined}
-                            data-sidebar-active={!isMobileDrawer && active ? 'true' : undefined}
                             aria-current={active ? 'page' : undefined}
                             onClick={() => setMobileNavOpen(false)}
                           >
                             {entry.title}
-                          </a>
+                          </Link>
                         </li>
                       );
                     })}
@@ -503,12 +555,13 @@ export function ComponentsPage({
                 </div>
               ))
             : !matchingPatterns.length && (
-                <div className="site-comp-sidebar-empty">
-                  <p>No components match &ldquo;{sidebarQuery}&rdquo;.</p>
-                  <button type="button" className="site-comp-sidebar-reset" onClick={() => setSidebarQuery('')}>
-                    Clear filter
-                  </button>
-                </div>
+                <EmptyState
+                  variant="inline"
+                  className="site-comp-sidebar-empty"
+                  role="status"
+                  title="No matching components"
+                  actions={<Button size="sm" variant="secondary" onClick={clearFilters}>Clear filter</Button>}
+                />
               )}
         </div>
       </>
@@ -520,11 +573,11 @@ export function ComponentsPage({
       <header className="site-comp-header">
         <div className="site-comp-overview-title-row">
           <h1 className="site-comp-h1">Components</h1>
-          <span className="site-count-pill">
+          <Badge className="site-count-pill" role="status">
             {totalFilteredCount !== COMPONENT_COUNT
               ? `${totalFilteredCount} of ${COMPONENT_COUNT}`
               : `${COMPONENT_COUNT} components`}
-          </span>
+          </Badge>
           <SegmentedControl
             className="site-gallery-mode"
             role="group"
@@ -542,32 +595,40 @@ export function ComponentsPage({
             ? 'Interact with each example here. Open its title for code and agent actions.'
             : 'Try a component, copy its code, or take the example into your AI editor.'}
         </p>
+        {sidebarQuery.trim() && (
+          <Tag className="site-mobile-query" removeLabel="Clear filter" onRemove={clearFilters}>
+            {sidebarQuery.trim()}
+          </Tag>
+        )}
 
-        <CategoryStrip active={overviewPillar}>
-          <button
-            type="button"
-            className="site-category-pill"
-            aria-pressed={overviewPillar === 'all'}
-            data-active={overviewPillar === 'all' ? 'true' : undefined}
-            onClick={() => setOverviewPillar('all')}
-          >
-            <span>All</span>
-            <span className="site-category-count">{COMPONENT_COUNT}</span>
-          </button>
-          {PILLAR_GROUPS.map((group) => (
-            <button
-              key={group.id}
-              type="button"
+        {(matchCount > 0 || overviewPillar !== 'all') && (
+          <CategoryStrip active={overviewPillar}>
+            <Button
+              ref={allCategories}
+              size="sm"
+              variant="outline"
               className="site-category-pill"
-              aria-pressed={overviewPillar === group.id}
-              data-active={overviewPillar === group.id ? 'true' : undefined}
-              onClick={() => setOverviewPillar(group.id)}
+              pressed={overviewPillar === 'all'}
+              onClick={() => setOverviewPillar('all')}
             >
-              <span>{group.label}</span>
-              <span className="site-category-count">{group.entries.length}</span>
-            </button>
-          ))}
-        </CategoryStrip>
+              <span>All</span>
+              <span className="site-category-count">{matchCount}</span>
+            </Button>
+            {categories.map((group) => (group.entries.length > 0 || group.id === overviewPillar) && (
+              <Button
+                key={group.id}
+                size="sm"
+                variant="outline"
+                className="site-category-pill"
+                pressed={overviewPillar === group.id}
+                onClick={() => setOverviewPillar(group.id)}
+              >
+                <span>{group.label}</span>
+                <span className="site-category-count">{group.entries.length}</span>
+              </Button>
+            ))}
+          </CategoryStrip>
+        )}
       </header>
 
       {showPatterns && (
@@ -575,13 +636,13 @@ export function ComponentsPage({
           <h2 className="site-comp-overview-h2">Patterns</h2>
           <div className="site-api-block-grid">
             {matchingPatterns.map((item) => (
-              <a key={item.id} className="site-api-block-btn" href={patternHref(item, sidebarQuery)}>
+              <Link variant="quiet" key={item.id} className="site-api-block-btn" href={patternHref(item, sidebarQuery)}>
                 <div className="site-api-block-text">
                   <div className="site-api-block-name">{item.title}</div>
                   <div className="site-api-block-desc">{item.components.join(' · ')}</div>
                 </div>
                 <ArrowRight size={14} aria-hidden="true" />
-              </a>
+              </Link>
             ))}
           </div>
         </section>
@@ -593,7 +654,7 @@ export function ComponentsPage({
               <div className="site-comp-overview-group-head">
                 <h2 id={`cat-${group.id}`} className="site-comp-overview-h2">
                   {group.label}
-                  <span className="site-comp-overview-count">{group.entries.length}</span>
+                  <Badge className="site-comp-overview-count">{group.entries.length}</Badge>
                 </h2>
                 <p className="site-comp-overview-sub">{group.description}</p>
               </div>
@@ -601,16 +662,29 @@ export function ComponentsPage({
               <div className="site-gallery" data-mode={gallery} key={gallery}>
                 {group.entries.map((entry) => (
                   <div key={entry.block.id} className="site-gallery-tile enter">
-                    {live ? <InteractiveExample entry={entry} /> : <LiveThumbnail entry={entry} />}
+                    {live ? (
+                      <InteractiveExample entry={entry} returning={returnTile?.id === entry.block.id} />
+                    ) : <LiveThumbnail entry={entry} />}
                     <div className="site-gallery-meta">
-                      <a
+                      <Link
+                        variant="quiet"
+                        id={'catalog-' + entry.block.id}
                         href={linkTo(entry)}
                         className="site-gallery-link"
-                        onClick={() => setMobileNavOpen(false)}
+                        onClick={(event) => {
+                          if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                          const link = event.currentTarget;
+                          setReturnTile({
+                            href: overviewHref(gallery, overviewPillar),
+                            id: entry.block.id,
+                            top: link.getBoundingClientRect().top,
+                            query: sidebarQuery,
+                          });
+                        }}
                       >
                         {entry.title}
                         {live && <ArrowUpRight size={16} aria-hidden="true" />}
-                      </a>
+                      </Link>
                       <span className="site-gallery-desc">{entry.block.caption}</span>
                     </div>
                   </div>
@@ -621,20 +695,18 @@ export function ComponentsPage({
         </div>
       ) : (
         !showPatterns && (
-          <div className="site-empty-box">
-            <div className="site-empty-title">No components match &ldquo;{sidebarQuery}&rdquo;</div>
-            <div className="site-empty-sub">Try a task word like “date”, “upload” or “approve”.</div>
-            <button
-              type="button"
-              className="site-comp-sidebar-reset"
-              onClick={() => {
-                setSidebarQuery('');
+          <EmptyState
+            title={otherMatches ? 'No matches in this category' : <>No components match &ldquo;{sidebarQuery}&rdquo;</>}
+            description={otherMatches ? undefined : 'Try a task word like “date”, “upload” or “approve”.'}
+            actions={otherMatches ? (
+              <Button onClick={() => {
                 setOverviewPillar('all');
-              }}
-            >
-              Clear filters
-            </button>
-          </div>
+                allCategories.current?.focus();
+              }}>
+                Show all matches
+              </Button>
+            ) : <Button onClick={clearFilters}>Clear filters</Button>}
+          />
         )
       )}
     </article>
@@ -643,11 +715,16 @@ export function ComponentsPage({
   return (
     <div className="site-comp-shell">
       <div className="site-comp-mobile-bar">
-        <button
-          type="button"
+        <Button
+          ref={mobileTrigger}
+          variant="secondary"
+          size="sm"
           className="site-comp-mobile-trigger"
           aria-haspopup="dialog"
-          onClick={() => setMobileNavOpen(true)}
+          onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            setMobileNavOpen(true);
+          }}
           aria-expanded={mobileNavOpen}
           aria-label={(isOverview ? 'All components' : (activeEntry?.title ?? 'Not found')) + ', open component list'}
         >
@@ -656,45 +733,38 @@ export function ComponentsPage({
             {isOverview ? 'All components' : (activeEntry?.title ?? 'Not found')}
           </span>
           <ChevronDown className="j-reveal-arrow" size={14} aria-hidden="true" />
-        </button>
+        </Button>
 
         {activeEntry ? (
           <div className="site-comp-mobile-stepper">
-            <button
-              type="button"
-              className="site-comp-mobile-step-btn"
+            <IconButton
+              size="md"
               disabled={!prevEntry}
               onClick={() => { if (prevEntry) location.hash = linkTo(prevEntry); }}
-              aria-label={prevEntry ? `Previous: ${prevEntry.title}` : 'No previous component'}
+              label={prevEntry ? `Previous: ${prevEntry.title}` : 'No previous component'}
             >
               <ArrowLeft size={15} />
-            </button>
-            <button
-              type="button"
-              className="site-comp-mobile-step-btn"
+            </IconButton>
+            <IconButton
+              size="md"
               disabled={!nextEntry}
               onClick={() => { if (nextEntry) location.hash = linkTo(nextEntry); }}
-              aria-label={nextEntry ? `Next: ${nextEntry.title}` : 'No next component'}
+              label={nextEntry ? `Next: ${nextEntry.title}` : 'No next component'}
             >
               <ArrowRight size={15} />
-            </button>
+            </IconButton>
           </div>
         ) : (
-          <button
-            type="button"
-            className="site-comp-mobile-step-btn"
-            onClick={onOpenSearch}
-            aria-label="Search components"
-          >
+          <IconButton size="md" onClick={onOpenSearch} label="Search components">
             <Search size={15} />
-          </button>
+          </IconButton>
         )}
       </div>
 
       <AnimatePresence>
         {mobileNavOpen && (
           <Drawer heading="Components" side="left" close={() => setMobileNavOpen(false)}>
-            <div className="mobile-choices">{renderSidebarContents(true)}</div>
+            <div className="mobile-choices" ref={drawerRef}>{renderSidebarContents(true)}</div>
           </Drawer>
         )}
       </AnimatePresence>
@@ -710,7 +780,15 @@ export function ComponentsPage({
           ) : isNotFound ? (
             <NotFoundState key={activeView} slug={activeView} />
           ) : (
-            activeEntry && <ComponentDetail entry={activeEntry} prompt={prompt} usingVue={vue} key={activeEntry.block.id} />
+            activeEntry && (
+              <ComponentDetail
+                key={activeEntry.block.id}
+                entry={activeEntry}
+                prompt={prompt}
+                usingVue={vue}
+                overviewHref={returnTile?.href}
+              />
+            )
           )}
         </div>
       </div>
@@ -741,7 +819,13 @@ export default function ComponentsRoute({
   const title =
     component === 'overview' ? 'Components' : (findComponentEntry(component)?.title ?? 'Component not found');
   const entry = findComponentEntry(component);
-  const vue = new URLSearchParams(query).get('framework') === 'vue' && !!entry && buildVueExampleCode(entry).supported;
-  usePageTitle('#/components/' + encodeURIComponent(component) + (vue ? '?framework=vue' : ''), title + (vue ? ' · Vue 3' : ''));
-  return <ComponentsPage activeView={component} vue={vue} onOpenSearch={search} prompt={prompt} />;
+  const params = new URLSearchParams(query);
+  const vue = params.get('framework') === 'vue' && !!entry && buildVueExampleCode(entry).supported;
+  const mode = params.get('mode') === 'live' ? 'live' : 'browse';
+  const category = PILLAR_GROUPS.find(group => group.id === params.get('category'))?.id ?? 'all';
+  const href = component === 'overview' ? overviewHref(mode, category)
+    : '#/components/' + encodeURIComponent(component) + (vue ? '?framework=vue' : '');
+  usePageTitle(href, title + (vue ? ' · Vue 3' : ''));
+  return <ComponentsPage activeView={component} vue={vue} gallery={mode} overviewPillar={category}
+    onOpenSearch={search} prompt={prompt} />;
 }

@@ -24,6 +24,7 @@ const compilerOptions = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   jsx: ts.JsxEmit.ReactJSX,
   strict: true,
+  noUnusedLocals: true,
   noUncheckedIndexedAccess: true,
   noUncheckedSideEffectImports: false, // CSS import paths are checked below.
   skipLibCheck: true,
@@ -141,6 +142,8 @@ function verifySearch(meta) {
     ToolApprovalGate: 'tool-approval-gate',
     toolapprovalgate: 'tool-approval-gate',
     JRollingNumber: 'rolling-number',
+    JSlider: 'range-number-kit',
+    JNumberField: 'range-number-kit',
     JTabs: 'tabs-morph',
     JAccordion: 'accordion-kit',
     JPagination: 'nav-pagination',

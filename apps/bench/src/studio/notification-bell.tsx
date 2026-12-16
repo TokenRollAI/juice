@@ -1,11 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { IconButton, NotificationBell, useJuiceAgentNode } from '@tokenroll/juice';
 
-export default function Example({ id = 'notification-bell' }: { id?: string } = {}) {
-  const [count, setCount] = useState(8);
-  const [muted, setMuted] = useState(false);
+type Settings = { count: number; muted: boolean };
+
+export default function Example({ id = 'notification-bell', initial, onChange }: {
+  id?: string;
+  initial?: Settings;
+  onChange?: (next: Settings) => void;
+} = {}) {
+  const [count, setCount] = useState(initial?.count ?? 8);
+  const [muted, setMuted] = useState(initial?.muted ?? false);
+  useEffect(() => { onChange?.({ count, muted }); }, [count, muted, onChange]);
   function add() { setCount(n => Math.min(n + 1, 999)); }
   function read() { setCount(n => Math.max(n - 1, 0)); }
   function toggleMute() { setMuted(value => !value); }
@@ -15,8 +22,8 @@ export default function Example({ id = 'notification-bell' }: { id?: string } = 
   });
 
   return (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 18, padding: '12px 0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+    <div className="j-slab j-notify-example j-bell-example">
+      <div className="j-notify-tools">
         <IconButton size="lg" label="Read one notification" disabled={!count} onClick={read}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M2 8h12" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />

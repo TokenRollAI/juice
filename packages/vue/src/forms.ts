@@ -1,26 +1,33 @@
 import {
   defineComponent,
+  getCurrentInstance,
   h,
+  inject,
   mergeProps,
   nextTick,
   onBeforeUnmount,
   onMounted,
   onUpdated,
   ref,
+  shallowRef,
+  ssrContextKey,
   vModelText,
   withDirectives,
   type PropType,
   type VNode,
+  type VNodeChild,
   type ButtonHTMLAttributes,
+  type ExtractPropTypes,
   type InputHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'vue';
 import { pressEvents, useJuice, useJuiceMotion, useJuiceAgentNode, useModel } from './runtime.ts';
-import { checkboxMark } from './internal/core.ts';
+import { checkboxMark, guardActionKey } from './internal/core.ts';
 
 // Vue forwards native attributes at runtime. Include the same attributes in
 // strict template types without shadowing the component's own props.
-export type NativeControl<C extends new () => { $props: object }, A> = C &
-  (new () => InstanceType<C> & {
+export type NativeControl<C extends new () => { $props: object }, A, Methods = unknown> = C &
+  (new () => InstanceType<C> & Methods & {
     $props: InstanceType<C>['$props'] & Omit<A, keyof InstanceType<C>['$props']>;
     focus: (options?: FocusOptions) => void;
   });
@@ -137,6 +144,7 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
             'data-checked': mixed ? 'indeterminate' : String(checked.value),
             'data-indeterminate': mixed || undefined,
             class: checkbox ? 'j-checkbox' : 'j-switch',
+            onKeydown: guardActionKey,
             onClick: (event: MouseEvent) => {
               if (!event.defaultPrevented) toggle();
             },
@@ -150,7 +158,7 @@ function createToggle(kind: 'Switch' | 'Checkbox') {
                   ],
                   11,
                 )
-              : h('i', { class: 'j-switch-thumb', 'aria-hidden': 'true' }),
+              : h('i', { class: 'j-switch-thumb', 'data-part': 'thumb', 'aria-hidden': 'true' }),
           ],
         );
         const label = slots.default?.() ?? props.label;
@@ -204,7 +212,9 @@ const ButtonControl = /* @__PURE__ */ defineComponent({
     expose({ focus: (options?: FocusOptions) => button.value?.focus(options) });
     return () => {
       const lead = slots.leading?.();
+      const trailing = slots.trailing?.();
       const reserve = !!lead?.length && !props.size.startsWith('icon');
+      const reserveEnd = !reserve && props.loading !== undefined && !!trailing?.length && !props.size.startsWith('icon');
       const spinner = props.loading !== undefined && h('span', {
         class: ['j-btn-spinner', { 'j-btn-spinner-spin': props.loading && active.value }],
         'aria-hidden': true,
@@ -222,6 +232,7 @@ const ButtonControl = /* @__PURE__ */ defineComponent({
           'data-variant': props.variant,
           'data-loading': props.loading,
           'data-has-leading': reserve || undefined,
+          'data-has-trailing': reserveEnd || undefined,
           'aria-busy': props.loading || undefined,
           'aria-pressed': props.pressed,
           'aria-disabled': props.loading || undefined,
@@ -236,11 +247,11 @@ const ButtonControl = /* @__PURE__ */ defineComponent({
           },
         },
         [
-          !reserve && spinner,
-          h('span', { class: 'j-btn-content' }, [
+          !reserve && !reserveEnd && spinner,
+          h('span', { class: 'j-btn-content', 'data-part': 'content' }, [
             reserve ? h('span', { class: 'j-btn-leading' }, [h('span', lead), spinner]) : lead,
             slots.default?.(),
-            slots.trailing?.(),
+            reserveEnd ? h('span', { class: 'j-btn-leading' }, [h('span', trailing), spinner]) : trailing,
           ]),
         ],
       );
@@ -271,123 +282,181 @@ const IconControl = /* @__PURE__ */ defineComponent({
 });
 export const JIconButton = IconControl as NativeControl<typeof IconControl, ButtonHTMLAttributes>;
 
+const textProps = {
+  id: String,
+  modelValue: String,
+  defaultValue: { type: String, default: '' },
+  label: String,
+  disabled: Boolean,
+  readonly: Boolean,
+  hint: String,
+  error: String,
+  wrapperClassName: String,
+};
+const textEmits = { 'update:modelValue': (_value: string) => true };
+
+// Both native controls use the same IME, form reset and accessible description behavior.
+function useTextControl(
+  tag: 'input' | 'textarea',
+  props: ExtractPropTypes<typeof textProps>,
+  attrs: Record<string, unknown>,
+  emit: (event: 'update:modelValue', value: string) => void,
+) {
+  const field = shallowRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  // HTML parsing consumes the first newline immediately after a textarea start tag.
+  const ssrTextarea = tag === 'textarea' && !!inject(ssrContextKey, null);
+  const value = useModel(
+    () => props.modelValue,
+    props.defaultValue,
+    (next) => emit('update:modelValue', next),
+  );
+  const focus = (options?: FocusOptions) => field.value?.focus(options);
+  const select = () => field.value?.select();
+  let form: HTMLFormElement | null = null;
+  function reset(e: Event) {
+    const input = field.value;
+    const before = value.value;
+    function restore() {
+      if (!input || e.defaultPrevented || field.value !== input || input.form !== e.target) return;
+      if (props.modelValue === undefined && value.value === before && before !== props.defaultValue) {
+        value.value = props.defaultValue;
+      }
+      if (input.value !== value.value) input.value = value.value;
+    }
+    void nextTick(() => {
+      // A native reset button can flush microtasks between event listeners,
+      // before cancellation and the browser's own reset have taken effect.
+      if (e.eventPhase !== Event.NONE) requestAnimationFrame(restore);
+      else restore();
+    });
+  }
+  function updateOwner() {
+    const owner = field.value?.form ?? null;
+    if (owner === form) return;
+    form?.removeEventListener('reset', reset);
+    form = owner;
+    form?.addEventListener('reset', reset);
+  }
+  onMounted(updateOwner);
+  onUpdated(updateOwner);
+  onBeforeUnmount(() => form?.removeEventListener('reset', reset));
+
+  function render(id: string | undefined, decorate?: (input: VNode) => VNodeChild[]) {
+    const invalid = props.error ? true : attrs['aria-invalid'];
+    const hint = id && props.hint ? id + '-hint' : undefined;
+    const error = id ? id + '-error' : undefined;
+    const input = withDirectives(
+      h(tag, mergeProps(attrs, {
+        id,
+        ref: field,
+        class: 'j-input-el',
+        disabled: props.disabled,
+        readonly: props.readonly,
+        'aria-invalid': invalid,
+        'aria-describedby': [attrs['aria-describedby'], hint, props.error && error].filter(Boolean).join(' ') || undefined,
+        'onUpdate:modelValue': (next: string | number) => {
+          const text = String(next);
+          value.value = text;
+          // If a parent normalizes a paste back to the previous string, Vue
+          // skips the render. Reconcile only that edit, never a newer one.
+          if (tag === 'textarea' && props.modelValue !== undefined && text !== props.modelValue) {
+            void nextTick(() => {
+              if (field.value?.value === text && value.value !== text) field.value.value = value.value;
+            });
+          }
+        },
+      })),
+      [[vModelText, ssrTextarea && /^[\r\n]/.test(value.value) ? '\n' + value.value : value.value]],
+    );
+    return h('div', { class: ['j-field', props.wrapperClassName] }, [
+      props.label && h('div', { class: 'j-field-label-row' }, h('label', { for: id }, props.label)),
+      h('div', {
+        class: tag === 'textarea' ? 'j-input-box j-textarea-box' : 'j-input-box',
+        'data-invalid': invalid && invalid !== 'false' ? true : undefined,
+      }, decorate ? decorate(input) : [input]),
+      props.hint && h('div', { id: hint, class: 'j-field-hint' }, props.hint),
+      h('div', {
+        class: 'j-field-error',
+        id: error,
+        'aria-live': 'polite',
+        'data-error-open': !!props.error,
+      }, h('span', props.error)),
+    ]);
+  }
+  return { value, focus, select, render };
+}
+
 let generatedId = 0;
 const TextControl = /* @__PURE__ */ defineComponent({
   name: 'JTextField',
   inheritAttrs: false,
   props: {
-    id: String,
-    modelValue: String,
-    defaultValue: { type: String, default: '' },
-    label: String,
-    disabled: Boolean,
-    readonly: Boolean,
-    hint: String,
-    error: String,
+    ...textProps,
     clearable: Boolean,
     clearLabel: String,
-    wrapperClassName: String,
   },
-  emits: { 'update:modelValue': (_value: string) => true },
+  emits: textEmits,
   setup(props, { attrs, slots, emit, expose }) {
-    const field = ref<HTMLInputElement | null>(null);
-    const value = useModel(
-      () => props.modelValue,
-      props.defaultValue,
-      (next) => emit('update:modelValue', next),
-    );
+    const { value, focus, render } = useTextControl('input', props, attrs, emit);
+    expose({ focus });
     // Vue 3.4 has no useId. Explicit IDs work during SSR, generated ones are local to the client.
     const generated = ref<string>();
-    const focus = (options?: FocusOptions) => field.value?.focus(options);
-    expose({ focus });
-    let form: HTMLFormElement | null = null;
-    function reset(e: Event) {
-      void nextTick(async () => {
-        if (e.defaultPrevented || !field.value) return;
-        if (props.modelValue === undefined && value.value !== props.defaultValue) value.value = props.defaultValue;
-        await nextTick();
-        if (field.value) field.value.value = value.value;
-      });
-    }
-    function updateOwner() {
-      const owner = field.value?.form ?? null;
-      if (owner === form) return;
-      form?.removeEventListener('reset', reset);
-      form = owner;
-      form?.addEventListener('reset', reset);
-    }
     onMounted(() => {
       generated.value = 'juice-field-' + ++generatedId;
-      updateOwner();
     });
-    onUpdated(updateOwner);
-    onBeforeUnmount(() => form?.removeEventListener('reset', reset));
-    return () => {
-      const id = props.id ?? generated.value;
-      const invalid = props.error ? true : attrs['aria-invalid'];
-      const hint = id && props.hint ? id + '-hint' : undefined;
-      const error = id ? id + '-error' : undefined;
-      // The native model directive keeps IME composition intact, including CJK keyboards.
-      const input = withDirectives(
-        h(
-          'input',
-          mergeProps(attrs, {
-            id,
-            ref: field,
-            class: 'j-input-el',
-            disabled: props.disabled,
-            readonly: props.readonly,
-            'aria-invalid': invalid,
-            'aria-describedby':
-              [attrs['aria-describedby'], hint, props.error && error].filter(Boolean).join(' ') || undefined,
-            'onUpdate:modelValue': (next: string | number) => {
-              value.value = String(next);
-            },
-          }),
-        ),
-        [[vModelText, value.value]],
-      );
-      const clear = props.clearable && value.value && !props.disabled && !props.readonly;
-      return h('div', { class: ['j-field', props.wrapperClassName] }, [
-        props.label && h('div', { class: 'j-field-label-row' }, h('label', { for: id }, props.label)),
-        h('div', { class: 'j-input-box', 'data-invalid': invalid && invalid !== 'false' ? true : undefined }, [
-          slots.prefix?.(),
-          input,
-          slots.suffix?.(),
-          clear &&
-            h(
-              JButton,
-              {
-                variant: 'ghost',
-                size: 'icon-xs',
-                class: 'j-icon-btn j-input-clear',
-                'aria-label': props.clearLabel ?? 'Clear ' + (props.label ?? attrs['aria-label'] ?? 'input'),
-                onMousedown: (event: MouseEvent) => event.preventDefault(),
-                onClick: () => {
-                  value.value = '';
-                  focus({ preventScroll: true });
-                },
+    return () => render(props.id ?? generated.value, (input) => {
+      const clear = props.clearable && (value.value || slots.suffix) && !props.disabled && !props.readonly;
+      return [
+        slots.prefix?.(),
+        input,
+        slots.suffix?.(),
+        clear &&
+          h(
+            JButton,
+            {
+              variant: 'ghost',
+              size: 'icon-xs',
+              class: 'j-icon-btn j-input-clear',
+              'aria-hidden': !value.value || undefined,
+              disabled: !value.value,
+              'aria-label': props.clearLabel ?? 'Clear ' + (props.label ?? attrs['aria-label'] ?? 'input'),
+              onMousedown: (event: MouseEvent) => event.preventDefault(),
+              onClick: () => {
+                value.value = '';
+                focus({ preventScroll: true });
               },
-              () => icon([h('path', { d: 'M6 6l12 12M6 18 18 6' })], 16),
-            ),
-        ]),
-        props.hint && h('div', { id: hint, class: 'j-field-hint' }, props.hint),
-        h(
-          'div',
-          {
-            class: 'j-field-error',
-            id: error,
-            'aria-live': 'polite',
-            'data-error-open': !!props.error,
-          },
-          h('span', props.error),
-        ),
-      ]);
-    };
+            },
+            () => icon([h('path', { d: 'M6 6l12 12M6 18 18 6' })], 16),
+          ),
+      ];
+    });
   },
 });
 
 export const JTextField = TextControl as NativeControl<
   typeof TextControl,
   Omit<InputHTMLAttributes, 'value' | 'checked'>
+>;
+
+// Vue 3.4 has no useId. Match JAccordion's per-tree sequence during SSR and hydration.
+const textareaIds = /* @__PURE__ */ new WeakMap<object, number>();
+const TextareaControl = /* @__PURE__ */ defineComponent({
+  name: 'JTextarea',
+  inheritAttrs: false,
+  props: textProps,
+  emits: textEmits,
+  setup(props, { attrs, emit, expose }) {
+    const root = getCurrentInstance()!.root;
+    const index = (textareaIds.get(root) ?? 0) + 1;
+    textareaIds.set(root, index);
+    const { focus, select, render } = useTextControl('textarea', props, attrs, emit);
+    expose({ focus, select });
+    return () => render(props.id ?? 'juice-textarea-' + index);
+  },
+});
+
+export const JTextarea = TextareaControl as NativeControl<
+  typeof TextareaControl,
+  Omit<TextareaHTMLAttributes, 'value'>,
+  { select(): void }
 >;

@@ -72,6 +72,22 @@
   overscroll-behavior-y: contain;
 }
 
+/* Document pages keep native anchor navigation, sticky regions and history
+ * restoration. Only apply this to the shell's own body, never nested apps. */
+.j-app-shell[data-scroll="document"] {
+  min-height: 100dvh;
+  height: auto;
+  max-height: none;
+  overflow: clip visible;
+}
+.j-app-shell[data-scroll="document"] > .j-app-shell-body,
+.j-app-shell[data-scroll="document"] > .j-app-shell-main,
+.j-app-shell[data-scroll="document"] > .j-app-shell-body > .j-app-shell-main {
+  flex-basis: auto;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
 .j-sheet-content.j-app-shell-mobile-sheet,
 .j-slab.j-sheet-content.j-app-shell-mobile-sheet {
   padding: 0;
@@ -131,6 +147,7 @@
 
 .j-sidebar-group {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -155,8 +172,10 @@
   min-width: 0;
   min-height: var(--juice-target-min);
   padding: 6px 10px;
+  padding-inline-start: 13px;
   border: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: transparent;
   color: var(--juice-soft);
   font: inherit;
@@ -169,7 +188,7 @@
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
-  transition: var(--juice-feedback);
+  transition: var(--juice-feedback), font-weight var(--juice-swap);
 }
 
 @media (hover: hover) {
@@ -180,15 +199,18 @@
 }
 
 .j-sidebar-item[data-active="true"] {
-  background: var(--fill-slab);
+  background-color: var(--juice-w12);
   color: var(--fill-on);
   font-weight: 600;
-  box-shadow: var(--juice-shadow-pill);
 }
 
 .j-sidebar-item:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: -2px;
+}
+.j-sidebar-item[data-active="true"]:focus-visible {
+  outline-color: var(--juice-ring);
+  outline-offset: -3px;
 }
 
 .j-sidebar-item:disabled {
@@ -205,13 +227,15 @@
 
 .j-sidebar-item-indicator {
   position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  /* Leave transform to the shared layout animation, including reversals. */
+  inset-inline-start: 5px;
+  inset-block: 0;
+  margin-block: auto;
+  z-index: 1;
   width: 3px;
   height: 16px;
   border-radius: 999px;
-  background: var(--juice-signal);
+  background-color: var(--juice-control-active);
   pointer-events: none;
 }
 
@@ -223,15 +247,20 @@
   width: 18px;
   height: 18px;
   color: var(--juice-mute);
-  transition: color var(--juice-fade);
+  transition: color var(--juice-fade), scale var(--juice-rebound);
 }
 @media (hover: hover) {
-  .j-sidebar-item:hover:not(:disabled) .j-sidebar-item-icon {
-    color: var(--fill-on);
+  .j-sidebar-item:hover:where(:not(:disabled, [aria-disabled="true"])) .j-sidebar-item-icon {
+    color: inherit;
+    scale: 1.05;
   }
 }
-.j-sidebar-item[data-active="true"] .j-sidebar-item-icon {
-  color: var(--fill-on);
+.j-sidebar-item[data-active="true"] :is(.j-sidebar-item-icon, .j-sidebar-item-badge) {
+  color: inherit;
+}
+.j-sidebar-item:is(:active:hover, [data-juice-press]):where(:not(:disabled, [aria-disabled="true"])) .j-sidebar-item-icon {
+  scale: .9;
+  transition: color var(--juice-fade), scale var(--juice-press);
 }
 
 .j-sidebar-item-short {
@@ -255,6 +284,17 @@
   font-size: .75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  transition: color var(--juice-fade);
+}
+
+@media (forced-colors: active) {
+  .j-sidebar-item[data-active="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  .j-sidebar-item[data-active="true"]:focus-visible {
+    outline: 2px dashed Highlight;
+  }
 }
 
 .j-sidebar-collapsible-trigger {
@@ -265,7 +305,8 @@
   min-height: var(--juice-target-min);
   padding: 4px 10px;
   border: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: transparent;
   color: var(--juice-mute);
   font: inherit;
@@ -392,7 +433,8 @@
 .j-app-header-brand:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 
 .j-app-header-brand-icon {
@@ -433,7 +475,8 @@
   max-width: 280px;
   padding: 0 8px 0 10px;
   border: 0;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   box-shadow: var(--juice-well-inset);
   color: var(--juice-mute);
@@ -631,7 +674,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   background: var(--juice-edge);
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   overflow: hidden;
   box-shadow: var(--juice-shadow-slab);
   font-variant-numeric: tabular-nums;
@@ -763,7 +807,8 @@
 .j-kv-list {
   container: juice-details / inline-size;
   margin: 0;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 1px solid var(--juice-edge);
   background: var(--fill-slab);
   overflow: hidden;

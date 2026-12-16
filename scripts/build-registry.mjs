@@ -56,7 +56,7 @@ item('juice-tokens', 'registry:style', 'Juice tokens and Tailwind v4 theme bridg
   file('juice-tailwind.css', 'registry:style', '@layer theme, base, components, utilities;\n@import "./styles/tokens.css" layer(theme);\n@import "./styles/bridge.css" layer(theme);\n@import "./styles/base.css" layer(components);'),
 ]);
 
-const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'segmented-motion.ts', 'press.ts', 'react-compat.ts'];
+const internal = ['behaviors.tsx', 'motion-runtime.tsx', 'motion-tokens.ts', 'sound.ts', 'bridge.ts', 'track.ts', 'segmented-motion.ts', 'press.ts', 'accent.ts', 'palette.ts', 'react-compat.ts'];
 // Emit a feature's framework-neutral logic only when the chosen component uses it.
 const localLogic = new Set(['auto-height', 'height-motion', 'inbox', 'streaming', 'feedback', 'swipe', 'toast-queue', 'trends', 'wheel', 'quick-actions', 'disclosure', 'navigation', 'rolling']);
 const internalPaths = new Set([
@@ -91,7 +91,7 @@ item('juice-core', 'registry:lib', 'Juice behavior hooks, motion runtime and age
 const mainSource = 'components.tsx';
 const forms = 'components-foundation-forms.tsx';
 const baseSymbols = ['Kbd', 'Badge', 'Chip', 'Tag', 'Switch', 'Checkbox', 'SegmentedControl', 'RollingNumber'];
-const sourceNames = readdirSync(srcDir).filter(name => /^(button|components(?:-[\w-]+)?)\.tsx$/.test(name)).sort();
+const sourceNames = readdirSync(srcDir).filter(name => /^(button|slider|components(?:-[\w-]+)?)\.tsx$/.test(name)).sort();
 const program = ts.createProgram(sourceNames.map(name => resolve(srcDir, name)), {
   jsx: ts.JsxEmit.Preserve, noResolve: true, noLib: true, types: [],
 });
@@ -177,8 +177,26 @@ function component(name, source, symbols, css, { output = name, style = name, ti
 }
 
 component('juice-primitives', mainSource, baseSymbols, undefined, { output: 'primitives', title: 'Juice tactile primitives' });
-component('button', 'button.tsx', ['Button','IconButton'], section(foundation, 'Standard Button Primitive', 'Standard Form Fields'));
-component('text-field', forms, ['TextField'], section(foundation, 'Standard Form Fields', 'Radio & Choice Cards'));
+component('button', 'button.tsx', ['Button','IconButton','Link'], section(foundation, 'Standard Button Primitive', 'Standard Form Fields'));
+component('text-field', forms, ['TextField','Textarea'], section(foundation, 'Standard Form Fields', 'Radio & Choice Cards'));
+const fieldLabels = cssSection(foundation, '.j-field {', '.j-field-hint {');
+const numberRow = cssSection(foundation, '.j-field-label-row.j-number-row {', '.j-num-stepper {');
+component('number-field', forms, ['NumberField'], [
+  fieldLabels, numberRow, cssSection(foundation, '.j-num-stepper {', '.j-slider-track {'),
+].join('\n\n'));
+component('slider', 'slider.tsx', ['Slider'], [
+  fieldLabels, numberRow,
+  cssSection(foundation, '.j-slider-track {', '/* A measured fill'),
+  cssSection(foundation, '.j-slider .j-number-row {', '.j-compute-limits >'),
+].join('\n\n'));
+component('progress', 'components-base-ui.tsx', ['Progress', 'Meter'], [
+  fieldLabels,
+  cssSection(foundation, '.j-slider-rail {', '.j-slider-thumb {'),
+  cssSection(foundation, '.j-slider, .j-progress-rail {', '.j-slider .j-number-row {'),
+  cssSection(foundation, '@media (prefers-contrast: more) {', '@media (forced-colors: active) {'),
+  cssSection(foundation, '.j-meter-dial {', '.j-monitor .j-seg-btn'),
+].join('\n\n'));
+component('alert', 'components-foundation-nav.tsx', ['Alert'], cssSection(foundation, '.j-alert {', '.j-avatar-group {'));
 component('dialog', 'components-composable.tsx', ['Dialog', 'Sheet'], section(foundation, 'Composable Overlays', 'Portalled Select'));
 component('tabs', 'components-composable.tsx', ['Tabs']);
 component('juice-floating', 'components-portal-floating.tsx',
@@ -305,10 +323,14 @@ ${patterns.map(p => `- [${p.title}](${p.url}) — ${p.components.join(', ')}. ${
 
 - [Code and installation commands for ${examples.length} live examples](https://juice.tokenroll.ai/components.json)
 - Match the title, aliases or category. The react field is a complete example. Use Vue or shadcn only if the matching field exists. Open the native Vue preview with vueUrl and check vueComponents for exact import names.
+- For links use React Link with href. AppShell accepts scrollMode="document" for long pages. Multiline input uses Textarea or JTextarea.
+- Controlled StateButton and JStateButton request pending and wait for the app to supply success or error. Only uncontrolled demos simulate a result.
 - For presses use Button, IconButton or ReactionBar. Bind loading to real pending work. For progress, cancellation or deliberate confirmation use ProgressButton, HoldToConfirm or SlideConfirm.
+- For stepped values use Slider or JSlider. Preview with onChange or v-model. Save onValueCommit or @commit after release or a changed keyboard step. Escape restores the starting value. Use NumberField or JNumberField for explicit increment and decrement buttons.
 - For compact controls try QuickActions, SwipeRow, WheelPicker and DurationPicker. A duration is a number of minutes. A swipe reveals actions and needs a separate activation.
 - For an assistant use Composer with a send callback, StreamingText with an accumulated string, and AgentRun with RunTimeline and RunCheckpoint. Model access, data writes and approvals belong to the host.
 - Preview IDs and actions describe the running playground. Assign unique IDs in your app.
+- When the CLI reports source-conflict, copy all required components to an empty directory and merge project edits with the matching juice.css.
 - [Interactive playground](https://juice.tokenroll.ai/)
 
 ## Install in an existing app
@@ -330,13 +352,16 @@ ${patterns.map(p => `- [${p.title}](${p.url}) — ${p.components.join(', ')}. ${
 ## Motion and interaction
 
 - Use light surfaces, high-contrast text, a citrus accent and visible keyboard focus. Reserve --juice-signal-ink for accent text.
-- [Preview the type scale and layouts](https://juice.tokenroll.ai/#/docs/theming-tokens) or read the [design variables](https://juice.tokenroll.ai/tokens.json). Resolve $ aliases using mode, device and motion. Both packages export tokens.json and tokens.css.
+- [Try the visual language](https://juice.tokenroll.ai/#/docs/visual-language) in grayscale. Use a bold color block for the main decision. Grips and progress are vertical by default. Customize --juice-slant on a local group.
+- Use createJuiceAccent('#1857c2', mode) inside the active theme on an element with data-juice-scope. Observe accepted presses with observeJuiceContact. Keep the action callback responsible for confirmation.
+- [Preview content roles, type and layouts](https://juice.tokenroll.ai/#/docs/theming-tokens) or read the [design variables](https://juice.tokenroll.ai/tokens.json). Resolve $ aliases using mode, device and motion. A content/<role>/type string selects a type family. Both packages export tokens.json and tokens.css.
 - Choose --juice-type-title for a task, --juice-type-body for reading, --juice-type-label for controls and --juice-type-caption for metadata. Use --fill-on for headings, --juice-soft for body text and --juice-mute for secondary text.
 - Default sizing follows the pointer and viewport. Set device="h5" on JuiceProvider or JProvider for embedded web views. Preserve 44px primary touch targets.
 - Keep the focused control mounted and its hit area still. Press in over 64ms, hold short tap feedback for 104ms, transition paint in both directions over 180ms. Move the disclosure arrow, height and following content together over 340ms opening and 270ms closing. Support immediate reversal.
 - Use {"type":"spring","stiffness":280,"damping":20,"mass":0.9} for custom Motion transitions.
 - Use resolveJuiceSpring('bouncy', { bounded: true }) for constrained movement. Switch and SegmentedControl apply this constraint internally.
-- Respect reduced motion. JuiceProvider animate={false} freezes a subtree. Sound is off by default.
+- [Try the feedback sequence](https://juice.tokenroll.ai/#/docs/provider-optional). A press acknowledges contact. Keep the target still, expose one current label and leave completion to the task. In controlled StateButton and JStateButton, the caller supplies the result after pending. Uncontrolled transfers simulate success.
+- Respect reduced motion. JuiceProvider animate={false} stops movement while work continues. Sound is off by default.
 - On mounted previews use window.__juiceAgent.query(id), actions(id), act(id, action, payload) and subscribe(id, callback). Read snapshot() after the state commits. Call the returned unsubscribe function on cleanup.
 - Each pattern includes a complete file for each framework. The playground retains local edits when switching renderers. Start a guided replay from a fresh example. Inspect existing state before resetting or changing a user's draft.
 - Replay steps with nonempty matches in order from a fresh, mounted playground example. Stop on any result other than "verified". For a component action without matches, inspect the state after it commits. The preview id belongs to the example and may differ in copied code.

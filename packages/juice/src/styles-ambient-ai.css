@@ -2,7 +2,7 @@
 @property --j-amb-paint {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ff5817;
+  initial-value: #ff792e;
 }
 
 :where(.j-amb-swatch, .j-amb-words, .j-amb-glow, .j-amb-beam, .j-amb-marks) {
@@ -26,6 +26,7 @@
   box-sizing: border-box;
   pointer-events: none;
   border-radius: inherit;
+  corner-shape: inherit;
   background: conic-gradient(from var(--j-amb-beam-angle, 0deg),
     transparent 0deg 205deg,
     color-mix(in oklab, var(--j-amb-paint) 25%, transparent) 250deg,
@@ -57,6 +58,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   overflow: hidden;
   overflow: clip;
   pointer-events: none;
@@ -125,12 +127,10 @@
   .j-amb-mark, .j-amb-monogram, .j-amb-compact) {
   transition: var(--juice-paint);
 }
-.j-amb-panel {
-  container: juice-ambient / inline-size;
-  width: 320px;
-  max-width: 100%;
+.j-slab.j-task-card.j-amb-panel {
+  container: juice-ambient task-card / inline-size;
+  max-width: min(100%, 26rem);
   min-width: 0;
-  padding: 8px;
   font: var(--juice-type-compact);
   letter-spacing: var(--juice-tracking-compact);
   font-variant-numeric: tabular-nums;
@@ -142,13 +142,25 @@
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-width: 0;
-  min-height: 128px;
-  border-radius: var(--juice-r-inner-card);
+  min-height: clamp(128px, 40cqi, 156px);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w4);
-  box-shadow: var(--juice-well-inset);
   padding: 12px;
 }
-.j-amb-controls { display: grid; gap: 10px; min-width: 0; padding: 12px 4px 2px; }
+.j-amb-stage:has(> :is(.j-amb-marks, .j-amb-caption)) {
+  background: transparent;
+  min-height: 0;
+  padding: 8px 0;
+}
+.j-amb-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.j-amb-stage:has(> .j-amb-marks) + .j-amb-controls {
+  border-block-start: 1px solid var(--juice-edge);
+  padding-block-start: 14px;
+}
+.j-amb-controls .j-amb-row { font: var(--juice-type-label); color: var(--fill-on); }
+.j-amb-row .j-amb-meta b, .j-amb-row .j-amb-readout { font: var(--juice-type-caption); font-variant-numeric: tabular-nums; }
+.j-amb-row .j-amb-readout { color: var(--juice-signal-ink); font-weight: 600; }
 .j-amb-panel .j-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; }
 .j-amb-panel .j-seg-btn { min-height: var(--juice-control-height); min-width: 36px; justify-content: center; padding-inline: 4px; }
 .j-amb-panel .j-seg:has(> .j-seg-btn:nth-of-type(4):last-of-type) { grid-auto-columns: auto; }
@@ -175,18 +187,19 @@
 .j-amb-swatch { display: grid; place-items: center; width: var(--juice-target-min); height: var(--juice-target-min); position: relative; touch-action: manipulation; cursor: pointer; }
 .j-amb-swatch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .j-amb-swatch i {
-  width: 15px;
-  height: 15px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
   background: var(--j-amb-paint);
   box-shadow: inset 0 0 0 1px var(--juice-edge);
   pointer-events: none;
-  transition: scale var(--juice-release), var(--juice-paint);
+  transition: scale var(--juice-rebound), outline-color var(--juice-fade), var(--juice-paint);
   outline: 1.5px solid transparent;
   outline-offset: 2px;
 }
-.j-amb-swatch input:checked + i { outline-color: var(--fill-on); }
-.j-amb-swatch:active i { scale: var(--j-press-scale, .9); }
+.j-amb-swatch input:checked + i { outline-color: var(--j-amb-paint); }
+.j-amb-swatch:active i { scale: .88; transition: scale var(--juice-press); }
+.j-amb-swatch input:focus-visible + i { outline-offset: 4px; }
 .j-amb-scrubber { display: grid; gap: 1px; color: var(--juice-soft); }
 .j-amb-scrubber input {
   appearance: none;
@@ -204,27 +217,32 @@
 .j-amb-scrubber input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 9px;
-  background: linear-gradient(to right, var(--juice-soft) var(--j-amb-position), var(--juice-w12) var(--j-amb-position));
+  background: linear-gradient(to var(--j-amb-end, right), var(--juice-signal-ink) var(--j-amb-position), var(--juice-w12) var(--j-amb-position));
 }
+.j-amb-scrubber input:dir(rtl) { --j-amb-end: left; }
 .j-amb-scrubber input::-moz-range-track { height: 4px; border-radius: 9px; background: var(--juice-w12); }
-.j-amb-scrubber input::-moz-range-progress { height: 4px; border-radius: 9px; background: var(--juice-soft); }
+.j-amb-scrubber input::-moz-range-progress { height: 4px; border-radius: 9px; background: var(--juice-signal-ink); }
 .j-amb-scrubber input::-webkit-slider-thumb {
   appearance: none;
-  width: 15px;
-  height: 15px;
-  margin-top: -5.5px;
+  width: 19px;
+  height: 19px;
+  transition: scale var(--juice-rebound);
+  margin-top: -7.5px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--juice-w20), var(--juice-keycap-shadow);
-  background: var(--fill-slab);
+  box-shadow: 0 0 0 2px var(--fill-slab);
+  background: var(--fill-on);
 }
 .j-amb-scrubber input::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
+  width: 19px;
+  height: 19px;
+  transition: scale var(--juice-rebound);
   border: 0;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--juice-w20), var(--juice-keycap-shadow);
-  background: var(--fill-slab);
+  box-shadow: 0 0 0 2px var(--fill-slab);
+  background: var(--fill-on);
 }
+.j-amb-scrubber input:active::-webkit-slider-thumb { scale: 1.12; transition: scale var(--juice-press); }
+.j-amb-scrubber input:active::-moz-range-thumb { scale: 1.12; transition: scale var(--juice-press); }
 .j-amb-panel :is(button, textarea, input):focus-visible,
 .j-amb-swatch input:focus-visible + i {
   outline: 2px solid var(--juice-ring);
@@ -242,10 +260,12 @@
   background: var(--fill-slab);
   box-shadow: 0 0 0 1px var(--juice-edge), 0 4px 9px -6px var(--juice-faint);
 }
-.j-amb-beam-host[data-shape="card"] { width: 232px; min-height: 76px; padding: 13px 18px; border-radius: var(--juice-r-outer); }
+.j-amb-beam-host:not([data-shape="pill"]) { corner-shape: var(--juice-corner-shape); }
+.j-amb-beam-host > svg { flex: none; color: var(--juice-soft); }
+.j-amb-beam-host[data-shape="card"] { width: 232px; min-height: 76px; padding: 13px 18px; }
 .j-amb-beam-host strong { display: block; font: var(--juice-type-item); letter-spacing: -.015em; }
 .j-amb-beam-host small, .j-amb-specimen small { display: block; color: var(--juice-mute); font: var(--juice-type-micro); }
-.j-amb-beam-host[data-shape="input"] { width: 248px; padding: 10px 14px; border-radius: var(--juice-r-inner-card); }
+.j-amb-beam-host[data-shape="input"] { width: 248px; padding: 10px 14px; }
 .j-amb-beam-host input { width: 100%; min-width: 0; padding: 2px; border: 0; border-radius: 2px; background: transparent; color: var(--fill-on); font: inherit; font-size: var(--juice-field-size); }
 .j-amb-beam-host input::placeholder { color: var(--juice-mute); }
 .j-amb-beam-host[data-shape="pill"] { padding: 10px 18px; gap: 8px; border-radius: 999px; }
@@ -272,8 +292,10 @@
 .j-amb-status-tag[data-state="done"] .j-amb-orb-slot { color: var(--juice-ok-ink); }
 .j-amb-status-tag[data-state="error"] .j-amb-orb-slot { color: var(--juice-danger-ink); }
 .j-amb-status-tag[data-state="warn"] .j-amb-orb-slot { color: var(--juice-warn-ink); }
-.j-amb-stage:has(> .j-amb-dictation, > .j-amb-caption) { padding: 0; }
-.j-amb-dictation, .j-amb-caption { position: relative; width: 100%; min-width: 0; border-radius: inherit; padding: 14px 16px; }
+.j-amb-stage:has(> .j-amb-dictation) { padding: 0; }
+.j-amb-dictation:focus-within { box-shadow: inset 0 0 0 2px var(--juice-ring); }
+.j-amb-panel .j-amb-dictation textarea:focus-visible { outline: none; }
+.j-amb-dictation, .j-amb-caption { position: relative; width: 100%; min-width: 0; border-radius: inherit; corner-shape: inherit; padding: 14px 16px; }
 .j-amb-dictation { align-self: stretch; display: grid; gap: 6px; align-content: start; }
 .j-amb-field-status { position: relative; display: inline-flex; align-items: center; gap: 6px; color: var(--juice-soft); font: var(--juice-type-caption); }
 .j-amb-dictation textarea, .j-amb-caption p {
@@ -285,7 +307,10 @@
   -webkit-user-select: text;
 }
 .j-amb-dictation textarea { position: relative; width: 100%; min-width: 0; resize: none; margin: 4px 0 0; padding: 0; border: 0; border-radius: 2px; background: transparent; }
-.j-amb-caption p { margin: 9px 0 0; min-height: 2lh; }
+.j-amb-caption { padding: 0 2px; }
+.j-amb-caption p { margin: 12px 0 0; min-height: 2lh; font-size: clamp(1.18rem, 6.4cqi, 1.5rem); text-wrap: balance; }
+.j-amb-words [data-ink="accent"] { text-decoration-color: var(--j-amb-paint); }
+.j-amb-transport[data-playing="true"] { background: var(--juice-control-active); color: var(--juice-on-control-active); }
 .j-amb-transport {
   display: grid;
   place-items: center;
@@ -326,7 +351,8 @@
 
 @container juice-ambient (max-width: 18rem) {
   .j-amb-panel .j-seg-btn { font-size: .75rem; padding-inline: 3px; }
-  .j-amb-dictation, .j-amb-caption { padding-inline: 12px; }
+  .j-amb-dictation { padding-inline: 12px; }
+  .j-amb-panel .j-amb-swatch { width: 36px; }
 }
 @container juice-ambient (max-width: 14rem) {
   .j-amb-panel .j-seg:has(> .j-seg-btn:nth-of-type(4):last-of-type) {

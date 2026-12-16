@@ -9,7 +9,7 @@ export default function Example({ id = 'notification-badge' }: { id?: string } =
   const clear = () => setCount(0);
   useJuiceAgentNode(id, 'NotificationBadge', { count }, { add, clear });
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+    <div className="j-slab j-notify-example">
       <Button variant="secondary" onClick={clear}
         disabled={!count} style={{ minWidth: 102 }}>
         Inbox <NotificationBadge count={count} /><span className="j-sr-only">Mark all as read</span>

@@ -27,10 +27,11 @@ export const exhibits = {
 export type Exhibit = keyof typeof exhibits;
 export const names = Object.keys(exhibits) as Exhibit[];
 
+// The poster starts with a short impulse, then returns on the selected Juice spring.
 export const presets = [
-  { name: 'Snap', kind: 'snappy', path: 'M1 16H7C8 16 9 16 9 14V5Q9 3 11 3H25' },
-  { name: 'Glide', kind: 'fluid', path: 'M1 16C16 16 9 3 25 3' },
-  { name: 'Bounce', kind: 'bouncy', path: 'M1 16Q4 0 8 3Q10 4 12 15Q16 3 20 15Q23 10 25 15' },
+  { name: 'Snap', kind: 'snappy', impulse: { rise: .42, drift: 0, duration: .078 }, path: 'M1 16H7C8 16 9 16 9 14V5Q9 3 11 3H25' },
+  { name: 'Glide', kind: 'fluid', impulse: { rise: .32, drift: -1, duration: .238 }, path: 'M1 16C16 16 9 3 25 3' },
+  { name: 'Bounce', kind: 'bouncy', impulse: { rise: 1, drift: 0, duration: .15 }, path: 'M1 16Q4 0 8 3Q10 4 12 15Q16 3 20 15Q23 10 25 15' },
 ] as const;
 export type Tuning = { mode: number; speed: number };
 export const initialTuning: Tuning = { mode: 2, speed: 1 };

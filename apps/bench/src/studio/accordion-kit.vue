@@ -24,9 +24,9 @@ useJuiceAgentNode('accordion-kit', 'AccordionKit', () => ({ openItems: openItems
 </script>
 
 <template>
-  <div id="accordion-kit" class="j-slab j-fnd-card">
-    <div class="j-ai-header">
-      <span class="j-ai-title">Implementation notes</span>
+  <div id="accordion-kit" class="j-slab j-task-card">
+    <div class="j-kit-heading">
+      <strong>Implementation notes</strong>
       <JButton size="sm" variant="ghost" @click="toggleAll">
         {{ openItems.length === items.length ? 'Collapse all' : 'Expand all' }}
       </JButton>

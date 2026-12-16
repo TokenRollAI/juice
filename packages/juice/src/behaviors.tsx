@@ -35,9 +35,10 @@ import {
 } from 'react';
 import { BUILT_IN_MOTION_ADAPTER, useHostMotionReduced } from './motion-runtime.tsx';
 import { getElementRef } from './react-compat.ts';
-import { juiceBounce } from './motion-tokens.ts';
-import { rovingIndex, startScrubGesture } from './track.ts';
+import { juiceBounce, juiceEase } from './motion-tokens.ts';
+import { createScrubControl, rovingIndex, scrubReading, type ScrubOptions, type ScrubPreview } from './track.ts';
 import { observeJuicePress, pressEvents } from './press.ts';
+import { syncJuicePalette } from './palette.ts';
 import { clsx } from 'clsx';
 import {
   isJuiceSoundEnabled,
@@ -129,6 +130,14 @@ export function JuiceProvider({
 
   const theme = controlledTheme ?? internalTheme ?? parentCtx?.theme ?? 'light';
   const fill = controlledFill ?? internalFill ?? parentCtx?.fill ?? 'slab';
+  const root = useRef<HTMLDivElement>(null);
+  const palette = useRef({ theme, fill });
+  useIsomorphicLayoutEffect(() => {
+    if (palette.current.theme !== theme || palette.current.fill !== fill) {
+      syncJuicePalette(root.current);
+      palette.current = { theme, fill };
+    }
+  }, [theme, fill]);
   const sound = controlledSound ?? internalSound;
   const animate = parentCtx?.animate !== false && (controlledAnimate ?? internalAnimate ?? true);
   const hostReduced = useHostMotionReduced();
@@ -175,6 +184,7 @@ export function JuiceProvider({
   return (
     <JuiceContext.Provider value={value}>
       <div
+        ref={root}
         className="juice-root"
         {...pressEvents}
         data-theme={theme}
@@ -326,133 +336,52 @@ export function useControllableState<T>({
 // ---------------------------------------------------------------------------
 
 export function useScrubDrag({
-  value,
-  min = 0,
-  max = 100,
-  step = 1,
-  continuous = false,
-  disabled = false,
-  panY = false,
-  onChange,
-  onScrubSound,
-}: {
-  value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  /** Track the pointer continuously. Keep step for keys and sound detents. */
-  continuous?: boolean;
-  disabled?: boolean;
-  /** Set with touch-action: pan-y to preserve vertical scrolling through this track. */
-  panY?: boolean;
-  onChange: (next: number) => void;
-  onScrubSound?: () => void;
+  thumbRef,
+  ...settings
+}: Omit<ScrubOptions, 'withThumb'> & {
+  /** Keep the contact offset when grabbing a handle that is still moving. */
+  thumbRef?: { readonly current: HTMLElement | null };
 }) {
-  const [held, setHeld] = useState(false);
   const trackRef = useRef<HTMLElement | null>(null);
-  const lastPointerValue = useRef(value);
-  const gesture = useRef<ReturnType<typeof startScrubGesture> | null>(null);
-
-  const clampAndSnap = useCallback(
-    (raw: number) => {
-      const clamped = Math.min(max, Math.max(min, raw));
-      const stepped = Math.round((clamped - min) / step) * step + min;
-      return Number(Math.min(max, Math.max(min, stepped)).toFixed(4));
-    },
-    [min, max, step],
-  );
-
-  const updateFromClientX = useCallback(
-    (clientX: number) => {
-      const el = trackRef.current;
-      if (!el || disabled) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-      const raw = min + ratio * (max - min);
-      const next = continuous ? Number(raw.toFixed(4)) : clampAndSnap(raw);
-      const previous = lastPointerValue.current;
-      if (next === previous) return;
-      lastPointerValue.current = next;
-      if (!continuous || clampAndSnap(next) !== clampAndSnap(previous)) onScrubSound?.();
-      onChange(next);
-    },
-    [clampAndSnap, continuous, disabled, max, min, onChange, onScrubSound],
-  );
-
-  const onPointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLElement>) => {
-      if (disabled || e.button !== 0 || gesture.current !== null) return;
-      gesture.current = startScrubGesture(e, panY);
-      // A reset or controlled update between drags can change the starting step.
-      lastPointerValue.current = value;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      setHeld(true);
-      const x = gesture.current.read(e);
-      if (x !== undefined) updateFromClientX(x);
-    },
-    [disabled, panY, updateFromClientX, value],
-  );
-
-  const onPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLElement>) => {
-      const x = gesture.current?.read(e);
-      if (x !== undefined) updateFromClientX(x);
-    },
-    [updateFromClientX],
-  );
-
-  const onPointerUp = useCallback((e?: ReactPointerEvent<HTMLElement>) => {
-    if (e && gesture.current?.id !== e.pointerId) return;
-    if (e?.type === 'pointerup' && e.pointerType === 'touch' && panY) {
-      const x = gesture.current?.read(e, true);
-      if (x !== undefined) updateFromClientX(x);
-    }
-    gesture.current = null;
-    setHeld(false);
-  }, [panY, updateFromClientX]);
-
-  const onKeyDown = useCallback(
-    (e: ReactKeyboardEvent<HTMLElement>) => {
-      if (disabled) return;
-      const largeStep = Math.max(step, (max - min) / 10);
-      let next: number | null = null;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = clampAndSnap(value + step);
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = clampAndSnap(value - step);
-      else if (e.key === 'PageUp') next = clampAndSnap(value + largeStep);
-      else if (e.key === 'PageDown') next = clampAndSnap(value - largeStep);
-      else if (e.key === 'Home') next = min;
-      else if (e.key === 'End') next = max;
-
-      if (next === null) return;
-      e.preventDefault();
-      if (next !== value) {
-        onScrubSound?.();
-        onChange(next);
-      }
-    },
-    [clampAndSnap, disabled, max, min, onChange, onScrubSound, step, value],
-  );
-
-  const percent = max > min ? Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100)) : 0;
+  const [preview, setPreview] = useState<ScrubPreview | null>(null);
+  const [fieldsetDisabled, setFieldsetDisabled] = useState(false);
+  const options = { ...settings, withThumb: !!thumbRef };
+  const disabled = options.disabled || fieldsetDisabled;
+  const latest = useRef(options);
+  const [control] = useState(() => createScrubControl(() => latest.current, setPreview, setFieldsetDisabled));
+  useIsomorphicLayoutEffect(() => {
+    latest.current = options;
+    control.sync(trackRef.current);
+  });
+  useIsomorphicLayoutEffect(() => control.dispose, [control]);
+  const { value, percent, lower, upper, format } = scrubReading(options);
 
   return {
     trackRef,
-    held,
+    held: preview !== null,
     percent,
+    dragPercent: preview?.position ?? null,
+    originPercent: preview?.origin ?? null,
+    value,
+    formatValue: format,
     scrubProps: {
       role: 'slider' as const,
       tabIndex: disabled ? -1 : 0,
-      'aria-valuemin': min,
-      'aria-valuemax': max,
+      'aria-disabled': disabled || undefined,
+      'aria-valuemin': lower,
+      'aria-valuemax': upper,
       'aria-valuenow': value,
-      'data-held': held ? 'true' : undefined,
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-      onPointerCancel: onPointerUp,
-      onLostPointerCapture: onPointerUp,
-      onKeyDown,
+      'data-held': preview ? 'true' : undefined,
+      onPointerDown: (event: ReactPointerEvent<HTMLElement>) =>
+        control.down(event.currentTarget, event, thumbRef?.current, trackRef.current ?? event.currentTarget),
+      onPointerMove: control.move,
+      onPointerUp: control.end,
+      onPointerCancel: control.end,
+      onLostPointerCapture: control.end,
+      onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+        // Keep preventDefault visible to React shortcuts higher in the tree.
+        if (!event.nativeEvent.isComposing) control.key(event);
+      },
     },
   };
 }
@@ -535,8 +464,12 @@ export function useJuiceAgentNode(
 export const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 let motionMedia: MediaQueryList | undefined;
+let reducedMotion = false;
 const reducedListeners = new Set<() => void>();
-const notifyMotionChange = () => reducedListeners.forEach(listener => listener());
+function notifyMotionChange(event: MediaQueryListEvent) {
+  reducedMotion = event.matches;
+  reducedListeners.forEach(listener => listener());
+}
 
 function getMotionMedia() {
   return motionMedia ??= typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -544,7 +477,10 @@ function getMotionMedia() {
 
 function subscribeReduced(listener: () => void) {
   const media = getMotionMedia();
-  if (!reducedListeners.size) media?.addEventListener('change', notifyMotionChange);
+  if (!reducedListeners.size) {
+    reducedMotion = media?.matches ?? false;
+    media?.addEventListener('change', notifyMotionChange);
+  }
   reducedListeners.add(listener);
   return () => {
     reducedListeners.delete(listener);
@@ -552,7 +488,10 @@ function subscribeReduced(listener: () => void) {
   };
 }
 
-const reducedSnapshot = () => getMotionMedia()?.matches ?? false;
+// Chromium can consume a pending media change when a newly mounted child
+// reads .matches before the change event. Every mounted provider must see
+// the same snapshot, including an ancestor which didn't render that frame.
+const reducedSnapshot = () => reducedListeners.size ? reducedMotion : getMotionMedia()?.matches ?? false;
 const serverReducedSnapshot = () => false;
 
 export function usePrefersReducedMotion(): boolean {
@@ -680,7 +619,7 @@ export function renderSlottedElement<E extends HTMLElement = HTMLElement>(
 // ---------------------------------------------------------------------------
 
 /** Silky deceleration curve used for smooth opacity/fade/exit tweens. */
-export const JUICE_EASE = [0.22, 1, 0.36, 1] as const;
+export const JUICE_EASE = juiceEase;
 
 /**
  * Calibrated Juice tactile spring presets (plain objects — zero runtime

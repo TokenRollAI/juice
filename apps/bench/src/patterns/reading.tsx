@@ -5,6 +5,7 @@ import { ALargeSmall, Star } from 'lucide-react';
 import {
   Button,
   Callout,
+  Kbd,
   PageOutline,
   Prose,
   SegmentedControl,
@@ -153,7 +154,7 @@ const travel = jm.spring(
                 the guide is starred.
               </li>
               <li>
-                Focus the time range and press <kbd>←</kbd> or <kbd>→</kbd>. Check that the selected label and focus
+                Focus the time range and press <Kbd>←</Kbd> or <Kbd>→</Kbd>. Check that the selected label and focus
                 ring remain clear without the slide.
               </li>
             </ol>

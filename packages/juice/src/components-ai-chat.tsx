@@ -18,8 +18,9 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
+import { Button } from './button.tsx';
 import { pressEvents } from './press.ts';
-import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
+import { useControllableState, useJuice, useJuiceAgentNode, useJuiceMotion } from './behaviors.tsx';
 import { clsx } from 'clsx';
 import { Badge, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
 
@@ -117,13 +118,13 @@ export function SlashMentionComposer({
   );
 
   return (
-    <div id={id} {...pressEvents} className={clsx('j-slab j-ai-card', className)} data-animate={motion.active ? undefined : 'off'}>
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <span className="j-status-dot" data-tone="ok" />
+    <div id={id} {...pressEvents} className={clsx('j-slab j-task-card j-ai-card', className)} data-animate={motion.active ? undefined : 'off'}>
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <AtSign size={17} aria-hidden="true" />
           <span>Slash &amp; Context Composer</span>
-        </span>
-        <Feedback key={JSON.stringify([sentCount, schemaPinned, mentions])} style={{ display: 'inline-flex' }}
+        </strong>
+        <Feedback role="status" key={JSON.stringify([sentCount, schemaPinned, mentions])} style={{ display: 'inline-flex' }}
           {...(motion.active && { initial: { scale: 0.96 }, animate: { scale: 1 }, transition: motion.spring('snappy') })}>
           <Badge tone={sentCount > 0 ? 'ok' : 'neutral'}>
             {sentCount > 0 ? `Dispatched #${sentCount}` : `${mentions.length + (schemaPinned ? 1 : 0)} ctx`}
@@ -145,16 +146,16 @@ export function SlashMentionComposer({
               onClick={() => selectSkill(item)}
               style={{ padding: '0 7px', fontFamily: 'var(--juice-font-mono)', fontSize: '.75rem' }}
             >
-              {item}
+              <span>{item}</span>
             </button>
           );
         })}
       </div>
 
       {/* Composed prompt surface */}
-      <div className="j-ai-surface" style={{ gap: 6 }}>
+      <div className="j-ai-surface j-ai-prompt">
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-          <Kbd>{skill}</Kbd>
+          {skill && <Kbd>{skill}</Kbd>}
           {mentions.map((file) => (
             <Kbd key={file}>{file}</Kbd>
           ))}
@@ -163,14 +164,15 @@ export function SlashMentionComposer({
         <textarea
           aria-label="Prompt input"
           className="j-composer-textarea"
-          style={{ minHeight: 40, padding: '2px 0' }}
+          aria-keyshortcuts="Control+Enter Meta+Enter"
           value={prompt}
           placeholder={placeholder}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
               e.preventDefault();
-              submit();
+              if (!e.repeat) submit();
             }
           }}
         />
@@ -215,18 +217,15 @@ export function SlashMentionComposer({
           </span>
         </button>
 
-        <button
-          type="button"
-          className="j-ai-pill-btn"
-          data-primary="true"
+        <Button
           aria-label="Send prompt"
           disabled={!prompt.trim() && !skill}
           onClick={submit}
-          style={{ padding: '0 11px' }}
+          onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}
         >
           <span>Send</span>
-          <Send size={12} />
-        </button>
+          <Send size={14} aria-hidden="true" />
+        </Button>
       </div>
     </div>
   );
@@ -340,17 +339,17 @@ export function ModelEffortPicker({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <Sliders size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <Sliders size={17} />
           <span>Model &amp; Reasoning Effort</span>
-        </span>
+        </strong>
         <Badge tone="neutral">{activeProfile.windowLabel}</Badge>
       </div>
 
       {/* Model selector rows */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} role="radiogroup" aria-label="Model">
+      <div className="j-ai-list" role="radiogroup" aria-label="Model">
         {MODEL_PROFILES.map((item) => {
           const selected = item.name === activeProfile.name;
           return (
@@ -382,16 +381,14 @@ export function ModelEffortPicker({
                 font: 'inherit',
                 color: 'var(--fill-on)',
                 cursor: 'pointer',
-                background: selected ? 'var(--juice-w12)' : 'var(--juice-w6)',
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: selected ? 600 : 500 }}>
-                <span className="j-status-dot" data-tone={selected ? 'ok' : undefined} />
+                <span className="j-ai-choice" aria-hidden="true">{selected && <Check size={12} strokeWidth={3} />}</span>
                 <span>{item.name}</span>
               </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--juice-mute)', fontSize: '.75rem' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '.75rem' }}>
                 <span style={{ fontFamily: 'var(--juice-font-mono)' }}>{item.baseTokPerSec} tok/s</span>
-                {selected && <Check size={12} style={{ color: 'var(--fill-on)' }} />}
               </span>
             </button>
           );
@@ -413,6 +410,7 @@ export function ModelEffortPicker({
             { value: 'high', label: 'High' },
             { value: 'max', label: 'Max' },
           ]}
+          role="group" aria-label="Reasoning effort"
           value={effort}
           onChange={selectEffort}
           className="j-effort-seg"
@@ -420,7 +418,7 @@ export function ModelEffortPicker({
       </div>
 
       {/* Live speed & thinking budget */}
-      <div className="j-ai-grid-2">
+      <div className="j-ai-grid-2 j-ai-metrics">
         <div className="j-ai-col" style={{ gap: 2 }}>
           <span className="j-ai-sub">Throughput</span>
           <div style={{ font: 'var(--juice-type-item)', fontVariantNumeric: 'tabular-nums' }}>
@@ -501,20 +499,20 @@ export function ContextBudgetMeter({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <Zap size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <Zap size={17} />
           <span>Context Window</span>
-        </span>
-        <Badge tone={compacted ? 'ok' : pctUsed > 70 ? 'warn' : 'neutral'}>
+        </strong>
+        <Badge role="status" tone={compacted ? 'ok' : pctUsed > 70 ? 'warn' : 'neutral'}>
           {compacted ? 'Compacted −52k' : `${pctUsed}% used`}
         </Badge>
       </div>
 
-      <div className="j-ai-surface" style={{ gap: 10 }}>
+      <div className="j-ai-surface j-ai-usage">
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <div style={{ font: 'var(--juice-type-heading)', fontVariantNumeric: 'tabular-nums' }}>
+          <div className="j-ai-reading">
             <RollingNumber value={totalK} suffix="k" />
             <span style={{ font: 'var(--juice-type-caption)', fontVariantNumeric: 'tabular-nums', color: 'var(--juice-mute)' }}>
               {' '}
@@ -572,28 +570,13 @@ export function ContextBudgetMeter({
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button
-          type="button"
-          className="j-ai-pill-btn"
-          data-primary={!compacted}
-          aria-disabled={compacted || undefined}
-          onClick={compacted ? undefined : compact}
-          style={{ flex: 1 }}
-        >
-          <span>Compact Context (/compact)</span>
-        </button>
-        <button
-          type="button"
-          className="j-ai-pill-btn"
-          data-primary={compacted}
-          onClick={restore}
-          disabled={!compacted}
-          style={{ opacity: compacted ? 1 : 0.45 }}
-        >
-          <RefreshCw size={11} />
-          <span>Restore</span>
-        </button>
+      <div className="j-ai-actions j-ai-compact">
+        <Button variant={compacted ? 'secondary' : 'primary'} aria-disabled={compacted || undefined} onClick={compact}>
+          Compact Context (/compact)
+        </Button>
+        <Button variant={compacted ? 'primary' : 'ghost'} onClick={restore} disabled={!compacted}>
+          <RefreshCw size={14} aria-hidden="true" /> Restore
+        </Button>
       </div>
     </div>
   );
@@ -669,12 +652,12 @@ export function GroundedAnswer({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <Globe size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <Globe size={17} />
           <span>Grounded Synthesis</span>
-        </span>
+        </strong>
         <Badge tone="ok">3 sources</Badge>
       </div>
 
@@ -725,7 +708,7 @@ export function GroundedAnswer({
 
       {/* Keep the live region mounted while changing only the quoted source. */}
       <div id={quoteId} role="status" aria-atomic="true">
-        <div key={activeSource.index} className="j-ai-surface j-ai-swap" style={{ gap: 6 }}>
+        <div key={activeSource.index} className="j-ai-surface j-ai-swap j-ai-quote">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
             <span
               style={{
@@ -739,7 +722,7 @@ export function GroundedAnswer({
             </span>
             <Kbd>[{activeSource.index}]</Kbd>
           </div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-soft)' }}>
+          <div className="j-ai-quotation">
             &ldquo;{activeSource.quote}&rdquo;
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -822,13 +805,6 @@ export function MessageBranchThread({
     onChange: onInterruptedChange,
   });
 
-  const recovery = useRef<HTMLButtonElement>(null);
-  const followRecovery = useRef(false);
-  useIsomorphicLayoutEffect(() => {
-    if (followRecovery.current) recovery.current?.focus({ preventScroll: true });
-    followRecovery.current = false;
-  });
-
   const activeRevision = useMemo(
     () => BRANCH_REVISIONS.find((r) => r.branch === branch) ?? BRANCH_REVISIONS[0]!,
     [branch],
@@ -866,12 +842,12 @@ export function MessageBranchThread({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <GitBranch size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <GitBranch size={17} />
           <span>Assistant · {activeRevision.tag}</span>
-        </span>
+        </strong>
 
         {/* Version branch pager: ← 1/3 → */}
         <div className="j-ai-revisions">
@@ -908,47 +884,24 @@ export function MessageBranchThread({
       </div>
 
       {/* Response body preserving partial artifact when interrupted */}
-      <div className="j-ai-surface" style={{ gap: 6 }}>
+      <div className="j-ai-surface j-ai-branch">
         <div>
           <span key={activeRevision.branch} className="j-ai-swap">{activeRevision.partialText}</span>
           {!interrupted ? (
             <span>{activeRevision.completedTail}</span>
           ) : (
-            <span style={{ color: 'var(--juice-warn-ink)', fontFamily: 'var(--juice-font-mono)' }}> ▍</span>
+            <span className="j-ai-cut" aria-hidden="true" />
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span className="j-ai-sub" style={{ fontFamily: 'var(--juice-font-mono)' }}>
-            {interrupted ? '84 tok · Partial preserved' : `${activeRevision.finalTokens} tok · Complete`}
-          </span>
-          {!interrupted && (
-            <button
-              type="button"
-              className="j-ai-pill-btn"
-              ref={recovery}
-              onClick={() => { followRecovery.current = true; interruptStream(); }}
-              style={{ padding: '0 7px' }}
-            >
-              Simulate Drop
-            </button>
-          )}
-        </div>
+        <span className="j-ai-sub" role="status" data-interrupted={interrupted}>
+          {interrupted ? 'Stream interrupted at 84 tokens · Partial preserved' : `${activeRevision.finalTokens} tok · Complete`}
+        </span>
       </div>
-
-      {/* Interrupted recovery bar */}
-      {interrupted && (
-        <button
-          type="button"
-          className="j-ai-pill-btn"
-          data-primary="true"
-          ref={recovery}
-          onClick={() => { followRecovery.current = true; continueStream(); }}
-          style={{ width: '100%', justifyContent: 'space-between', padding: '0 10px' }}
-        >
-          <span>Stream interrupted at 84 tokens · Continue generating</span>
-          <ChevronRight size={13} />
-        </button>
-      )}
+      <Button variant={interrupted ? 'primary' : 'secondary'}
+        onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}
+        onClick={interrupted ? continueStream : interruptStream}>
+        {interrupted ? <>Continue generating <ChevronRight size={15} aria-hidden="true" /></> : 'Simulate Drop'}
+      </Button>
     </div>
   );
 }
@@ -990,28 +943,28 @@ export function ModelArenaCompare({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <Bot size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <Bot size={17} />
           <span>Model Arena</span>
-        </span>
-        <Badge tone={winner ? 'ok' : 'neutral'}>
+        </strong>
+        <Badge role="status" tone={winner ? 'ok' : 'neutral'}>
           {winner === 'A' ? 'Frontier Reasoning Wins' : winner === 'B' ? 'Compact Edge Wins' : 'Side-by-Side'}
         </Badge>
       </div>
 
-      <div className="j-ai-grid-2">
+      <div className="j-ai-grid-2 j-ai-arena">
         {/* Column A: Frontier Reasoning */}
-        <div className="j-ai-col" data-selected={winner === 'A' ? 'true' : undefined}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <div className="j-ai-col" role="group" aria-label="Frontier Reasoning" data-selected={winner === 'A' ? 'true' : undefined}>
+          <div className="j-ai-contender">
             <span style={{ font: 'var(--juice-type-label)' }}>Frontier Reasoning</span>
             <Badge tone="neutral" style={{ alignSelf: 'flex-start', padding: '0 6px', fontSize: '.75rem' }}>
               68 tok/s
             </Badge>
           </div>
 
-          <div className="j-ai-mono-box" style={{ padding: '6px 7px' }}>
+          <div className="j-ai-mono-box">
             <span>--w6: mix(on 6.5%);</span>
             <span>border-radius: 14px;</span>
             <span style={{ color: 'var(--juice-mute)' }}>/* zero border */</span>
@@ -1031,15 +984,15 @@ export function ModelArenaCompare({
         </div>
 
         {/* Column B: Compact Edge */}
-        <div className="j-ai-col" data-selected={winner === 'B' ? 'true' : undefined}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+        <div className="j-ai-col" role="group" aria-label="Compact Edge" data-selected={winner === 'B' ? 'true' : undefined}>
+          <div className="j-ai-contender">
             <span style={{ font: 'var(--juice-type-label)' }}>Compact Edge</span>
             <Badge tone="neutral" style={{ alignSelf: 'flex-start', padding: '0 6px', fontSize: '.75rem' }}>
               112 tok/s
             </Badge>
           </div>
 
-          <div className="j-ai-mono-box" style={{ padding: '6px 7px' }}>
+          <div className="j-ai-mono-box">
             <span>const r = 20 - 6;</span>
             <span>act(id, &apos;press&apos;);</span>
             <span style={{ color: 'var(--juice-mute)' }}>/* typed rpc */</span>
@@ -1146,12 +1099,12 @@ export function VisionRegionAsk({
   );
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
-          <Crosshair size={13} />
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
+          <Crosshair size={17} />
           <span>Vision Grounding</span>
-        </span>
+        </strong>
         <Badge tone={isCurrentFixed ? 'ok' : region === 'contrast' ? 'warn' : 'neutral'}>
           {isCurrentFixed ? 'Patched' : region === 'contrast' ? 'WCAG Warn' : '3 regions'}
         </Badge>
@@ -1167,7 +1120,8 @@ export function VisionRegionAsk({
           onClick={() => selectRegion('nav')}
         >
           <span>{fixedMap.nav ? VISION_DIAGNOSES.nav.fixedBoxLabel : VISION_DIAGNOSES.nav.boxLabel}</span>
-          <span className="j-status-dot" data-tone="ok" />
+          <span className="j-vision-nav" data-fixed={fixedMap.nav} aria-hidden="true"><i /><i /><i /></span>
+          <span className="j-status-dot" data-tone="ok" aria-hidden="true" />
         </button>
 
         <button
@@ -1182,7 +1136,8 @@ export function VisionRegionAsk({
               ? VISION_DIAGNOSES.contrast.fixedBoxLabel
               : VISION_DIAGNOSES.contrast.boxLabel}
           </span>
-          <span className="j-status-dot" data-tone={fixedMap.contrast ? 'ok' : 'warn'} />
+          <span className="j-status-dot" data-tone={fixedMap.contrast ? 'ok' : 'warn'} aria-hidden="true" />
+          <span className="j-vision-copy" data-fixed={fixedMap.contrast} aria-hidden="true" />
         </button>
 
         <button
@@ -1193,13 +1148,14 @@ export function VisionRegionAsk({
           onClick={() => selectRegion('cta')}
         >
           <span>{fixedMap.cta ? VISION_DIAGNOSES.cta.fixedBoxLabel : VISION_DIAGNOSES.cta.boxLabel}</span>
-          <span className="j-status-dot" data-tone="ok" />
+          <span className="j-status-dot" data-tone="ok" aria-hidden="true" />
+          <span className="j-vision-cta" data-fixed={fixedMap.cta} aria-hidden="true"><Check size={12} /></span>
         </button>
       </div>
 
       {/* Localized Vision Agent diagnosis + one-click fix */}
-      <div className="j-ai-surface" style={{ gap: 8 }}>
-        <div style={{ color: 'var(--juice-soft)' }}>
+      <div className="j-ai-surface j-ai-diagnosis">
+        <div role="status" style={{ color: 'var(--juice-soft)' }}>
           {isCurrentFixed ? currentDiag.fixedSummary : currentDiag.issue}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
@@ -1345,28 +1301,23 @@ export function VoiceOrbSession({
           : 'var(--juice-faint)';
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-ai-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-ai-card">
+      <div className="j-ai-header j-kit-heading">
+        <strong className="j-ai-title">
           <span
             className="j-status-dot"
             data-tone={voiceState === 'muted' ? undefined : spec.tone}
             data-pulse={voiceState === 'listening' || voiceState === 'speaking' ? 'true' : undefined}
           />
           <span>Voice Duplex Session</span>
-        </span>
+        </strong>
         <Badge tone={spec.tone}>{spec.badge}</Badge>
       </div>
 
       {/* Tactile Voice Orb + 12 static-safe waveform bars */}
       <div
-        className="j-ai-surface"
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '10px 14px',
-        }}
+        className="j-ai-surface j-ai-voice"
+        data-state={voiceState}
       >
         <button
           type="button"
@@ -1374,8 +1325,8 @@ export function VoiceOrbSession({
           aria-label={voiceState === 'muted' ? 'Unmute microphone' : 'Mute microphone'}
           onClick={toggleMute}
           style={{
-            width: 'var(--juice-target-min)',
-            height: 'var(--juice-target-min)',
+            width: 44,
+            height: 44,
             borderRadius: '50%',
             border: 0,
             background:
@@ -1407,7 +1358,7 @@ export function VoiceOrbSession({
                 key={idx}
                 className="j-wave-bar"
                 style={{
-                  width: 3.5,
+                  width: 'clamp(3px, 1.4cqi, 6px)',
                   height: `${h}px`,
                   background: barColor,
                   animationPlayState: voiceState === 'muted' ? 'paused' : 'running',
@@ -1422,14 +1373,14 @@ export function VoiceOrbSession({
       </div>
 
       {/* Live bilingual transcript preview */}
-      <div className="j-ai-surface" style={{ gap: 4 }}>
+      <div className="j-ai-surface j-ai-transcript" role="status">
         <div
           className={voiceState === 'thinking' ? 'j-text-shimmer' : undefined}
           style={{ color: 'var(--fill-on)' }}
         >
           {spec.en}
         </div>
-        <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>
+        <div lang="zh-Hans" className="j-ai-sub">
           {spec.zh}
         </div>
       </div>

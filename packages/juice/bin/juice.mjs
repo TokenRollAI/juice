@@ -5,8 +5,8 @@
  * Zero external runtime dependencies (Node.js >= 22).
  */
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve } from 'node:path';
+import { accessSync, constants, existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, parse, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CliError, MANAGERS, PACKAGES } from './inspect.mjs';
@@ -17,7 +17,7 @@ const { version: cliVersion } = JSON.parse(readFileSync(resolve(pkgRoot, 'packag
 const srcDir = resolve(pkgRoot, 'src');
 const distCssPath = resolve(pkgRoot, 'dist/styles.css');
 
-const CORE_FILES = ['sound.ts', 'bridge.ts', 'motion-tokens.ts', 'track.ts', 'press.ts', 'react-compat.ts', 'motion-runtime.tsx', 'behaviors.tsx'];
+const CORE_FILES = ['sound.ts', 'bridge.ts', 'motion-tokens.ts', 'track.ts', 'press.ts', 'accent.ts', 'react-compat.ts', 'motion-runtime.tsx', 'behaviors.tsx'];
 
 const MODULES = [
   {
@@ -39,7 +39,7 @@ const MODULES = [
     aliases: ['forms', 'juice-button', 'button'],
     file: 'components-foundation-forms.tsx',
     category: 'Everyday Foundation · Forms',
-    description: 'Button, IconButton, TextField, Textarea, Select, RadioCard, NumberField, Slider + ButtonKit, InputFields, SelectCombobox, ChoiceCards, RangeNumberKit, TagCalendarKit, SettingsRows, FileDropzone',
+    description: 'Button, IconButton, Link, TextField, Textarea, Select, RadioCard, NumberField, Slider + ButtonKit, InputFields, SelectCombobox, ChoiceCards, RangeNumberKit, TagCalendarKit, SettingsRows, FileDropzone',
   },
   {
     id: 'foundation-nav',
@@ -217,7 +217,7 @@ function extractExports(fileName) {
     if (raw.startsWith('@')) return raw.split('/').slice(0, 2).join('/');
     return raw.split('/')[0];
   });
-  if (fileName === 'components-foundation-forms.tsx') values.push('Button', 'IconButton');
+  if (fileName === 'components-foundation-forms.tsx') values.push('Button', 'IconButton', 'Link', 'Slider');
   return {
     values,
     localDeps: [...new Set(localDeps)],
@@ -263,14 +263,14 @@ function transformSourceForConsumer(source) {
 
 function resolveTransitiveFiles(initialFiles) {
   const visited = new Set();
-  const ordered = [];
+  const contents = new Map([['juice.css', readBundledCss()]]);
 
   function visit(fileName) {
     if (visited.has(fileName)) return;
     visited.add(fileName);
     const fullPath = resolve(srcDir, fileName);
-    if (!existsSync(fullPath)) {
-      throw new CliError('incomplete-source', 'A required source file is missing from the CLI package.',
+    if (!/^[\w.-]+\.tsx?$/.test(fileName) || !existsSync(fullPath)) {
+      throw new CliError('incomplete-source', 'A required source file is missing or invalid in the CLI package.',
         'Reinstall @tokenroll/juice and retry the source copy.');
     }
     const txt = readFileSync(fullPath, 'utf8');
@@ -278,18 +278,21 @@ function resolveTransitiveFiles(initialFiles) {
     for (const dep of deps) {
       visit(dep);
     }
-    ordered.push(fileName);
+    contents.set(fileName, transformSourceForConsumer(txt));
   }
 
-  for (const f of CORE_FILES) visit(f);
   for (const f of initialFiles) visit(f);
-  return ordered;
+  // add also supplies standalone core helpers on a fresh install. An existing
+  // helper outside the requested import graph belongs to the app, even with -f.
+  const required = new Set(contents.keys());
+  for (const f of CORE_FILES) visit(f);
+  return { contents, required };
 }
 
-function collectPeerPackages(files) {
+function collectPeerPackages(contents) {
   const pkgs = new Set(['motion@14']);
-  for (const f of files) {
-    const txt = readFileSync(resolve(srcDir, f), 'utf8');
+  for (const [file, txt] of contents) {
+    if (file === 'juice.css') continue;
     for (const m of txt.matchAll(/from\s+['"]([^./][^'"]+)['"]/g)) {
       const raw = m[1];
       const pkg = raw.startsWith('@') ? raw.split('/').slice(0, 2).join('/') : raw.split('/')[0];
@@ -299,17 +302,77 @@ function collectPeerPackages(files) {
   return [...pkgs].sort();
 }
 
-function writeTargetFile(targetDir, fileName, content, { force, dryRun }) {
-  const dest = resolve(targetDir, fileName);
-  const existed = lstatSync(dest, { throwIfNoEntry: false });
-  if (existed && (!force || !existed.isFile())) {
-    return { file: fileName, status: 'skipped' };
+// Check every existing component before following a path into the app.
+// Return the directory where the first new entry would be created.
+function sourceParent(cwd, targetDir) {
+  if (!lstatSync(resolve(cwd), { throwIfNoEntry: false })?.isDirectory()) {
+    throw new CliError('invalid-cwd', 'The source working directory is missing or is not a regular directory.',
+      'Set --cwd to an existing application directory without a symlink.');
   }
-  if (!dryRun) {
-    mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, content, { flag: force ? 'w' : 'wx' });
+  let parent = parse(targetDir).root;
+  for (const part of targetDir.slice(parent.length).split(sep)) {
+    const path = resolve(parent, part);
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    if (!stat) break;
+    // macOS exposes temporary directories under /tmp and /var via system links.
+    const systemLink = process.platform === 'darwin' && (path === '/tmp' || path === '/var');
+    if (!stat.isDirectory() && !systemLink) {
+      throw new CliError('invalid-source-directory', 'A file or symbolic link blocks the source directory.',
+        'Check --cwd and --dir for files or symbolic links. No files were written.');
+    }
+    parent = path;
   }
-  return { file: fileName, status: existed ? 'overwritten' : 'created' };
+  return parent;
+}
+
+function sourceFileStatus(dest, content, required, force) {
+  try {
+    const stat = lstatSync(dest, { throwIfNoEntry: false });
+    if (!stat) return 'created';
+    if (!required) return 'skipped';
+    if (!stat.isFile() || stat.nlink > 1) return 'unsafe';
+    const local = readFileSync(dest, 'utf8');
+    if (local.replaceAll('\r\n', '\n') === content.replaceAll('\r\n', '\n')) return 'skipped';
+    if (!force) return 'conflict';
+    accessSync(dest, constants.W_OK);
+    return 'overwritten';
+  } catch {
+    return 'inaccessible';
+  }
+}
+
+function planSourceCopy(targetDir, { contents, required }, { cwd, force }) {
+  const parent = sourceParent(cwd, targetDir);
+  const results = Array.from(contents, ([file, content]) => ({
+    file, status: sourceFileStatus(resolve(targetDir, file), content, required.has(file), force),
+  }));
+  const names = status => results.filter(r => r.status === status).map(r => r.file);
+  const unsafe = names('unsafe');
+  const inaccessible = names('inaccessible');
+  const conflicts = names('conflict');
+  const blocked = [...unsafe, ...inaccessible, ...conflicts];
+  if (blocked.length) {
+    const message = [
+      unsafe.length && 'Cannot use links or non-regular files: ' + unsafe.join(', ') + '.',
+      inaccessible.length && 'Check read/write permissions for: ' + inaccessible.join(', ') + '.',
+      conflicts.length && 'Local files differ from Juice ' + cliVersion + ': ' + conflicts.join(', ') + '.',
+      'No files were written.',
+    ].filter(Boolean).join(' ');
+    const error = new CliError('source-conflict', message,
+      'Copy to an empty directory (e.g. --dir ./juice-next), then merge your edits. Upgrade the modules you use in one add command.'
+      + (unsafe.length || inaccessible.length ? '' : ' To discard local differences, back up first and preview with --force --dry-run.'));
+    error.check.files = blocked;
+    throw error;
+  }
+  if (results.some(r => r.status === 'created')) {
+    try {
+      accessSync(parent, constants.W_OK | constants.X_OK);
+    } catch {
+      throw new CliError('invalid-source-directory', 'Cannot create files in the source directory.',
+        'Check directory permissions or choose a writable location with --dir. No files were written.');
+    }
+  }
+  return results;
 }
 
 const PROJECT_COMMANDS = ['info', 'doctor', 'init', 'upgrade'];
@@ -344,7 +407,9 @@ Editable React source
 
 Source mode copies files without running an installer. Import the generated
 juice.css once and install the printed dependencies including motion@14.
-Use --dry-run to preview. Only source commands accept --force to replace files.
+Use --dry-run to preview. Different required files block the entire copy.
+To upgrade, copy all your modules together to a fresh --dir and merge edits.
+Only source commands accept --force to replace differing regular files.
 `;
 
 function optionsFor(argv) {
@@ -537,20 +602,25 @@ function selectSourceFiles(positional) {
 }
 
 function cmdSource({ command, positional, cwd, dir, force, dryRun, json }) {
-  const { modules, sample } = command === 'add' ? selectSourceFiles(positional) : { modules: [] };
-  const files = resolveTransitiveFiles(modules);
-  const dependencies = collectPeerPackages(files);
+  const { modules, sample } = command === 'add' ? selectSourceFiles(positional) : { modules: CORE_FILES };
   const targetDir = resolve(cwd, dir);
-  const results = [writeTargetFile(targetDir, 'juice.css', readBundledCss(), { force, dryRun })];
-  for (const file of files) {
-    const content = transformSourceForConsumer(readFileSync(resolve(srcDir, file), 'utf8'));
-    results.push(writeTargetFile(targetDir, file, content, { force, dryRun }));
+  const source = resolveTransitiveFiles(modules);
+  const dependencies = collectPeerPackages(source.contents);
+  const results = planSourceCopy(targetDir, source, { cwd, force });
+  const writes = results.filter(r => r.status !== 'skipped');
+  const changed = !dryRun && writes.length > 0;
+  if (changed) {
+    mkdirSync(targetDir, { recursive: true });
+    for (const { file, status } of writes) {
+      const flag = status === 'created' ? 'wx' : constants.O_WRONLY | constants.O_TRUNC | constants.O_NOFOLLOW;
+      writeFileSync(resolve(targetDir, file), source.contents.get(file), { flag });
+    }
   }
 
   if (json) {
     console.log(JSON.stringify({
       schemaVersion: 1, command, cliVersion, ok: true, mode: 'source', dryRun,
-      changed: !dryRun && results.some(r => r.status !== 'skipped'), files: results, dependencies,
+      changed, files: results, dependencies,
     }, null, 2));
     return;
   }
@@ -573,8 +643,9 @@ function cmdSource({ command, positional, cwd, dir, force, dryRun, json }) {
 const argv = process.argv.slice(2);
 const json = argv.includes('--json');
 let command = argv.find(arg => COMMANDS.includes(arg)) ?? null;
+let options;
 try {
-  const options = optionsFor(argv);
+  options = optionsFor(argv);
   command = options.command;
   if (command === 'help' || command === 'version') {
     const answer = command === 'help' ? HELP : cliVersion;
@@ -595,7 +666,9 @@ try {
     fix: 'Check the package installation, project files and directory permissions.',
   };
   const report = { schemaVersion: 1, command, cliVersion, ok: false, checks: [check] };
-  if (error instanceof CliError && (command === 'init' || command === 'upgrade')) {
+  if (options?.source && error instanceof CliError) {
+    Object.assign(report, { mode: 'source', dryRun: options.dryRun, changed: false });
+  } else if (error instanceof CliError && (command === 'init' || command === 'upgrade')) {
     Object.assign(report, {
       dryRun: argv.includes('--dry-run'), changed: false,
       plan: { action: 'blocked', command: null, agent: null },

@@ -82,11 +82,15 @@ for (const mode of themes.mode) {
   }
   for (const text of ['text/primary', 'text/body', 'text/secondary', 'text/placeholder', 'accent/text']) {
     for (const surface of ['page', 'card', 'canvas', 'raised', 'track']) checkContrast(mode, text, 'surface/' + surface);
+    checkContrast(mode, text, 'material/well');
   }
   for (const role of ['accent', 'success', 'danger', 'warning', 'info']) {
     checkContrast(mode, role + '/text', role + '/subtle');
     checkContrast(mode, role + '/foreground', role + '/base');
   }
+  for (const role of ['contrast', 'positive']) checkContrast(mode, 'block/on-' + role, 'block/' + role);
+  checkContrast(mode, 'block/on-action', 'accent/foreground');
+  for (const ink of ['primary', 'secondary']) checkContrast(mode, 'text/' + ink, 'block/notice');
 }
 const cardInset = resolve('component/card/inset');
 if (resolve('component/card/radius') - cardInset !== resolve('component/card/inner') ||
@@ -118,17 +122,18 @@ function colors(mode) {
   for (const k of ['page', 'canvas', 'card', 'raised', 'recessed']) color(k === 'page' ? 'bg' : k, 'surface/' + k);
   color('ink', 'text/primary');
   for (const k of ['hover', 'pressed']) color('action-' + k, 'action/' + k);
+  for (const k of group('color/block')) color(k, 'block/' + k);
   for (const [role, prop] of Object.entries({accent: 'signal', success: 'ok', warning: 'warn', danger: 'danger', info: 'info'})) {
     color(prop, role + '/base');
     color('on-' + prop, role + '/foreground');
     color(prop + '-ink', role + '/text');
     color(prop + '-tint', role + '/subtle');
   }
-  color('shadow-contact', 'shadow/contact');
-  color('shadow-ambient', 'shadow/ambient');
 }
 
 function ramp(mode) {
+  for (const k of group('color/shadow')) emit('shadow-' + k, resolve('color/shadow/' + k, { mode }).toLowerCase());
+  for (const k of group('color/material')) emit(k, resolve('color/material/' + k, { mode }).toLowerCase());
   const tone = key => lightness(resolve('color/' + key, { mode }));
   const card = tone('surface/card');
   const ink = tone('text/primary');
@@ -159,6 +164,26 @@ for (const device of themes.device) {
   lines.push('}');
 }
 
+// Sample the same damped spring as Motion, starting at rest. CSS linear()
+// interpolates between equally spaced samples. End at exactly the resting size.
+function reboundCurve() {
+  const mass = resolve('motion/spring/mass');
+  const decay = resolve('motion/spring/damping') / (2 * mass);
+  const frequency2 = resolve('motion/spring/stiffness') / mass - decay ** 2;
+  const duration = resolve('motion/duration/return');
+  if (!(mass > 0 && decay > 0 && frequency2 > 0 && duration > 0)) {
+    throw new Error('Bounce requires an underdamped spring and a positive return duration');
+  }
+  const frequency = Math.sqrt(frequency2);
+  const steps = Math.ceil(duration / 22);
+  const samples = Array.from({ length: steps }, (_, i) => {
+    const t = duration * i / steps / 1000;
+    const displacement = Math.cos(frequency * t) + decay / frequency * Math.sin(frequency * t);
+    return Number((1 - Math.exp(-decay * t) * displacement).toFixed(3));
+  });
+  return 'linear(' + [...samples, 1].join(', ') + ')';
+}
+
 lines.push(':root, .juice-root {');
 colors('light');
 ramp('light');
@@ -169,19 +194,30 @@ for (const key of group('stroke')) emit(key, resolve('stroke/' + key) + 'px');
 emit('r-outer', resolve('radius/outer') + 'px');
 emit('r-pill', resolve('radius/pill') + 'px');
 emit('pad-outer', 'var(--juice-space-' + cardInset + ')');
+for (const key of group('elevation')) emit(key.replace('/', '-'), resolve('elevation/' + key) + 'px');
+emit('slant', resolve('shape/slant') + 'deg');
+for (const key of group('motion/easing')) emit('ease-' + key, resolve('motion/easing/' + key));
+emit('ease-rebound', reboundCurve());
+lines.push('}', '.dark, [data-theme="dark"], .juice-root[data-theme="dark"] {');
+colors('dark');
+lines.push('}', '.dark, [data-theme="dark"], .juice-root[data-theme="dark"],',
+  '[data-fill="dark"]:not(.juice-root) {');
+ramp('dark');
+// Solid changes only the card surfaces. A standalone control on a light
+// page still needs the light ramp, as does an inner light provider.
+lines.push('}', '@scope (.juice-root[data-tone="solid"]) to (.juice-root) {', '  .j-slab, .j-island {');
+const solidStart = lines.length;
+ramp('dark');
+for (let i = solidStart; i < lines.length; i++) lines[i] = '  ' + lines[i];
+lines.push('  }');
+// Rebind the inner radii where a product sets only the outside corner.
+lines.push('}', ':root, .juice-root, [data-juice-scope] {');
 emit('r-inner', 'max(0px, calc(var(--juice-r-outer) - var(--juice-pad-outer)))');
 for (const key of ['inner-card', 'control', 'sm']) {
   const delta = resolve('radius/outer') - resolve('radius/' + key);
   emit('r-' + key, 'max(0px, calc(var(--juice-r-outer) - ' + delta + 'px))');
 }
-for (const key of group('elevation')) emit(key.replace('/', '-'), resolve('elevation/' + key) + 'px');
-for (const key of group('motion/easing')) emit('ease-' + key, resolve('motion/easing/' + key));
-lines.push('}', '.dark, [data-theme="dark"], .juice-root[data-theme="dark"] {');
-colors('dark');
-lines.push('}', '.dark, [data-theme="dark"], .juice-root[data-theme="dark"],',
-  '[data-fill="dark"], .juice-root[data-tone="solid"] .j-slab, .juice-root[data-tone="solid"] .j-island {');
-ramp('dark');
-lines.push('}', ':root, .juice-root, [data-juice-device] {');
+lines.push('}', ':root, .juice-root, [data-juice-device], [data-juice-scope] {');
 for (const key of group('type').filter(k => k.endsWith('/size'))) {
   const role = key.split('/')[0];
   const n = resolve('type/' + key);
@@ -191,6 +227,36 @@ for (const key of group('type').filter(k => k.endsWith('/size'))) {
   emit('type-' + role, r('weight') + ' ' + sz + '/' + r('line') + ' var(--juice-font-' + font + ')');
   emit('tracking-' + role, Number((r('tracking') / n).toFixed(4)) + 'em');
 }
+
+// Content roles select an existing type recipe. Keeping the CSS references
+// live lets a device boundary resize a value and a dark slab remap its ink.
+const contentInk = new Map([
+  ['$color/text/primary', '--fill-on'],
+  ['$color/text/body', '--juice-soft'],
+  ['$color/text/secondary', '--juice-mute'],
+  ['$color/accent/text', '--juice-signal-ink'],
+]);
+const inkBindings = [];
+for (const path of group('content')) {
+  const [role, part] = path.split('/');
+  const key = 'content/' + path;
+  const { type, value } = variables[key];
+  if (!/^[a-z-]+\/(type|ink|active-ink|marker-ink)$/.test(path)) throw new Error('Unknown content token ' + key);
+  if (part === 'type') {
+    if (type !== 'string' || !variables['type/' + value + '/size']) throw new Error('Unknown type role in ' + key);
+    emit('content-' + role + '-font', 'var(--juice-type-' + value + ')');
+    emit('content-' + role + '-tracking', 'var(--juice-tracking-' + value + ')');
+  } else {
+    if (type !== 'color' || !contentInk.has(value) || !variables['content/' + role + '/type']) {
+      throw new Error('Expected a semantic ink alias and a type role for ' + key);
+    }
+    inkBindings.push(['content-' + role + '-' + part, 'var(' + contentInk.get(value) + ')']);
+  }
+}
+lines.push('}', ':where(:root, .juice-root, [data-juice-scope], .j-slab, .j-island, .j-floating-pop, .dark, [data-theme], [data-fill]) {');
+for (const [key, value] of inkBindings) emit(key, value);
+lines.push('}', ':root, .juice-root, [data-juice-device] {');
+
 function motionDurations(motion) {
   for (const k of group('motion/duration')) emit('duration-' + k, resolve('motion/duration/' + k, { motion }) + 'ms');
   emit('press-scale', resolve('motion/distance/press-scale', { motion }));
@@ -204,12 +270,16 @@ motionDurations('reduced');
 for (let i = reducedStart; i < lines.length; i++) lines[i] = '  ' + lines[i];
 lines.push('  }', '}', '');
 const css = lines.join('\n');
-const timings = { expand: 'disclose', collapse: 'collapse', shift: 'enter', swap: 'enter', paint: 'paint' };
+const timings = { press: 'enter', expand: 'disclose', collapse: 'collapse', shift: 'enter', swap: 'enter', paint: 'paint' };
+const enter = resolve('motion/easing/enter').match(/^cubic-bezier\((.+)\)$/)?.[1].split(',').map(Number);
+if (enter?.length !== 4 || !enter.every(Number.isFinite)) throw new Error('Expected a cubic-bezier entrance curve');
 const timing = [
   '// Shared by the DOM, React and Vue. Derived by pnpm tokens:build.',
+  `export const juiceEase = [${enter.join(', ')}] as const;`,
   'export const juiceTiming = {',
   ...Object.entries(timings).map(([name, easing]) =>
     `  ${name}: { duration: ${resolve('motion/duration/' + name)}, easing: '${resolve('motion/easing/' + easing)}' },`),
+  `  pressScale: ${resolve('motion/distance/press-scale')},`,
   `  minPress: ${resolve('motion/duration/min-press')},`,
   '} as const;',
   '',

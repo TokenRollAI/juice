@@ -23,7 +23,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { clsx } from 'clsx';
-import { Bookmark, Calendar, Check, ChevronDown, Minus, Plus, Search, Upload, X } from 'lucide-react';
+import { Blocks, Bookmark, Building2, Calendar, Check, Globe2, KeyRound, Link2, Sprout, ChevronDown, File, FileCode2, Image as ImageIcon, MessageCircle, Minus, Plus, Rocket, Search, ShieldCheck, Upload, X } from 'lucide-react';
 import {
   chainEvent,
   composeRefs,
@@ -34,19 +34,23 @@ import {
   useJuiceMotion,
   useJuiceMotionEnabled,
   useRovingFocus,
-  useScrubDrag,
 } from './behaviors.tsx';
 import { Button, IconButton, type ButtonVariant } from './button.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl, Switch, Tag } from './components.tsx';
 import { floatingEntrance, floatingRest, useFloatingPosition, type FloatingPlacement } from './components-portal-floating.tsx';
+import { Progress } from './components-base-ui.tsx';
 import { JuicePortal } from './components-composable.tsx';
 import { inertValue } from './react-compat.ts';
 import { juiceTiming } from './motion-tokens.ts';
 import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
+import { createStepScale, numberFieldReading } from './track.ts';
+import { Slider } from './slider.tsx';
+
+export { Slider, type SliderProps } from './slider.tsx';
 
 // Keep existing local form imports working while the button can load independently.
-export { Button, IconButton, type ButtonVariant, type ButtonSize, type ButtonProps, type IconButtonProps } from './button.tsx';
+export { Button, IconButton, Link, type LinkProps, type ButtonVariant, type ButtonSize, type ButtonProps, type IconButtonProps } from './button.tsx';
 
 // Bare Input primitive (Issue #21)
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & {
@@ -162,9 +166,11 @@ export const TextField = /* @__PURE__ */ forwardRef<HTMLInputElement, TextFieldP
           onChange={(event) => setValue(event.currentTarget.value)}
         />
         {suffix}
-        {clearable && value && !disabled && !readOnly && (
+        {clearable && (value || suffix != null) && !disabled && !readOnly && (
           <IconButton
             className="j-input-clear"
+            aria-hidden={!value || undefined}
+            disabled={!value}
             label={clearLabel ?? `Clear ${label ?? rest['aria-label'] ?? 'input'}`}
             variant="ghost"
             size="xs"
@@ -1154,15 +1160,8 @@ export function RadioCard({
   );
 }
 
-function snapNumber(value: number, min: number, max: number, step: number) {
-  const origin = Number.isFinite(min) ? min : 0;
-  const bounded = Math.min(max, Math.max(min, value));
-  if (bounded === min || bounded === max) return bounded;
-  const snapped = origin + Math.round((bounded - origin) / step) * step;
-  return Math.min(max, Math.max(min, Number(snapped.toPrecision(15))));
-}
-
 export function NumberField({
+  id,
   label,
   name,
   min = Number.NEGATIVE_INFINITY,
@@ -1173,6 +1172,7 @@ export function NumberField({
   onChange,
   disabled = false,
 }: {
+  id?: string;
   label: string;
   name?: string;
   min?: number;
@@ -1185,12 +1185,8 @@ export function NumberField({
 }) {
   const { playSound } = useJuice();
   const labelId = useId();
-  const [value, setValue] = useControllableState({ value: controlledValue, defaultValue, onChange });
-  const increment = Number.isFinite(step) && step > 0 ? step : 1;
-  const [mantissa, exponent = '0'] = String(value).split('e');
-  const decimals = Math.max(0, (mantissa?.split('.')[1]?.length ?? 0) - Number(exponent));
-  const decrease = snapNumber(value - increment, min, max, increment);
-  const increase = snapNumber(value + increment, min, max, increment);
+  const [raw, setValue] = useControllableState({ value: controlledValue, defaultValue, onChange });
+  const { value, decrease, increase, decimals } = numberFieldReading(raw, min, max, step);
 
   function change(next: number) {
     playSound('tap');
@@ -1198,17 +1194,19 @@ export function NumberField({
   }
 
   return (
-    <div className="j-field-label-row j-number-row">
-      <span id={labelId}>{label}</span>
-      <div className="j-num-stepper" {...pressEvents} role="group" aria-labelledby={labelId} style={{ background: 'var(--juice-w12)' }}>
+    <div id={id} className="j-field-label-row j-number-row">
+      <span data-part="label" id={labelId}>{label}</span>
+      <div className="j-num-stepper" data-part="stepper" {...pressEvents} role="group" aria-labelledby={labelId}>
         {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
-        <button className="j-num-btn j-press-icon" data-motion-press="true" type="button" aria-label={`Decrease ${label}`} disabled={disabled || decrease >= value} style={{ opacity: disabled || decrease >= value ? 0.4 : undefined }} onClick={() => change(decrease)}>
+        <button className="j-num-btn j-press-icon" data-part="decrease" data-motion-press="true" type="button"
+          aria-label={`Decrease ${label}`} disabled={disabled || decrease >= value} onClick={() => change(decrease)}>
           <Minus size={14} aria-hidden="true" />
         </button>
-        <output className="j-num-val" aria-label={`${label}: ${value}`}>
-          <span aria-hidden="true"><RollingNumber value={value} decimals={Math.min(100, decimals)} /></span>
+        <output className="j-num-val" data-part="value" aria-label={`${label}: ${value}`}>
+          <span aria-hidden="true"><RollingNumber value={value} decimals={decimals} /></span>
         </output>
-        <button className="j-num-btn j-press-icon" data-motion-press="true" type="button" aria-label={`Increase ${label}`} disabled={disabled || increase <= value} style={{ opacity: disabled || increase <= value ? 0.4 : undefined }} onClick={() => change(increase)}>
+        <button className="j-num-btn j-press-icon" data-part="increase" data-motion-press="true" type="button"
+          aria-label={`Increase ${label}`} disabled={disabled || increase <= value} onClick={() => change(increase)}>
           <Plus size={14} aria-hidden="true" />
         </button>
       </div>
@@ -1216,61 +1214,7 @@ export function NumberField({
   );
 }
 
-export function Slider({ label, value, min = 0, max = 100, step = 1, unit, onChange }: {
-  label: string;
-  value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
-  onChange: (value: number) => void;
-}) {
-  const { playSound } = useJuice();
-  const jm = useJuiceMotion();
-  const labelId = useId();
-  const valueText = unit ? `${value} ${unit}` : String(value);
-  const scrub = useScrubDrag({
-    value, min, max, step, onChange, panY: true,
-    onScrubSound: () => playSound('tap'),
-  });
-
-  return (
-    <div className="j-field">
-      <div className="j-field-label-row j-number-row">
-        <span id={labelId}>{label}</span>
-        <span style={{ color: 'var(--fill-on)', fontVariantNumeric: 'tabular-nums' }}>{valueText}</span>
-      </div>
-      <div
-        {...scrub.scrubProps}
-        className="j-slider-track"
-        style={{ marginInline: 8, borderRadius: 8 }}
-        aria-labelledby={labelId}
-        aria-valuetext={unit ? valueText : undefined}
-        ref={(element) => { scrub.trackRef.current = element; }}
-      >
-        <div className="j-slider-rail" aria-hidden="true">
-          <div className="j-slider-fill" style={{ width: `${scrub.percent}%` }} />
-        </div>
-        <div className="j-slider-thumb" aria-hidden="true" style={{ left: `${scrub.percent}%`, display: 'grid', placeItems: 'center' }}>
-          <jm.adapter.span initial={false} animate={{ scale: scrub.held && jm.active ? 1.08 : 1 }}
-            transition={jm.spring('snappy')}
-            style={{ width: '50%', height: '50%', borderRadius: '50%', background: 'var(--juice-control-active, var(--fill-on))' }} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 type ShowcaseProps = { id?: string };
-
-const rowStyle = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-  minHeight: 34,
-  font: 'var(--juice-type-compact)',
-} as const;
 
 const variants = ['primary', 'secondary', 'signal', 'outline', 'ghost', 'danger', 'link'] as const;
 const variantOptions = variants.map((v) => ({ value: v, label: `${v[0]!.toUpperCase()}${v.slice(1)}` }));
@@ -1308,15 +1252,15 @@ export function ButtonKit({ id = 'button-kit' }: ShowcaseProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card j-button-kit">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Reading list</span>
-        <span className="j-ai-sub j-button-swap" role="status" aria-atomic="true">
+    <div id={id} className="j-slab j-task-card j-button-kit">
+      <div className="j-kit-heading">
+        <strong>Reading list</strong>
+        <span className="j-button-swap" role="status" aria-atomic="true">
           <span aria-hidden={saved}>0 articles</span>
           <span aria-hidden={!saved}>1 article</span>
         </span>
       </div>
-      <div className="j-ai-surface">
+      <div className="j-button-controls">
         <div className="j-button-preview">
           <Button
             ref={button}
@@ -1374,22 +1318,23 @@ export function InputFields({ id = 'input-fields' }: ShowcaseProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Project credentials</span>
-        <span className="j-ai-sub">{error ? 'Check slug' : 'Project settings'}</span>
+    <div id={id} className="j-slab j-task-card j-credentials">
+      <div className="j-kit-heading">
+        <strong>Project credentials</strong>
+        <Badge tone={error ? 'danger' : 'neutral'}>{error ? 'Check slug' : 'Settings'}</Badge>
       </div>
-      <div className="j-ai-surface" onKeyDown={(event) => {
+      <div className="j-credentials-fields" onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
           event.preventDefault();
           const secretInput = event.currentTarget.querySelector<HTMLInputElement>(`[id="${secretId}"]`);
           secretInput?.focus();
         }
       }}>
-        <TextField label="Project Slug" value={slug} onChange={setSlug} placeholder="my-project" error={error} spellCheck={false} />
+        <TextField label="Project Slug" prefix={<Link2 size={16} aria-hidden="true" />} value={slug} onChange={setSlug} placeholder="my-project" error={error} spellCheck={false} />
         <TextField
           id={secretId}
           label="Webhook Secret"
+          prefix={<KeyRound size={16} aria-hidden="true" />}
           type="password"
           value={secret}
           onChange={setSecret}
@@ -1403,14 +1348,16 @@ export function InputFields({ id = 'input-fields' }: ShowcaseProps = {}) {
   );
 }
 
-const regions = [
-  { value: 'us-east-1', label: 'us-east-1 · Virginia' },
-  { value: 'eu-central-1', label: 'eu-central-1 · Frankfurt' },
-  { value: 'ap-northeast-1', label: 'ap-northeast-1 · Tokyo' },
-  { value: 'us-west-2', label: 'us-west-2 · Oregon' },
+const regionCities = [
+  { value: 'us-east-1', city: 'Virginia' },
+  { value: 'eu-central-1', city: 'Frankfurt' },
+  { value: 'ap-northeast-1', city: 'Tokyo' },
+  { value: 'us-west-2', city: 'Oregon' },
 ] as const;
 
-type Region = (typeof regions)[number]['value'];
+const regions = regionCities.map(({ value, city }) => ({ value, label: `${value} · ${city}` }));
+const westToEast = [regionCities[3], regionCities[0], regionCities[1], regionCities[2]];
+type Region = (typeof regionCities)[number]['value'];
 
 export function SelectCombobox({ id = 'select-combobox' }: ShowcaseProps = {}) {
   const [region, setRegion] = useState<Region>('us-east-1');
@@ -1433,12 +1380,19 @@ export function SelectCombobox({ id = 'select-combobox' }: ShowcaseProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Deployment target</span>
-        <span className="j-ai-sub">{regions.length} regions</span>
+    <div id={id} className="j-slab j-task-card j-region">
+      <div className="j-kit-heading">
+        <strong>Deployment target</strong>
+        <Badge><Globe2 size={13} aria-hidden="true" /> {regions.length} regions</Badge>
       </div>
-      <div className="j-ai-surface">
+      <div className="j-region-route" aria-hidden="true">
+        {westToEast.map(({ value, city }) => (
+          <span key={value} data-current={region === value || undefined}>
+            <i />{city}
+          </span>
+        ))}
+      </div>
+      <div>
         <Select
           label="Deployment Region"
           options={regions}
@@ -1455,9 +1409,9 @@ export function SelectCombobox({ id = 'select-combobox' }: ShowcaseProps = {}) {
 }
 
 const plans = [
-  { value: 'hobby', label: 'Hobby', price: '$0' },
-  { value: 'pro', label: 'Pro', price: '$20' },
-  { value: 'enterprise', label: 'Enterprise', price: 'Custom' },
+  { value: 'hobby', label: 'Hobby', icon: Sprout, price: '$0' },
+  { value: 'pro', label: 'Pro', icon: Blocks, price: '$20' },
+  { value: 'enterprise', label: 'Enterprise', icon: Building2, price: 'Custom' },
 ] as const;
 const addons = [
   { key: 'edge-cache', label: 'Edge Cache' },
@@ -1499,26 +1453,26 @@ export function ChoiceCards({ id = 'choice-cards' }: ShowcaseProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Deployment plan</span>
-        <span className="j-ai-sub">{plans.find((item) => item.value === plan)?.label}</span>
+    <div id={id} className="j-slab j-task-card j-plans">
+      <div className="j-kit-heading">
+        <strong>Deployment plan</strong>
+        <span role="status">{plans.find((item) => item.value === plan)?.label}</span>
       </div>
-      <div className="j-ai-surface" role="radiogroup" aria-label="Deployment plan">
-        {plans.map(({ value, label, price }) => (
+      <div className="j-plans-options" role="radiogroup" aria-label="Deployment plan">
+        {plans.map(({ value, label, price, icon: Icon }) => (
           <RadioCard
             key={value}
             name={radioName}
             value={value}
             checked={plan === value}
-            label={<span style={{ font: 'var(--juice-type-label)' }}>{label} <span className="j-field-hint">· {price}</span></span>}
+            label={<span className="j-plan-name"><Icon size={17} aria-hidden="true" />{label} <span>{price}</span></span>}
             onChange={() => selectPlan(value)}
           />
         ))}
       </div>
-      <div className="j-ai-surface" role="group" aria-label="Plan add-ons">
-        <label className="j-field-label-row" style={{ minHeight: 'var(--juice-target-min)', paddingInline: 5, cursor: 'pointer' }}>
-          <span>Select all add-ons <span className="j-field-hint">({enabledAddons.length}/{addons.length})</span></span>
+      <div className="j-plan-extras" role="group" aria-label="Plan add-ons">
+        <label className="j-field-label-row">
+          <span>Select all add-ons <span className="j-field-hint">(<RollingNumber value={enabledAddons.length} motion="step" />/{addons.length})</span></span>
           <Checkbox
             checked={allEnabled}
             indeterminate={enabledAddons.length > 0 && !allEnabled}
@@ -1527,7 +1481,7 @@ export function ChoiceCards({ id = 'choice-cards' }: ShowcaseProps = {}) {
           />
         </label>
         {addons.map(({ key, label }) => (
-          <label key={key} className="j-field-label-row" style={{ minHeight: 'var(--juice-target-min)', paddingInline: 5, cursor: 'pointer' }}>
+          <label key={key} className="j-field-label-row">
             <span>{label}</span>
             <Checkbox checked={enabledAddons.includes(key)} aria-label={label} onChange={(checked) => setAddon(key, checked)} />
           </label>
@@ -1546,23 +1500,19 @@ export function RangeNumberKit({ id = 'range-number-kit' }: ShowcaseProps = {}) 
 
   useJuiceAgentNode(id, 'RangeNumberKit', { instances, memory }, {
     setInstances: (value: number) => {
-      if (Number.isFinite(value)) setInstances(snapNumber(value, instanceRange.min, instanceRange.max, instanceRange.step));
+      if (!Number.isFinite(value)) return false;
+      setInstances(createStepScale(instanceRange.min, instanceRange.max, instanceRange.step).snap(value));
     },
     setMemory: (value: number) => {
-      if (Number.isFinite(value)) setMemory(snapNumber(value, memoryRange.min, memoryRange.max, memoryRange.step));
+      if (!Number.isFinite(value)) return false;
+      setMemory(createStepScale(memoryRange.min, memoryRange.max, memoryRange.step).snap(value));
     },
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Compute limits</span>
-        <span className="j-ai-sub">Per deployment</span>
-      </div>
-      <div className="j-ai-surface">
-        <NumberField label="Max Instances" {...instanceRange} value={instances} onChange={setInstances} />
-        <Slider label="Memory Allocation" {...memoryRange} value={memory} onChange={setMemory} unit="MB" />
-      </div>
+    <div id={id} className="j-slab j-task-card j-compute-limits">
+      <Slider label="Memory" description="256 MB per step" {...memoryRange} value={memory} onChange={setMemory} unit="MB" />
+      <NumberField label="Max instances" {...instanceRange} value={instances} onChange={setInstances} />
     </div>
   );
 }
@@ -1617,17 +1567,16 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
   useJuiceAgentNode(id, 'TagCalendarKit', { tags, dates }, { addTag, removeTag, selectDate });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Release filters</span>
-        <span className="j-ai-sub">{tags.length} {tags.length === 1 ? 'tag' : 'tags'}</span>
+    <div id={id} className="j-slab j-task-card j-release-filters">
+      <div className="j-kit-heading">
+        <strong>Release filters</strong>
+        <span role="status"><RollingNumber value={tags.length} motion="step" /> {tags.length === 1 ? 'tag' : 'tags'}</span>
       </div>
-      <div><div className="j-ai-surface" ref={tagArea}>
-        <div role="group" aria-label="Tags" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
+      <div><div className="j-tag-editor" ref={tagArea}>
+        <div role="group" aria-label="Tags">
           {tags.map((tag) => (
             <Tag
               key={tag}
-              style={{ background: 'var(--fill-slab)' }}
               removeLabel={`Remove ${tag} tag`}
               onRemove={() => {
                 removeTag(tag);
@@ -1650,34 +1599,31 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
           </Button>
         </div>
         {editing && (
-          <div className="j-input-box" onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === 'Escape' || event.key === 'Enter') event.preventDefault();
-            if (event.key === 'Escape') finishEditing();
-            if (event.key === 'Enter' && canAddTag) {
+          <TextField
+            id={tagInputId}
+            ref={tagInputRef}
+            aria-label="New tag"
+            placeholder="New tag"
+            value={draftTag}
+            onChange={setDraftTag}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Escape' || event.key === 'Enter') event.preventDefault();
+              if (event.key === 'Escape') finishEditing();
+              if (event.key === 'Enter' && canAddTag) {
+                addTag(draftTag);
+                finishEditing();
+              }
+            }}
+            suffix={<Button size="xs" disabled={!canAddTag} onClick={() => {
               addTag(draftTag);
               finishEditing();
-            }
-          }}>
-            <FieldSurfaceStyles />
-            <input
-              id={tagInputId}
-              ref={tagInputRef}
-              className="j-input-el"
-              aria-label="New tag"
-              placeholder="New tag"
-              value={draftTag}
-              onChange={(event) => setDraftTag(event.currentTarget.value)}
-            />
-            <Button size="xs" disabled={!canAddTag} onClick={() => {
-              addTag(draftTag);
-              finishEditing();
-            }}>Add</Button>
-          </div>
+            }}>Add</Button>}
+          />
         )}
       </div></div>
-      <div className="j-ai-surface">
-        <div className="j-field-label-row" style={{ flexWrap: 'wrap' }}>
+      <div className="j-release-calendar">
+        <div className="j-field-label-row">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Calendar size={13} aria-hidden="true" /> {dates.pickingEnd ? 'Pick end date' : 'Date range'}</span>
           <output>{dateLabel}</output>
         </div>
@@ -1707,9 +1653,9 @@ export function TagCalendarKit({ id = 'tag-calendar-kit' }: ShowcaseProps = {}) 
 }
 
 const settings = [
-  { key: 'zero-downtime-deploy', label: 'Zero-Downtime Deploy' },
-  { key: 'preview-comments', label: 'Preview Comments' },
-  { key: 'strict-typecheck', label: 'Strict Typecheck' },
+  { key: 'zero-downtime-deploy', label: 'Zero-Downtime Deploy', detail: 'Keep the current version live until ready.', icon: Rocket },
+  { key: 'preview-comments', label: 'Preview Comments', detail: 'Let reviewers comment on previews.', icon: MessageCircle },
+  { key: 'strict-typecheck', label: 'Strict Typecheck', detail: 'Block releases with type errors.', icon: ShieldCheck },
 ] as const;
 
 type SettingKey = (typeof settings)[number]['key'];
@@ -1738,17 +1684,25 @@ export function SettingsRows({ id = 'settings-rows' }: ShowcaseProps = {}) {
     },
   });
 
+  const descriptionId = useId();
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Deployment settings</span>
-        <span className="j-ai-sub" role="status">{activeCount}/{settings.length} active</span>
+    <div id={id} className="j-slab j-task-card j-deploy-options">
+      <div className="j-kit-heading">
+        <strong>Deployment settings</strong>
+        <span role="status" aria-atomic="true">
+          <RollingNumber value={activeCount} />/{settings.length} active
+        </span>
       </div>
-      <div className="j-ai-surface">
-        {settings.map(({ key, label }) => (
-          <label key={key} style={{ ...rowStyle, minHeight: 40, fontWeight: 490, cursor: 'pointer' }}>
-            <span>{label}</span>
-            <Switch checked={enabled[key]} aria-label={label} onChange={(checked) => setEnabled((current) => ({ ...current, [key]: checked }))} />
+      <div>
+        {settings.map(({ key, label, detail, icon: Icon }) => (
+          <label key={key} className="j-deploy-option" data-setting={key} data-on={enabled[key] || undefined}>
+            <span className="j-deploy-icon" aria-hidden="true"><Icon size={20} /></span>
+            <span>
+              <strong>{label}</strong>
+              <span id={descriptionId + key}>{detail}</span>
+            </span>
+            <Switch checked={enabled[key]} aria-label={label} aria-describedby={descriptionId + key}
+              onChange={(checked) => setEnabled((current) => ({ ...current, [key]: checked }))} />
           </label>
         ))}
       </div>
@@ -1756,11 +1710,11 @@ export function SettingsRows({ id = 'settings-rows' }: ShowcaseProps = {}) {
   );
 }
 
-type UploadFile = { id: string; name: string; size: string };
+type UploadFile = { id: string; name: string; size: string; progress: number };
 
 const sampleFiles: UploadFile[] = [
-  { id: 'sample-tokens', name: 'tokens.json', size: '4.2 KB' },
-  { id: 'sample-schema', name: 'schema.sql', size: '18.6 KB' },
+  { id: 'sample-tokens', name: 'tokens.json', size: '4.2 KB', progress: 0 },
+  { id: 'sample-schema', name: 'schema.sql', size: '18.6 KB', progress: 0 },
 ];
 
 function formatFileSize(bytes: number) {
@@ -1771,55 +1725,62 @@ function formatFileSize(bytes: number) {
 
 export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
   const { playSound } = useJuice();
+  const animate = useJuiceMotionEnabled();
+  const list = useContentHeight(animate);
   const fileInput = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
   const nextFileId = useRef(0);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
   const [files, setFiles] = useState<UploadFile[]>([]);
-  const [progress, setProgress] = useState(0);
-  const status = files.length === 0 ? 'idle' : progress < 100 ? 'uploading' : 'complete';
-  const uploading = status === 'uploading';
+  const uploading = files.some(file => file.progress < 100);
+  const status = !files.length ? 'idle' : uploading ? 'uploading' : 'complete';
+  const progress = files.length ? Math.floor(files.reduce((sum, file) => sum + file.progress, 0) / files.length) : 0;
 
+  // Local demo only. Keep finished rows intact when adding another batch.
   useEffect(() => {
     if (!uploading) return;
-    const timer = setInterval(() => setProgress((current) => Math.min(100, current + 10)), 100);
+    const timer = setInterval(() => setFiles(current => current.map(file => {
+      if (file.progress === 100) return file;
+      const increment = file.id === 'sample-schema' ? 4 : 6;
+      return { ...file, progress: Math.min(100, file.progress + increment) };
+    })), 100);
     return () => clearInterval(timer);
   }, [uploading]);
 
   function acceptFiles(selectedFiles: FileList | null) {
     if (!selectedFiles?.length) return;
-    const next = Array.from(selectedFiles, (file) => ({
+    const next = Array.from(selectedFiles, file => ({
       id: `upload-${nextFileId.current++}`,
       name: file.name,
       size: formatFileSize(file.size),
+      progress: 0,
     }));
-    setFiles((current) => [...current, ...next]);
-    setProgress(0);
+    setFiles(current => [...current, ...next]);
     playSound('tap');
   }
 
   function simulateUpload() {
-    setFiles((current) => {
-      const samples = sampleFiles.filter((file) => !current.some((item) => item.id === file.id));
-      return [...current, ...samples];
-    });
-    setProgress(0);
+    if (uploading) return;
+    setFiles(current => [...current.filter(file => !sampleFiles.some(sample => sample.id === file.id)), ...sampleFiles]);
     playSound('tap');
   }
+  function clearFiles() { setFiles([]); }
 
-  function clearFiles() {
-    setFiles([]);
-    setProgress(0);
-  }
-
-  useJuiceAgentNode(id, 'FileDropzone', { status, files, progress: status === 'idle' ? 0 : progress }, { simulateUpload, clearFiles });
+  useJuiceAgentNode(id, 'FileDropzone', { status, files, progress }, { simulateUpload, clearFiles });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Project assets</span>
-        <span className="j-ai-sub">{files.length} {files.length === 1 ? 'file' : 'files'}</span>
+    <div id={id} className="j-slab j-task-card j-upload" data-animate={animate ? undefined : 'off'}>
+      <div className="j-kit-heading">
+        <strong>Project assets</strong>
+        <span className="j-upload-total">
+          <span role="status" aria-atomic="true">
+            <RollingNumber value={files.length} /> {files.length === 1 ? 'file' : 'files'}
+            {files.length > 0 && <span className="j-sr-only">{uploading ? ' · Uploading assets' : ' · Upload complete'}</span>}
+          </span>
+          {uploading && <span aria-hidden="true"> · <RollingNumber value={progress} suffix="%" motion="step" /></span>}
+          {status === 'complete' && <Check size={15} aria-hidden="true" />}
+        </span>
       </div>
       <input
         ref={fileInput}
@@ -1832,8 +1793,8 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
         }}
       />
       <div
-        className="j-ai-surface"
-        style={{ alignItems: 'center', justifyContent: 'center', minHeight: 84, background: dragging ? 'var(--juice-w20)' : undefined }}
+        className="j-upload-target"
+        data-dragging={dragging || undefined}
         onDragEnter={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return;
           event.preventDefault();
@@ -1856,52 +1817,48 @@ export function FileDropzone({ id = 'file-dropzone' }: ShowcaseProps = {}) {
           acceptFiles(event.dataTransfer.files);
         }}
       >
-        <span style={{ font: 'var(--juice-type-item)' }}>{dragging ? 'Release to add files' : 'Drop assets here'}</span>
-        <Button ref={chooseButton} variant="secondary" size="sm" leftIcon={<Upload size={14} aria-hidden="true" />} onClick={() => fileInput.current?.click()}>
+        <span className="j-upload-folder" aria-hidden="true">
+          <span><FileCode2 size={19} /></span>
+          <span><ImageIcon size={18} /></span>
+          <i />
+        </span>
+        <strong>{dragging ? 'Release to add files' : 'Drop assets here'}</strong>
+        <Button ref={chooseButton} leftIcon={<Upload size={15} aria-hidden="true" />} onClick={() => fileInput.current?.click()}>
           Choose files
         </Button>
       </div>
-      {status !== 'idle' && (
-        <div className="j-field">
-          <div className="j-field-label-row">
-            <span role="status">{uploading ? 'Uploading assets' : 'Upload complete'}</span>
-            <span>{progress}%</span>
-          </div>
-          <div
-            className="j-slider-rail"
-            role="progressbar"
-            aria-label="Upload progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-          >
-            <div className="j-slider-fill" style={{ width: `${progress}%` }} />
-          </div>
+      <div>
+        <div ref={list} className="j-upload-list">
+          {files.map(file => (
+            <div key={file.id} className="j-upload-row" data-done={file.progress === 100 || undefined}>
+              <span className="j-upload-kind" aria-hidden="true">
+                {file.progress === 100 ? <Check size={17} /> :
+                  /\.(png|webp|jpe?g|gif|svg|avif)$/i.test(file.name) ? <ImageIcon size={17} /> :
+                    /\.(json|sql|tsx?|jsx?|css|html)$/i.test(file.name) ? <FileCode2 size={17} /> : <File size={17} />}
+              </span>
+              <div>
+                <div className="j-upload-info">
+                  <bdi>{file.name}</bdi>
+                  <span>{file.size}</span>
+                </div>
+                <Progress compact label={`Upload progress for ${file.name}`} value={file.progress} />
+              </div>
+              <IconButton label={`Remove ${file.name}`} variant="ghost" onClick={() => {
+                setFiles(current => current.filter(item => item.id !== file.id));
+                chooseButton.current?.focus();
+              }}>
+                <X size={15} aria-hidden="true" />
+              </IconButton>
+            </div>
+          ))}
         </div>
-      )}
-      {files.map((file) => (
-        <div key={file.id} style={{ ...rowStyle, paddingInline: 4 }}>
-          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{file.name} <span className="j-field-hint">· {file.size}</span></span>
-          <IconButton
-            label={`Remove ${file.name}`}
-            size="xs"
-            variant="ghost"
-            style={{ flexShrink: 0 }}
-            onClick={() => {
-              setFiles((current) => current.filter((item) => item.id !== file.id));
-              chooseButton.current?.focus();
-            }}
-          >
-            <X size={13} aria-hidden="true" />
-          </IconButton>
-        </div>
-      ))}
-      <div className="j-field-label-row">
-        <Button variant="ghost" size="xs" disabled={uploading} onClick={simulateUpload}>Simulate upload</Button>
-        {files.length > 0 && <Button variant="ghost" size="xs" onClick={() => {
+      </div>
+      <div className="j-upload-actions">
+        <Button variant="ghost" size="sm" disabled={uploading} onClick={simulateUpload}>Simulate upload</Button>
+        {files.length > 0 ? <Button variant="ghost" size="sm" onClick={() => {
           clearFiles();
           chooseButton.current?.focus();
-        }}>Clear files</Button>}
+        }}>Clear files</Button> : <span>Local demo</span>}
       </div>
     </div>
   );

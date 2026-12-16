@@ -18,7 +18,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import { Button, CopySnippet, DropdownMenu, SegmentedControl } from '@tokenroll/juice';
+import { Button, CopySnippet, DropdownMenu, IconButton, Link, SegmentedControl, Spinner } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import { usePageTitle } from './library.tsx';
 import { useInstallMode, modes, hints, exampleSetup } from './ui/install-mode.ts';
@@ -96,10 +96,10 @@ function ExampleParts({ item, vue }: { item: Pattern; vue: boolean }) {
         const slug = vue && name === 'Checkbox' ? undefined : componentPages[name];
         const label = vue ? 'J' + name : name;
         return slug ? (
-          <a key={name} href={'#/components/' + slug + (vue ? '?framework=vue' : '')}>
+          <Link variant="quiet" key={name} href={'#/components/' + slug + (vue ? '?framework=vue' : '')}>
             {label}
             <ArrowUpRight aria-hidden="true" size={13} />
-          </a>
+          </Link>
         ) : (
           <span key={name}>{label}</span>
         );
@@ -142,11 +142,11 @@ function PatternHeading({ current, href }: { current: Pattern; href: (id: string
               const active = current.id === item.id;
               return (
                 <DropdownMenu.Item key={item.id} asChild>
-                  <a href={href(item.id)} aria-current={active ? 'page' : undefined}>
+                  <Link variant="quiet" href={href(item.id)} aria-current={active ? 'page' : undefined}>
                     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
                     {item.title}
                     {active && <Check size={17} aria-hidden="true" />}
-                  </a>
+                  </Link>
                 </DropdownMenu.Item>
               );
             })}
@@ -203,17 +203,17 @@ function PreviewTools({ reset, preview }: { reset: () => void; preview: boolean 
           </span>
         </Button>
       )}
-      <Button
+      <IconButton
         variant="ghost"
-        size="icon"
+        size="md"
         className="pattern-size"
-        aria-pressed={wide}
-        aria-label="Expand workspace"
+        pressed={wide}
+        label="Expand workspace"
         title={wide ? 'Restore sidebar (Esc)' : 'Expand workspace'}
         onClick={() => setWide(!wide)}
       >
         <JuiceSwap state={String(wide)}>{wide ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</JuiceSwap>
-      </Button>
+      </IconButton>
     </>
   );
 }
@@ -302,9 +302,7 @@ function PatternExample({
             {vue ? (
               <Suspense
                 fallback={
-                  <div className="site-loading" role="status">
-                    Opening Vue preview…
-                  </div>
+                  <div className="site-loading"><Spinner label="Opening Vue preview…" /></div>
                 }
               >
                 <VuePattern id={item.id} session={session} />
@@ -384,10 +382,10 @@ export default function PatternsPage({ path, prompt }: { path: string; prompt: s
           {patterns.map((item) => {
             const Icon = scenes[item.id]!.icon;
             return (
-              <a key={item.id} href={href(item.id)} aria-current={current.id === item.id ? 'page' : undefined}>
+              <Link variant="quiet" key={item.id} href={href(item.id)} aria-current={current.id === item.id ? 'page' : undefined}>
                 <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
                 {item.title}
-              </a>
+              </Link>
             );
           })}
         </nav>

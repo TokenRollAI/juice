@@ -1,4 +1,5 @@
 /* Numeric and duration wheels */
+.j-slab.j-wheel-example { gap: 6px; max-width: 24rem; padding-bottom: 12px; }
 .j-wheel-root {
   --j-wheel-pitch: max(44px, 2.75rem);
   --j-wheel-scale: clamp(1.125rem, 7cqi, 1.375rem);
@@ -30,9 +31,10 @@
   top: calc(50% - var(--j-wheel-pitch) / 2);
   inset-inline: 0;
   height: var(--j-wheel-pitch);
-  border-radius: var(--juice-r-inner-card);
-  background-color: var(--fill-slab);
-  box-shadow: var(--juice-shadow-pill);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background-color: var(--juice-signal-tint);
+  box-shadow: inset 0 0 0 1px var(--juice-control-active);
   transition: var(--juice-paint);
 }
 .j-wheel-root[data-duration]::after {
@@ -69,7 +71,7 @@
   width: 3px;
   height: 10px;
   border-radius: 2px;
-  background: var(--juice-signal);
+  background: var(--juice-control-active);
   transform: scaleY(.65);
   opacity: .8;
   transition: transform var(--juice-rebound), opacity var(--juice-fade);
@@ -82,7 +84,8 @@
   top: calc(50% - var(--j-wheel-pitch) / 2);
   height: var(--j-wheel-pitch);
   pointer-events: none;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   transition: var(--juice-paint);
 }
 .j-wheel-column:focus-within::after,
@@ -146,7 +149,8 @@
   padding: 0;
   margin: 0;
   border: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   outline: none;
   background: transparent;
   color: transparent;

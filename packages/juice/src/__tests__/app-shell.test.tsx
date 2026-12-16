@@ -13,6 +13,18 @@ import {
 describe('@tokenroll/juice AppShell, Sidebar, AppHeader, PageHeader, StatStrip & KeyValueList', () => {
   const distDir = resolve(import.meta.dirname, '../../dist');
 
+  it('opts into document scrolling per shell without changing nested viewport apps', () => {
+    const { AppShell } = primitives;
+    const html = renderToStaticMarkup(
+      <AppShell scrollMode="document">
+        <AppShell.Body><AppShell.Main><AppShell /></AppShell.Main></AppShell.Body>
+      </AppShell>,
+    );
+    expect(html.match(/data-scroll="document"/g)).toHaveLength(1);
+    expect(html).toContain('<main class="j-app-shell-main"><div class="j-app-shell"');
+    expect(html).not.toContain('scrollMode=');
+  });
+
   it('exports all new app-shell primitives from both @tokenroll/juice/primitives and @tokenroll/juice with zero motion/react imports', () => {
     const expected = [
       'AppShell',

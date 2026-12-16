@@ -71,11 +71,12 @@
 .j-review-new {
   margin-inline-start: -8px;
   padding-inline: 8px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   color: var(--fill-on);
 }
 .j-review-row[data-chosen='true'] .j-review-new {
-  background-color: var(--juice-w6);
+  background-color: var(--juice-signal-tint);
 }
 .j-review[data-status='applied'] .j-review-row[data-chosen='true'] .j-review-new {
   color: var(--juice-ok-ink);
@@ -186,7 +187,8 @@
 .j-review-example .j-review-old {
   margin-inline-start: -8px;
   padding-inline: 8px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-review-example [data-status='pending'] [data-chosen='false'] .j-review-old {
   background-color: var(--juice-w6);

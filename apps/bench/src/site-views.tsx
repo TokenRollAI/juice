@@ -1,5 +1,8 @@
 import { patternHref, patterns, searchPatterns } from './pattern-data.ts';
 import { ChoiceGuide } from './choice-guide.tsx';
+import { ElementsPreview } from './elements-preview.tsx';
+import type { SamplerProps } from './playground/instrument.tsx';
+import { VisualLanguage } from './visual-language.tsx';
 import { StylePreview } from './style-preview.tsx';
 import { AnimatePresence } from 'motion/react';
 import { Drawer } from './ui/panel.tsx';
@@ -10,22 +13,32 @@ import { usePageTitle } from './library.tsx';
 import './library.css';
 import type { Accent } from './palette.ts';
 import { ACCENTS, accentStyles } from './palette.ts';
-import { useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
+  Badge,
+  Breadcrumbs,
   Button,
+  Callout,
   CopySnippet,
+  EmptyState,
+  IconButton,
   JuiceProvider,
+  Link,
   ScrubPanel,
+  Spinner,
   SegmentedControl,
   StateButton,
+  type ActionButtonStage,
   Switch,
   TextField,
   ensureJuiceAgentBridge,
 } from '@tokenroll/juice';
-import { PanelLeft, ChevronDown, ArrowLeft, ArrowRight, ArrowUpRight, ChevronRight, Play, Search } from 'lucide-react';
+import { PanelLeft, ChevronDown, ArrowLeft, ArrowRight, ArrowUpRight, Play, Search } from 'lucide-react';
 import { COMPONENT_COUNT, VUE_COUNT, PILLAR_GROUPS, componentHref, matchesVueExample, searchComponents } from './component-meta.ts';
 
 import { DOC_NAV_ITEMS, docHref, resolveDocSection, type DocGroup, type DocSectionId } from './guides.ts';
+
+const MotionLab = lazy(() => import('./playground/motion-lab.tsx'));
 
 type PkgManager = 'pnpm' | 'npm' | 'yarn' | 'bun';
 
@@ -94,6 +107,7 @@ const RUNTIME_EXPORTS = [
   'useScrubDrag',
   'useRovingFocus',
   'Kbd',
+  'Link',
   'Badge',
   'SegmentedControl',
   'RollingNumber',
@@ -118,19 +132,22 @@ const TOKEN_RAMP = [
 ] as const;
 
 const SIGNAL_TOKENS = [
-  { token: '--juice-signal', use: 'Checked switch, slider and primary accents' },
+  { token: '--juice-signal', use: 'Brand surface and feature card' },
+  { token: '--juice-on-signal', use: 'Text on a brand surface' },
   { token: '--juice-signal-ink', use: 'Accent-colored text and icons' },
   { token: '--juice-signal-tint', use: 'Badges and highlighted rows' },
-  { token: '--juice-control-active', use: 'Checked controls (defaults to signal)' },
+  { token: '--juice-control-active', use: 'Checked controls and signal buttons' },
+  { token: '--juice-on-control-active', use: 'Labels and marks on active controls' },
+  { token: '--juice-measure', use: 'Slider and progress fill, defaults to the active control' },
 ] as const;
 
 function DocCrumb({ group }: { group: DocGroup }) {
   return (
-    <nav className="site-comp-breadcrumb" aria-label="Breadcrumb">
-      <a href="#/docs">Docs</a>
-      <ChevronRight size={12} aria-hidden="true" />
-      <span className="site-comp-breadcrumb-current">{group}</span>
-    </nav>
+    <Breadcrumbs
+      className="site-comp-breadcrumb"
+      ariaLabel="Breadcrumb"
+      items={[{ label: 'Docs', href: docHref('introduction') }, { label: group, current: false }]}
+    />
   );
 }
 
@@ -161,21 +178,81 @@ function DocSection({
 // Docs page
 // ─────────────────────────────────────────────────────────────────────────────
 
+const responses = [
+  { value: 'success', label: 'Success' },
+  { value: 'error', label: 'Failure' },
+  { value: 'wait', label: 'Wait' },
+] as const;
+
+function FeedbackExample() {
+  const [animate, setAnimate] = useState(true);
+  const [response, setResponse] = useState<(typeof responses)[number]['value']>('success');
+  const [stage, setStage] = useState<ActionButtonStage>('idle');
+  useEffect(() => {
+    if (stage !== 'pending' || response === 'wait') return;
+    const timer = window.setTimeout(() => setStage(response), 1200);
+    return () => window.clearTimeout(timer);
+  }, [stage, response]);
+
+  return (
+    <div className="site-doc-demo-frame site-doc-demo-column site-feedback-example">
+      <div className="site-doc-bar">
+        <SegmentedControl role="group" aria-label="Simulated response" options={responses}
+          value={response} onChange={setResponse} />
+        <Switch checked={animate} onChange={setAnimate} label="Spring motion" />
+      </div>
+      <JuiceProvider animate={animate}>
+        <StateButton id="docs-provider-btn" amount={320} stage={stage} onStageChange={setStage} />
+      </JuiceProvider>
+      <p className="site-feedback-hint">
+        {stage === 'pending' && response === 'wait' ? 'Choose Success or Failure to finish the simulation.'
+          : stage === 'error' ? 'Nothing was sent. Choose Success, then review and confirm again.'
+          : stage === 'confirming' ? 'Check the amount and recipient. Press Escape or Cancel to go back.'
+          : stage === 'pending' ? 'Waiting for a response. A second press has no effect.'
+          : stage === 'success' ? 'Reset to try a different response with the same details.'
+          : 'Choose a response, then try the transfer. No money moves.'}
+      </p>
+    </div>
+  );
+}
+
 export function DocsPage({
   activeDoc,
+  tuning,
+  setTuning,
   accent,
   chooseAccent,
   onSelectDoc,
-}: {
+}: SamplerProps & {
   activeDoc: DocSectionId;
-  accent: Accent;
   chooseAccent: (id: Accent) => void;
   onSelectDoc: (doc: DocSectionId) => void;
 }) {
   const [mobileNav, setMobileNav] = useState(false);
   const [pkgMgr, setPkgMgr] = useState<PkgManager>('pnpm');
-  const [demoAnimate, setDemoAnimate] = useState(true);
   const [apiQuery, setApiQuery] = useState('');
+  const apiFilter = useRef<HTMLInputElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = sidebar.current;
+    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !active) return;
+    const top = active.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+    if (top < 0 || top + active.offsetHeight > nav.clientHeight) nav.scrollTop += top - 32;
+  }, [activeDoc]);
+
+  useEffect(() => {
+    if (!mobileNav) return;
+    const desktop = matchMedia('(min-width: 961px)');
+    const close = () => setMobileNav(false);
+    desktop.addEventListener('change', close);
+    window.addEventListener('hashchange', close);
+    return () => {
+      desktop.removeEventListener('change', close);
+      window.removeEventListener('hashchange', close);
+    };
+  }, [mobileNav]);
 
   const groups: readonly DocGroup[] = ['Get Started', 'Guides', 'Reference'];
   const currentIdx = DOC_NAV_ITEMS.findIndex((item) => item.id === activeDoc);
@@ -208,7 +285,7 @@ export function DocsPage({
   };
 
   const goDoc = (doc: DocSectionId) => (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
     setMobileNav(false);
     onSelectDoc(doc);
@@ -224,7 +301,8 @@ export function DocsPage({
               const active = item.id === activeDoc;
               return (
                 <li key={item.id}>
-                  <a
+                  <Link
+                    variant="quiet"
                     href={docHref(item.id)}
                     className="site-docs-nav-link"
                     data-active={active ? 'true' : undefined}
@@ -232,7 +310,7 @@ export function DocsPage({
                     onClick={goDoc(item.id)}
                   >
                     {item.label}
-                  </a>
+                  </Link>
                 </li>
               );
             })}
@@ -245,28 +323,41 @@ export function DocsPage({
   return (
     <div className="site-docs-shell">
       <div className="site-comp-mobile-bar">
-        <button className="site-comp-mobile-trigger" aria-haspopup="dialog" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}>
+        <Button
+          className="site-comp-mobile-trigger"
+          variant="secondary"
+          size="sm"
+          aria-haspopup="dialog"
+          aria-expanded={mobileNav}
+          aria-label={DOC_NAV_ITEMS[currentIdx]?.label + ', open documentation list'}
+          onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            setMobileNav(true);
+          }}
+        >
           <PanelLeft size={16} aria-hidden="true" />
           <span className="site-comp-mobile-trigger-label">{DOC_NAV_ITEMS[currentIdx]?.label}</span>
           <ChevronDown className="j-reveal-arrow" size={14} aria-hidden="true" />
-        </button>
+        </Button>
         <div className="site-comp-mobile-stepper">
-          <button
-            className="site-comp-mobile-step-btn"
+          <IconButton
+            size="md"
             disabled={!prevDoc}
-            aria-label="Previous guide"
+            label="Previous guide"
+            title={prevDoc?.label}
             onClick={() => prevDoc && onSelectDoc(prevDoc.id)}
           >
             <ArrowLeft size={16} />
-          </button>
-          <button
-            className="site-comp-mobile-step-btn"
+          </IconButton>
+          <IconButton
+            size="md"
             disabled={!nextDoc}
-            aria-label="Next guide"
+            label="Next guide"
+            title={nextDoc?.label}
             onClick={() => nextDoc && onSelectDoc(nextDoc.id)}
           >
             <ArrowRight size={16} />
-          </button>
+          </IconButton>
         </div>
       </div>
       <AnimatePresence>
@@ -279,7 +370,7 @@ export function DocsPage({
         )}
       </AnimatePresence>
       <div className="site-docs-layout">
-        <aside className="site-docs-sidebar" aria-label="Documentation navigation">
+        <aside ref={sidebar} className="site-docs-sidebar" aria-label="Documentation navigation">
           {menu}
         </aside>
         <article className="site-docs-article" key={activeDoc}>
@@ -295,9 +386,10 @@ export function DocsPage({
               }
             >
               <p className="site-doc-p">
-                Start with <a href="#/docs/choosing-components">Choosing components</a> to find the right controls for a
-                task. In the <a href="#/components/overview">catalog</a>, choose <strong>Try live</strong> to compare
-                working controls. Open a title for its code or try a complete task in <a href="#/patterns/briefing">Patterns</a>.
+                Explore the <Link href="#/docs/visual-language">visual language</Link> or
+                {' '}<Link href="#/docs/choosing-components">choose controls by task</Link>.
+                In the <Link href="#/components/overview">catalog</Link>, choose <strong>Try live</strong> to compare
+                working controls. Open a title for its code or try a complete task in <Link href="#/patterns/briefing">Patterns</Link>.
               </p>
               <h2 className="site-doc-h2">What you get</h2>
               <ul className="site-doc-list">
@@ -328,9 +420,9 @@ export function DocsPage({
 
               <p className="site-doc-p">
                 Ready to install? Continue to{' '}
-                <a href={docHref('installation')} onClick={goDoc('installation')}>
+                <Link href={docHref('installation')} onClick={goDoc('installation')}>
                   Installation
-                </a>
+                </Link>
                 .
               </p>
             </DocSection>
@@ -379,7 +471,7 @@ export function DocsPage({
               <h2 className="site-doc-h2">Try a component</h2>
               <p className="site-doc-p">
                 In React, render this file in a Vite or Next.js app. Type a task name, toggle notifications and
-                open the confirmation dialog. For Vue, try the <a href={docHref('vue-3')}>single-file example</a>
+                open the confirmation dialog. For Vue, try the <Link href={docHref('vue-3')}>single-file example</Link>
                 {' '}or search for <code>Vue 3</code> to see native examples.
               </p>
               <CopySnippet label="app/juice-demo.tsx" code={QUICKSTART_TSX} />
@@ -484,6 +576,13 @@ npx @tokenroll/juice add settings --dir components/juice`}
                 <code>init --source</code> and <code>init --dir</code> copy the shared React files. For package
                 installation in a workspace, use <code>init --cwd</code> with the path to your app.
               </p>
+              <h2 className="site-doc-h2">Upgrade copied files</h2>
+              <p className="site-doc-p">
+                If the CLI reports <code>source-conflict</code>, it has left your files untouched.
+                Copy all the components you use into a fresh folder. Compare versions and bring your changes
+                across before switching the imports and <code>juice.css</code> together.
+              </p>
+              <CopySnippet label="Terminal" code={`${PROJECT_CLI} add StateButton Slider --dir ./juice-next`} />
             </DocSection>
           )}
 
@@ -521,9 +620,9 @@ npx @tokenroll/juice add settings --dir components/juice`}
                   <code>@tokenroll/juice/sound</code>
                   <p>
                     Optional UI sound. Off by default; see{' '}
-                    <a href={docHref('sound-migration')} onClick={goDoc('sound-migration')}>
+                    <Link href={docHref('sound-migration')} onClick={goDoc('sound-migration')}>
                       Sound
-                    </a>
+                    </Link>
                     .
                   </p>
                 </div>
@@ -542,6 +641,91 @@ npx @tokenroll/juice add settings --dir components/juice`}
             </DocSection>
           )}
 
+          {activeDoc === 'visual-language' && (
+            <DocSection group="Guides" wide title="Visual language"
+              lead="Try a transfer, drag the memory limit and change the reading period. Open Customize to see the same choices in your own colors. All examples run locally.">
+              <VisualLanguage inherited={accent} />
+              <h2 className="site-doc-h2">Choose what deserves color</h2>
+              <p className="site-doc-p">
+                A transfer gets a full field of color so you can review the amount and recipient together.
+                For a quieter layout, turn on <strong>Neutral card</strong>. Color moves to the action,
+                and the amount, current step and button stay in place. The chart uses a contrasting surface
+                to keep the trend separate from the editing tasks.
+              </p>
+              <h2 className="site-doc-h2">Keep a second cue</h2>
+              <ul className="site-doc-list">
+                <li>Try Grayscale with Motion off. The switch keeps its position and mark. The active period keeps its own surface.</li>
+                <li>Drag Memory and press Esc to return to the starting tick. The grip and scale show where the value will land.</li>
+                <li>Expand the archive. Each notification has one opaque face. The two shorter layers tell you there is more to open.</li>
+                <li>Watch a changing value. The unit holds its place while the digits roll. Rapid readings move in one short step.</li>
+              </ul>
+              <h2 className="site-doc-h2">Use your own brand</h2>
+              <p className="site-doc-p">
+                Pick a swatch or enter a hex color. Set the radius and angle independently.
+                Grip marks, progress blocks and trend bars start upright. The angle leaves text and hit areas alone.
+                Choose <strong>Copy CSS</strong> and apply the rule to a wrapper inside your theme provider.
+              </p>
+              <CopySnippet label="React" code={`import { StateButton, createJuiceAccent } from '@tokenroll/juice';
+
+export function Transfer({ mode }: { mode: 'light' | 'dark' }) {
+  return (
+    <section data-juice-scope="" style={createJuiceAccent('#1857c2', mode)}>
+      <StateButton amount={1280} recipient="studio@kestrel.app" />
+    </section>
+  );
+}`} />
+              <p className="site-doc-p">
+                Vue exports the same helper from <code>@tokenroll/juice-vue</code>. Bind its result with <code>:style</code>.
+                The main surface keeps the color you chose. Smaller controls, text and the measured fill get
+                shades for the current theme. If you change the background, check the contrast on your own surfaces.
+              </p>
+              <h2 className="site-doc-h2">Draw a custom response</h2>
+              <p className="site-doc-p">
+                Style a named part such as <code>[data-part="thumb"]</code> within the component.
+                A slider or measured progress track exposes <code>--juice-position</code> for a custom fill.
+                To draw on a button, subscribe to its accepted presses with <code>observeJuiceContact</code>.
+                A release can be canceled. Keep the task itself in the action handler.
+              </p>
+              <p className="site-doc-p">
+                Try the <Link href={docHref('elements')}>basic elements</Link> individually or explore
+                the <Link href={docHref('theming-tokens')}>tokens for each content role</Link>.
+              </p>
+            </DocSection>
+          )}
+
+          {activeDoc === 'elements' && (
+            <DocSection group="Guides" title="Basic elements"
+              lead="Try a photo export, then inspect each control. Pause halfway, interrupt the transfer or watch verification continue after the bar fills.">
+              <ElementsPreview />
+              <h2 className="site-doc-h2">What to try</h2>
+              <ul className="site-doc-list">
+                <li><strong>Button.</strong> Add an article twice quickly. The first press starts the save. The bookmark toggles independently.</li>
+                <li><strong>Progress.</strong> Switch to Unknown. The estimate disappears until a measurement arrives. A failure keeps the last count available for retry.</li>
+                <li><strong>Number.</strong> Cross 1,000 in both directions. Roll for a count you want to notice, or step for a value you need to read immediately.</li>
+                <li><strong>Slider.</strong> Drag <Link href="#/components/range-number-kit">Memory</Link> and press Escape. Save a changed value on release with <code>onValueCommit</code> or <code>@commit</code> in Vue.</li>
+                <li><strong>Form.</strong> Clear the name and apply. Correct the error, include edited copies and check the new total. A switch takes effect immediately. A checkbox here records a choice for submission.</li>
+              </ul>
+              <CopySnippet label="Progress.tsx" code={`import { Progress } from '@tokenroll/juice';
+
+export function ExportStates() {
+  return (
+    <>
+      <Progress label="Preparing" value={null} />
+      <Progress label="Exporting" value={42} />
+      <Progress label="Verifying" value={100} status="active" />
+      <Progress label="Exported" value={100} />
+    </>
+  );
+}`} />
+              <p className="site-doc-p">
+                In Vue, use <code>JButton</code>, <code>JProgress</code>, <code>JRollingNumber</code>,
+                {' '}<Link href="#/components/range-number-kit?framework=vue"><code>JSlider</code> and <code>JNumberField</code></Link>,
+                {' '}<code>JSwitch</code>, <code>JCheckbox</code> and <code>JTextField</code>.
+                The example runs locally and writes no files.
+              </p>
+            </DocSection>
+          )}
+
           {activeDoc === 'choosing-components' && (
             <DocSection
               group="Guides"
@@ -556,37 +740,44 @@ npx @tokenroll/juice add settings --dir components/juice`}
             <DocSection
               group="Guides"
               title="Motion & Provider"
-              lead={
-                <>
-                  Juice includes motion for the components that use it.{' '}
-                  <code>&lt;JuiceProvider&gt;</code> is only for scoping theme, surface, or turning motion off.
-                </>
-              }
+              lead="A press tells you the button heard you. The next label tells you what will happen. Only a reply can tell you how it ended."
             >
-              <h2 className="site-doc-h2">What decides whether things animate</h2>
-              <ol className="site-doc-list">
+              <FeedbackExample />
+              <h2 className="site-doc-h2">What should move?</h2>
+              <ul className="site-doc-list">
                 <li>
-                  <code>&lt;JuiceProvider animate=&#123;false&#125;&gt;</code> anywhere above a component freezes it
-                  (useful for screenshots and visual tests).
+                  <strong>Contact.</strong> Press and hold. The label compresses to 96.5% in 64ms.
+                  The hit area and focus ring stay still. Release outside to leave the action untouched.
                 </li>
                 <li>
-                  Your own <code>&lt;MotionConfig reducedMotion="always"&gt;</code> or the OS{' '}
-                  <code>prefers-reduced-motion</code> setting turns springs off.
+                  <strong>Choice.</strong> Switch between responses. One indicator follows the selection,
+                  even when you reverse direction. A <Link href="#/components/reaction-button">reaction</Link> can
+                  bounce freely. A switch thumb stays inside its track.
                 </li>
-                <li>Otherwise components animate with calibrated springs.</li>
-              </ol>
-
-              <div className="site-doc-demo-frame site-doc-demo-column">
-                <div className="site-doc-bar site-doc-bar-flush">
-                  <span className="site-doc-bar-label">
-                    <code>animate=&#123;{String(demoAnimate)}&#125;</code>
-                  </span>
-                  <Switch checked={demoAnimate} onChange={setDemoAnimate} label="Spring motion" />
-                </div>
-                <JuiceProvider animate={demoAnimate}>
-                  <StateButton id="docs-provider-btn" amount={320} />
-                </JuiceProvider>
-              </div>
+                <li>
+                  <strong>Result.</strong> Confirm the amount. The label changes in place and the control keeps focus.
+                  A <Link href="#/components/progress-button">progress bar</Link> follows measured work. Wait for the
+                  task to report success before showing a check.
+                </li>
+                <li>
+                  <strong>Recovery.</strong> Try Failure. Keep the details visible and offer a review.
+                  Try Wait for an unknown outcome. Check the original request before allowing another attempt.
+                </li>
+              </ul>
+              <h2 className="site-doc-h2">Who decides the outcome?</h2>
+              <p className="site-doc-p">
+                The standalone <Link href="#/components/state-button">State Button</Link> simulates success.
+                Pass <code>stage</code> and handle <code>onStageChange</code> in React or <code>update:stage</code> in Vue
+                to take control. When the user requests <code>pending</code>, the application owns the
+                response. Keep authorization and duplicate protection on the server.
+              </p>
+              <h2 className="site-doc-h2">Turning motion off</h2>
+              <p className="site-doc-p">
+                Turn off Spring motion during a transfer. The wait, focus and outcome stay the same.
+                Use <code>&lt;JuiceProvider animate=&#123;false&#125;&gt;</code> for a subtree.
+                Juice also respects <code>prefers-reduced-motion</code> and React’s{' '}
+                <code>&lt;MotionConfig reducedMotion="always"&gt;</code>.
+              </p>
 
               <h2 className="site-doc-h2">Changing labels</h2>
               <p className="site-doc-p">
@@ -605,16 +796,13 @@ export function SaveStatus({ saved }: { saved: boolean }) {
               />
               <h2 className="site-doc-h2">Tune a spring</h2>
               <p className="site-doc-p">
-                Try a preset in the <a href="#/">playground</a>, then copy the example to use the same speed. Use Bounce
-                for free movement. Switches and segmented controls adapt damping to stay inside their tracks.
+                Pick a spring and change its speed. The wave shows how far it travels before it settles.
+                Switches and segmented controls add damping to stay inside their tracks.
+                The <Link href="#/">homepage</Link> and its AI prompt use your selection.
               </p>
-              <CopySnippet
-                label="spring.ts"
-                code={`import { resolveJuiceSpring } from '@tokenroll/juice';
-
-const bounce = resolveJuiceSpring('bouncy');
-const track = resolveJuiceSpring(bounce, { speed: 1.2, bounded: true });`}
-              />
+              <Suspense fallback={<div className="site-loading"><Spinner label="Loading preview…" /></div>}>
+                <MotionLab tuning={tuning} setTuning={setTuning} accent={accent} />
+              </Suspense>
               <CopySnippet
                 label="app/preview.tsx"
                 code={`import { JuiceProvider, StateButton } from '@tokenroll/juice';
@@ -634,9 +822,13 @@ export function StaticPreview() {
             <DocSection
               group="Guides"
               title="Theming & Tokens"
-              lead="Weight tells you what matters. Orange shows where to act. Try the same task at three sizes without losing your place."
+              lead="Choose a token by what the information tells you. On a slider, the current value, the step size and the limits are all numbers. Only one needs to lead."
             >
               <StylePreview />
+              <p className="site-doc-p">
+                <Link href="/tokens.json" download>Download the design tokens</Link> for light and dark themes,
+                device sizes and motion preferences.
+              </p>
               <p className="site-doc-p">
                 Load Inter and JetBrains Mono once, or keep the system fallback. The Vue package includes the same
                 optional <code>fonts.css</code> entry. Text falls back to local fonts for scripts such as Chinese.
@@ -663,7 +855,7 @@ export function StaticPreview() {
               <div className="site-token-table" role="table" aria-label="Accent tokens">
                 {SIGNAL_TOKENS.map((t) => (
                   <div key={t.token} className="site-token-row" role="row">
-                    <span className="site-token-swatch" style={{ background: `var(${t.token})` }} aria-hidden="true" />
+                    <span className="site-token-swatch" style={{ background: `var(${t.token}, var(--juice-control-active))` }} aria-hidden="true" />
                     <code role="cell">{t.token}</code>
                     <span role="cell">{t.use}</span>
                   </div>
@@ -673,9 +865,9 @@ export function StaticPreview() {
 
               <h2 className="site-doc-h2">Surface ramp</h2>
               <p className="site-doc-p">
-                Wells, tracks, dividers and secondary text are mixed from <code>--fill-on</code> (ink) and{' '}
-                <code>--fill-slab</code> (card). Override those two and the whole ramp recalculates — in light, dark and
-                solid cards.
+                Secondary text and subtle fills mix <code>--fill-on</code> with <code>--fill-slab</code>.
+                Use <code>--juice-well</code> for a field and <code>--juice-channel</code> for an empty progress track.
+                A solid card keeps its darker shades within the card.
               </p>
               <div className="site-ramp-strip" aria-label="Live tonal ramp">
                 {TOKEN_RAMP.map((step) => (
@@ -694,7 +886,7 @@ export function StaticPreview() {
               <h2 className="site-doc-h2">Scrolling</h2>
               <p className="site-doc-p">
                 Tab into the type samples, then use the arrow keys or Page Down. The{' '}
-                <a href="#/components/scroll-area-kit">scroll area</a> keeps native scrollbars for touch and forced colors.
+                <Link href="#/components/scroll-area-kit">scroll area</Link> keeps native scrollbars for touch and forced colors.
               </p>
 
               <h2 className="site-doc-h2">Nested corners</h2>
@@ -756,7 +948,7 @@ agent.act(id, "setTension", 72);
               <h2 className="site-doc-h2">Verify the result</h2>
               <p className="site-doc-p">
                 An accepted action may still be saving. Use <code>run</code> to compare the committed state with the
-                fields in <code>matches</code>. Try this on a fresh <a href="#/patterns/settings">settings preview</a>.
+                fields in <code>matches</code>. Try this on a fresh <Link href="#/patterns/settings">settings preview</Link>.
               </p>
               <CopySnippet
                 label="Browser console"
@@ -780,8 +972,8 @@ for (const step of actions) {
                 exposes progress by default. Enable <code>allowAgentDecision</code> only in a local simulation.
               </p>
               <p className="site-doc-p">
-                Give your coding assistant <a href="/llms.txt">llms.txt</a> for setup and motion guidance. Use{' '}
-                <a href="/components.json">components.json</a> and <a href="/patterns.json">patterns.json</a> for
+                Give your coding assistant <Link href="/llms.txt">llms.txt</Link> for setup and motion guidance. Use{' '}
+                <Link href="/components.json">components.json</Link> and <Link href="/patterns.json">patterns.json</Link> for
                 runnable examples, imports and actions.
               </p>
               <CopySnippet
@@ -789,7 +981,7 @@ for (const step of actions) {
                 code={`'use client';
 
 import { useState } from 'react';
-import { useJuiceAgentNode } from '@tokenroll/juice';
+import { Button, useJuiceAgentNode } from '@tokenroll/juice';
 
 export function DeployToggle({ id = 'deploy-toggle' }: { id?: string }) {
   const [armed, setArmed] = useState(false);
@@ -800,9 +992,9 @@ export function DeployToggle({ id = 'deploy-toggle' }: { id?: string }) {
   });
 
   return (
-    <button type="button" onClick={() => setArmed(!armed)}>
+    <Button variant="secondary" pressed={armed} onClick={() => setArmed(!armed)}>
       {armed ? 'Armed' : 'Idle'}
-    </button>
+    </Button>
   );
 }`}
               />
@@ -821,13 +1013,13 @@ export function DeployToggle({ id = 'deploy-toggle' }: { id?: string }) {
               }
             >
               <p className="site-doc-p">
-                Try the native <a href="#/components/duration-picker?framework=vue">Vue duration picker</a> or the{' '}
-                <a href="#/patterns/briefing?framework=vue">weekly briefing</a>, then copy the single-file component.
+                Try the native <Link href="#/components/duration-picker?framework=vue">Vue duration picker</Link> or the{' '}
+                <Link href="#/patterns/briefing?framework=vue">weekly briefing</Link>, then copy the single-file component.
                 The index includes <code>vueUrl</code>, <code>vueComponents</code> and the full <code>vue</code> source
                 when a Vue example is available.
               </p>
               <p className="site-doc-p">
-                Follow the <a href={docHref('installation')}>installation guide</a> or install manually below.
+                Follow the <Link href={docHref('installation')}>installation guide</Link> or install manually below.
                 This example uses the optional <code>JProvider</code> to select a dark theme. Some catalog
                 examples include a small CSS file for the demo layout. Keep it when copying the full example.
               </p>
@@ -860,10 +1052,10 @@ import { JProvider, JStateButton, JScrubPanel, JToolApprovalGate } from '@tokenr
                 </>
               }
             >
-              <div className="site-doc-callout">
+              <Callout>
                 <strong>Coming from an older bookmark?</strong> The Sound Studio page has been retired. Everything it
                 offered is available from the import below.
-              </div>
+              </Callout>
 
               <h2 className="site-doc-h2">Turn sound on</h2>
               <CopySnippet
@@ -902,12 +1094,20 @@ playJuiceSound('tap');`}
               <div className="site-api-filter-row">
                 <div className="site-api-search">
                   <TextField
+                    ref={apiFilter}
                     aria-label="Filter components and exports"
                     value={apiQuery}
                     onChange={setApiQuery}
                     placeholder="Filter by name, alias or primitive…"
-                    prefix={<Search size={14} />}
+                    prefix={<Search size={14} aria-hidden="true" />}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && apiQuery && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        setApiQuery('');
+                      }
+                    }}
                     clearable
+                    clearLabel="Clear filter"
                   />
                 </div>
               </div>
@@ -920,13 +1120,13 @@ playJuiceSound('tap');`}
                     </div>
                     <div className="site-api-block-grid">
                       {patternMatches.map((item) => (
-                        <a key={item.id} href={patternHref(item, apiQuery)} className="site-api-block-btn">
+                        <Link variant="quiet" key={item.id} href={patternHref(item, apiQuery)} className="site-api-block-btn">
                           <div className="site-api-block-text">
                             <div className="site-api-block-name">{item.title}</div>
                             <div className="site-api-block-desc">{item.components.join(' · ')}</div>
                           </div>
                           <ArrowUpRight size={13} className="site-api-block-arrow" />
-                        </a>
+                        </Link>
                       ))}
                     </div>
                   </section>
@@ -955,14 +1155,17 @@ playJuiceSound('tap');`}
                   <section key={group.id} className="site-api-layer-box">
                     <div className="site-api-layer-head">
                       <div>
-                        <h2 className="site-api-layer-title">{group.label}</h2>
+                        <h2 className="site-api-layer-title">
+                          {group.label}
+                          <Badge className="site-count-pill">{group.entries.length}</Badge>
+                        </h2>
                         <p className="site-api-layer-sub">{group.description}</p>
                       </div>
-                      <span className="site-count-pill">{group.entries.length}</span>
                     </div>
                     <div className="site-api-block-grid">
                       {group.entries.map((entry) => (
-                        <a
+                        <Link
+                          variant="quiet"
                           key={entry.block.id}
                           href={componentHref(entry, apiQuery)}
                           className="site-api-block-btn"
@@ -976,19 +1179,25 @@ playJuiceSound('tap');`}
                             </div>
                           </div>
                           <ArrowUpRight size={13} className="site-api-block-arrow" />
-                        </a>
+                        </Link>
                       ))}
                     </div>
                   </section>
                 ))}
 
                 {apiGroups.length === 0 && runtimeMatches.length === 0 && !patternMatches.length && (
-                  <div className="site-empty-box">
-                    <div className="site-empty-title">Nothing matches &ldquo;{apiQuery}&rdquo;</div>
-                    <Button size="sm" variant="secondary" onClick={() => setApiQuery('')}>
-                      Clear filter
-                    </Button>
-                  </div>
+                  <EmptyState
+                    role="status"
+                    title={<>Nothing matches &ldquo;{apiQuery}&rdquo;</>}
+                    actions={
+                      <Button onClick={() => {
+                        setApiQuery('');
+                        apiFilter.current?.focus();
+                      }}>
+                        Clear filter
+                      </Button>
+                    }
+                  />
                 )}
               </div>
             </DocSection>
@@ -996,19 +1205,20 @@ playJuiceSound('tap');`}
 
           <nav className="site-doc-pager" aria-label="Documentation pagination">
             {prevDoc ? (
-              <a href={docHref(prevDoc.id)} className="site-doc-pager-btn" onClick={goDoc(prevDoc.id)}>
+              <Link variant="quiet" href={docHref(prevDoc.id)} className="site-doc-pager-btn" onClick={goDoc(prevDoc.id)}>
                 <ArrowLeft size={14} aria-hidden="true" />
                 <div>
                   <span className="site-doc-pager-dir">Previous</span>
                   <span className="site-doc-pager-label">{prevDoc.label}</span>
                 </div>
-              </a>
+              </Link>
             ) : (
               <span />
             )}
 
             {nextDoc ? (
-              <a
+              <Link
+                variant="quiet"
                 href={docHref(nextDoc.id)}
                 className="site-doc-pager-btn site-doc-pager-next"
                 onClick={goDoc(nextDoc.id)}
@@ -1018,7 +1228,7 @@ playJuiceSound('tap');`}
                   <span className="site-doc-pager-label">{nextDoc.label}</span>
                 </div>
                 <ArrowRight size={14} aria-hidden="true" />
-              </a>
+              </Link>
             ) : (
               <span />
             )}
@@ -1032,10 +1242,11 @@ playJuiceSound('tap');`}
 export default function DocsRoute({
   path,
   accent,
+  tuning,
+  setTuning,
   chooseAccent,
-}: {
+}: SamplerProps & {
   path: string;
-  accent: Accent;
   chooseAccent: (accent: Accent) => void;
 }) {
   const [section, id] = path.split(/[/?]/);
@@ -1045,6 +1256,8 @@ export default function DocsRoute({
   return (
     <DocsPage
       activeDoc={guide}
+      tuning={tuning}
+      setTuning={setTuning}
       onSelectDoc={(id) => {
         location.hash = docHref(id);
       }}

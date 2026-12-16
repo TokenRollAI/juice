@@ -4,8 +4,9 @@ import { forwardRef, useCallback, useEffect, useId, useRef, useState, type CSSPr
 import { Check, Download, Plus, RotateCw, Undo2, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Button, IconButton } from './button.tsx';
+import { RollingNumber } from './components.tsx';
 import { useControllableState, useIsomorphicLayoutEffect, useJuiceMotion, useJuiceMotionEnabled } from './behaviors.tsx';
-import { marks, defaultReactions, placePicker, holdLabels, trackHold, progressLabels, type ReactionKind, type ReactionItem, type HoldPhase, type ProgressButtonStatus } from './feedback.ts';
+import { marks, defaultReactions, placePicker, holdLabels, trackHold, returnActionFocus, progressFeedback, progressLabels, type ReactionKind, type ReactionItem, type HoldPhase, type ProgressButtonStatus } from './feedback.ts';
 
 export type { ReactionKind, ReactionItem, ProgressButtonStatus } from './feedback.ts';
 
@@ -53,7 +54,7 @@ export const ReactionButton = /* @__PURE__ */ forwardRef<HTMLButtonElement, Reac
 
   return (
     <Button ref={ref} id={id} variant="secondary" disabled={disabled} pressed={selected}
-      className={clsx('j-delight-vote', className)} data-change={direction}
+      className={clsx('j-delight-vote', className)} data-reaction={kind} data-change={direction}
       aria-label={`${label} ${count}`} title={label} onClick={() => setSelected(value => !value)}>
       <span className="j-delight-glyph" aria-hidden="true">
         <Mark initial={false} animate={{ scale: selected ? 1.1 : 1, rotate: selected ? -7 : 0 }} transition={jm.spring('bouncy')}>
@@ -338,17 +339,12 @@ export function ProgressButton({
   status, progress, onStart, onCancel, onRetry, onSuccessAction, disabled, labels, className, id,
 }: ProgressButtonProps) {
   const text = { ...progressLabels, ...labels };
-  const pending = status === 'pending';
-  const success = status === 'success';
-  const failed = status === 'error';
-  const percentage = typeof progress === 'number' && Number.isFinite(progress)
-    ? Math.max(0, Math.min(100, progress)) : null;
+  const { pending, success, failed, percentage, fill } = progressFeedback(status, progress);
   const button = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement | null>(null);
   const cancelRef = useCallback((node: HTMLButtonElement | null) => {
     // Completion can race the user's next key while focus is on Cancel.
-    const old = cancel.current;
-    if (!node && old && old.ownerDocument.activeElement === old) button.current?.focus({ preventScroll: true });
+    if (!node) returnActionFocus(cancel.current, button.current);
     cancel.current = node;
   }, []);
   const motionEnabled = useJuiceMotionEnabled();
@@ -363,9 +359,11 @@ export function ProgressButton({
           failed ? <RotateCw size={16} aria-hidden="true" /> : <Download size={17} aria-hidden="true" />}
         <span className="j-delight-caption" key={status}>{text[status]}</span>
         {failed && <span className="j-delight-retry">{text.retry}</span>}
-        {pending && percentage !== null && <span className="j-delight-number">{Math.floor(percentage)}%</span>}
+        {pending && percentage !== null && <span className="j-delight-number">
+          <RollingNumber value={Math.floor(percentage)} suffix="%" motion="step" />
+        </span>}
         {(pending || success) && <span className="j-delight-track" aria-hidden="true" data-unknown={pending && percentage === null || undefined}>
-          <span style={{ '--j-delight-charge': success ? 1 : (percentage ?? 35) / 100 } as CSSProperties} />
+          <span style={{ '--j-delight-charge': fill } as CSSProperties} />
         </span>}
       </Button>
       {pending && onCancel && <IconButton ref={cancelRef} label={text.cancel} title={text.cancel} disabled={disabled}

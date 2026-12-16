@@ -1,8 +1,16 @@
 'use client';
 
 import '@tokenroll/juice/styles/briefing.css';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Button, DurationPicker, MetricCard, QuickActions, StreamingText, useJuiceAgentNode } from '@tokenroll/juice';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Button,
+  DurationPicker,
+  MetricCard,
+  QuickActions,
+  StreamingText,
+  Textarea,
+  useJuiceAgentNode,
+} from '@tokenroll/juice';
 import {
   createBriefing,
   describeBrief,
@@ -22,6 +30,7 @@ export default function Example({ session }: { session?: BriefingSession } = {})
   const replay = useRef<HTMLButtonElement>(null);
   const finish = useRef<HTMLButtonElement>(null);
   const manual = useRef<HTMLTextAreaElement>(null);
+  const copyStatus = useId();
   useJuiceAgentNode('pattern-briefing', 'WeeklyBriefing', model.snapshot(state), actions);
 
   useEffect(() => (session ? undefined : model.dispose), [model, session]);
@@ -34,11 +43,18 @@ export default function Example({ session }: { session?: BriefingSession } = {})
       }),
     [model],
   );
-  useEffect(() => {
-    if (clipboard === 'manual' && document.activeElement?.matches('body, .j-actions-trigger')) {
-      manual.current?.focus();
+
+  async function choose(id: string) {
+    if (id === 'remind') return reminderAction(actions.editReminder);
+    const trigger = document.activeElement;
+    await model.choose(id);
+    // An unavailable clipboard can fail twice without remounting the field.
+    if (id === 'copy') {
+      requestAnimationFrame(() => {
+        if (document.activeElement === trigger) manual.current?.focus();
+      });
     }
-  }, [clipboard]);
+  }
 
   function reminderAction(action: () => void) {
     const previous = document.activeElement;
@@ -62,7 +78,7 @@ export default function Example({ session }: { session?: BriefingSession } = {})
           label="Quick actions"
           open={state.open}
           onOpenChange={actions.setOpen}
-          onAction={(id) => (id === 'remind' ? reminderAction(actions.editReminder) : void model.choose(id))}
+          onAction={choose}
           actions={tools.map(({ path, ...tool }) => ({
             ...tool,
             icon: (
@@ -117,23 +133,29 @@ export default function Example({ session }: { session?: BriefingSession } = {})
         <div className="j-brief-message" key={report.topic}>
           <span aria-hidden="true">{report.message}</span>
           {clipboard === 'manual' ? (
-            <textarea
+            <Textarea
               ref={manual}
               aria-label="Copy recap manually"
+              aria-describedby={copyStatus}
               value={report.message}
+              rows={3}
               readOnly
               onFocus={(e) => e.currentTarget.select()}
+              onKeyUp={(e) => {
+                // WebKit restores a caret after focus when tabbing back to a readonly field.
+                if (e.key === 'Tab') e.currentTarget.select();
+              }}
             />
           ) : (
             <StreamingText text={text} status={phase} />
           )}
         </div>
         <div className="j-brief-foot">
-          <span role="status">
+          <span id={copyStatus} role="status">
             {clipboard === 'copied'
               ? 'Recap copied'
               : clipboard === 'manual'
-                ? 'Select the text to copy it.'
+                ? 'Copy failed. Use your device’s Copy command.'
                 : report.baseline}
           </span>
           {pin && (

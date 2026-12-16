@@ -1,63 +1,8 @@
-.s-copy {
-  color: inherit;
-  appearance: none;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: 0;
-  font: inherit;
-  padding: 0;
-  letter-spacing: -0.025em;
-  font-weight: 550;
-  transition:
-    color 200ms var(--juice-out),
-    background-color 200ms var(--juice-out),
-    box-shadow 200ms var(--juice-out),
-    opacity 160ms var(--juice-out);
-}
-.s-copy {
-  background: var(--juice-ink, #161614);
-  color: var(--juice-card, white);
-  border-radius: 14px;
-  height: 48px;
-  width: 146px;
-  font-size: 15px;
-  box-shadow: 0 3px 6px #0001;
-}
-.s-copy {
-  gap: 10px;
-}
-.s-copy > span {
-  transform-origin: 8px center;
-}
+.s-copy .j-btn-content { transform-origin: 8px center; }
+.s-copy:dir(rtl) .j-btn-content { transform-origin: calc(100% - 8px) center; }
 .s-copy-caption {
   display: inline-grid;
   place-items: center;
 }
-.s-copy-caption > span {
-  grid-area: 1 / 1;
-}
-.s-copy-caption > span:first-child {
-  visibility: hidden;
-}
-.s-copy:is(:hover, :focus-visible) {
-  background-color: color-mix(in oklab, var(--juice-ink) 90%, var(--juice-card));
-}
-.s-copy:is(:active:hover, [data-juice-press]) {
-  background-color: color-mix(in oklab, var(--juice-ink) 74%, var(--juice-card));
-  box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
-}
-.s-copy:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 3px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .s-copy,
-  .s-copy * {
-    transition: none;
-    animation: none;
-  }
-}
+.s-copy-caption > span { grid-area: 1 / 1; }
+.s-copy-caption > span:first-child { visibility: hidden; }

@@ -6,7 +6,7 @@ import {
   ChevronDown, ChevronUp, CircleCheck, Code, GitPullRequest, Heading2, Italic,
   Link as LinkIcon, List, MessageSquare, Quote, Reply, Tag, TriangleAlert,
 } from 'lucide-react';
-import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotionEnabled } from './behaviors.tsx';
+import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, useJuiceMotionEnabled, useRovingFocus } from './behaviors.tsx';
 import { SimpleSelect } from './components-foundation-forms.tsx';
 import { useContentHeight } from './height-motion.ts';
 import { pressEvents } from './press.ts';
@@ -45,6 +45,7 @@ const formats = {
 } as const;
 
 export type MarkdownFormat = keyof typeof formats;
+const formatKeys = Object.keys(formats) as MarkdownFormat[];
 type EditorMode = 'write' | 'preview';
 const editorModes = [{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }] as const;
 const sampleDraft = '## Release notes\n\nThe new reader keeps your place between visits.\n\n- Resume at the last paragraph\n- Use **arrow keys** to turn a page';
@@ -89,20 +90,34 @@ function MarkdownPreview({ value }: { value: string }) {
     if (type === 'heading') {
       const tag = /^#+/.exec(line)![0];
       const Heading = `h${tag.length}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-      blocks.push(<Heading key={start}>{inlineMarkdown(line.slice(tag.length).trimStart())}</Heading>);
+      blocks.push(<Heading key={start} data-line={start}>{inlineMarkdown(line.slice(tag.length).trimStart())}</Heading>);
       continue;
     }
     const group = [line];
     while (i < lines.length && lines[i]!.trim() && blockType(lines[i]!) === type) group.push(lines[i++]!);
     if (type === 'list') {
-      blocks.push(<ul key={start}>{group.map((s, j) => <li key={j}>{inlineMarkdown(s.replace(/^[-*]\s+/, ''))}</li>)}</ul>);
+      blocks.push(<ul key={start}>{group.map((s, j) => <li key={j} data-line={start + j}>{inlineMarkdown(s.replace(/^[-*]\s+/, ''))}</li>)}</ul>);
     } else if (type === 'quote') {
-      blocks.push(<blockquote key={start}>{inlineMarkdown(group.map(s => s.replace(/^>\s?/, '')).join(' '))}</blockquote>);
+      blocks.push(<blockquote key={start} data-line={start}>{inlineMarkdown(group.map(s => s.replace(/^>\s?/, '')).join(' '))}</blockquote>);
     } else {
-      blocks.push(<p key={start}>{inlineMarkdown(group.join(' '))}</p>);
+      blocks.push(<p key={start} data-line={start}>{inlineMarkdown(group.join(' '))}</p>);
     }
   }
-  return <div className="j-wc-prose" aria-label="Markdown preview">{blocks.length ? blocks : 'Nothing to preview yet.'}</div>;
+  return <>{blocks.length ? blocks : 'Nothing to preview yet.'}</>;
+}
+
+function previewTop(draft: HTMLTextAreaElement, preview: HTMLDivElement, followSelection: boolean) {
+  const travel = draft.scrollHeight - draft.clientHeight;
+  const max = preview.scrollHeight - preview.clientHeight;
+  if (max <= 0) return 0;
+  // Follow scrolling even when the caret is parked elsewhere. A selected
+  // source block gives us a better anchor when Markdown wraps differently.
+  const top = travel > 0 ? Math.min(1, draft.scrollTop / travel) * max : 0;
+  if (!followSelection || draft.selectionStart === draft.selectionEnd) return top;
+  const line = draft.value.slice(0, draft.selectionStart).split('\n').length - 1;
+  const block = preview.querySelector<HTMLElement>(`[data-line="${line}"]`);
+  if (!block || block.offsetHeight >= preview.clientHeight) return top;
+  return Math.min(block.offsetTop, Math.max(top, block.offsetTop + block.offsetHeight - preview.clientHeight + 12));
 }
 
 export type RichTextEditorProps = BlockProps & {
@@ -122,18 +137,40 @@ export function RichTextEditor({
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const inFlight = useRef(false);
-  const editor = useContentHeight(useJuiceMotionEnabled());
+  const motionEnabled = useJuiceMotionEnabled();
   const field = useRef<HTMLTextAreaElement>(null);
-  const selection = useRef<[number, number] | null>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const reading = useRef<{ top?: number; followSelection?: boolean }>({});
+  const contentFocused = useRef(false);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const [tool, setTool] = useState<MarkdownFormat>('heading');
+  const roving = useRovingFocus({
+    items: formatKeys, active: tool, orientation: 'horizontal',
+    onSelect: key => toolbar.current?.querySelector<HTMLButtonElement>(`[data-format="${key}"]`)?.focus(),
+  });
+  const selection = useRef<{ range: [number, number]; atEnd: boolean; value: string } | null>(null);
   const counts = useMemo(() => ({
     words: markdown.match(/[\p{L}\p{N}]+(?:['’.-][\p{L}\p{N}]+)*/gu)?.length ?? 0,
     characters: Array.from(markdown).length,
   }), [markdown]);
   useIsomorphicLayoutEffect(() => {
-    if (field.current && selection.current) {
-      field.current.focus();
-      field.current.setSelectionRange(...selection.current);
-      selection.current = null;
+    // A controlled mode change can hide the focused panel. Leave the mode
+    // switch alone when it already owns focus for left/right navigation.
+    if (contentFocused.current) (preview.current ?? field.current)?.focus({ preventScroll: true });
+  }, [mode]);
+  useIsomorphicLayoutEffect(() => { reading.current = {}; }, [markdown]);
+  useIsomorphicLayoutEffect(() => {
+    const draft = field.current;
+    const pending = selection.current;
+    selection.current = null;
+    if (!draft) return;
+    if (preview.current) {
+      preview.current.scrollTop = reading.current.top ?? previewTop(draft, preview.current, !!reading.current.followSelection);
+    } else if (pending?.value === markdown) {
+      draft.focus({ preventScroll: true });
+      draft.setSelectionRange(...pending.range);
+      // Wrapping a new link at the end can put its selected URL below the fold.
+      if (pending.atEnd) draft.scrollTop = draft.scrollHeight;
     }
   }, [markdown, mode]);
 
@@ -159,10 +196,14 @@ export function RichTextEditor({
     }
     const content = markdown.slice(start, end) || sample;
     const replacement = suffix ? prefix + content + suffix : content.split('\n').map(line => prefix + line).join('\n');
-    selection.current = key === 'link'
-      ? [start + prefix.length + content.length + 2, start + replacement.length - 1]
-      : [start + prefix.length, start + replacement.length - suffix.length];
-    edit(markdown.slice(0, start) + replacement + markdown.slice(end));
+    const next = markdown.slice(0, start) + replacement + markdown.slice(end);
+    selection.current = {
+      value: next, atEnd: end === markdown.length,
+      range: key === 'link'
+        ? [start + prefix.length + content.length + 2, start + replacement.length - 1]
+        : [start + prefix.length, start + replacement.length - suffix.length],
+    };
+    edit(next);
     playSound('tap');
   }
   async function save() {
@@ -193,22 +234,36 @@ export function RichTextEditor({
     }, save,
   });
   return (
-    <section id={id} className="j-slab j-wc-card" aria-label={title}>
+    <section id={id} className="j-slab j-wc-card" data-animate={motionEnabled ? undefined : 'off'} aria-label={title}>
       <header className="j-wc-head">
         <h3>{title}</h3>
         <SegmentedControl aria-label="Editor mode" options={editorModes} value={mode} onChange={setMode} />
       </header>
-      <div className="j-wc-editor"><div ref={editor}>
-        {mode === 'write' ? <>
-          <div className="j-wc-tools" role="group" aria-label="Markdown formatting">
-            {(Object.keys(formats) as MarkdownFormat[]).map(key => {
+      <div className="j-wc-editor"
+        onFocus={() => { contentFocused.current = true; }}
+        onBlur={() => { contentFocused.current = false; }}>
+        {/* The native field keeps its selection, scroll position and user-resized height. */}
+        <div className="j-wc-write" inert={mode === 'preview' ? inertValue : undefined}>
+          <div className="j-wc-tools" role="toolbar" aria-label="Markdown formatting"
+            ref={toolbar} aria-orientation="horizontal" onKeyDown={event => {
+              // Native forward Tab into a textarea resets its selection in WebKit.
+              if (event.key === 'Tab' && !event.shiftKey && !event.metaKey && !event.altKey && !event.ctrlKey) {
+                event.preventDefault();
+                field.current?.focus({ preventScroll: true });
+              } else roving.onKeyDown(event);
+            }}>
+            {formatKeys.map(key => {
               const { icon: Icon, label } = formats[key];
               return <Button key={key} size="icon-sm" variant="ghost" aria-label={label} title={label}
+                data-format={key} tabIndex={tool === key ? 0 : -1} onFocus={() => setTool(key)}
                 onMouseDown={event => event.preventDefault()} onClick={() => format(key)}><Icon size={15} /></Button>;
             })}
           </div>
           <textarea ref={field} aria-label="Markdown draft" placeholder="Write a draft…" value={markdown}
             onChange={event => edit(event.target.value)}
+            onScroll={() => { reading.current = {}; }}
+            onSelect={() => { reading.current = { followSelection: true }; }}
+            aria-keyshortcuts="Meta+S Control+S Meta+B Control+B Meta+I Control+I Meta+K Control+K"
             onKeyDown={event => {
               if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;
               const key = event.key.toLowerCase();
@@ -221,16 +276,26 @@ export function RichTextEditor({
                 format(shortcut[key]);
               }
             }} />
-        </> : <MarkdownPreview value={markdown} />}
-      </div></div>
+        </div>
+        {mode === 'preview' && (
+          <div className="j-wc-prose" role="tabpanel" aria-label="Markdown preview" tabIndex={0}
+            ref={preview} onScroll={event => { reading.current.top = event.currentTarget.scrollTop; }}>
+            <MarkdownPreview value={markdown} />
+          </div>
+        )}
+      </div>
       <footer className="j-wc-foot">
-        <span className="j-wc-meta">{counts.words} {counts.words === 1 ? 'word' : 'words'} · {counts.characters} chars</span>
+        {failed ? <span className="j-wc-error" role="alert">Draft not saved.</span> : <span className="j-wc-meta">
+          <span>{counts.words} {counts.words === 1 ? 'word' : 'words'}</span>
+          <span aria-hidden="true"> · </span>
+          <span>{counts.characters} {counts.characters === 1 ? 'char' : 'chars'}</span>
+        </span>}
         <Button size="sm" variant="primary" className="j-wc-save" onClick={save}
-          disabled={saving || !markdown.trim() || saved === markdown} aria-busy={saving}>
-          {saved === markdown ? <><Check size={13} /> Saved</> : saving ? 'Saving…' : 'Save draft'}
+          loading={saving} disabled={!markdown.trim()} aria-disabled={saved === markdown} aria-busy={saving}>
+          {saved === markdown ? <><Check size={13} /> Saved</> : saving ? 'Saving…' : failed ? 'Try again' : 'Save draft'}
         </Button>
       </footer>
-      {failed && <p className="j-wc-error" role="alert">Couldn’t save this draft. Try again.</p>}
+      <span role="status" className="j-sr-only">{saved === markdown ? 'Draft saved' : ''}</span>
     </section>
   );
 }
@@ -361,7 +426,11 @@ export function CommentThread({
       {editor?.parent === parent && <form className="j-wc-composer" onSubmit={event => { event.preventDefault(); reply({ parentId: replyTo, body: draft }); }}>
         <textarea ref={replyInput} aria-label="Your comment" placeholder="Write a reply…" rows={2} value={open ? draft : ''}
           onKeyDown={event => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            } else if (event.key === 'Escape') {
               event.preventDefault(); event.stopPropagation(); closeReply();
             }
           }}
@@ -371,7 +440,7 @@ export function CommentThread({
           }} />
         <div className="j-wc-actions">
           <Button size="xs" variant="ghost" onClick={closeReply}>Cancel</Button>
-          <Button size="xs" type="submit" disabled={!draft.trim()}>{parent === null ? 'Post comment' : 'Post reply'}</Button>
+          <Button size="xs" type="submit" aria-keyshortcuts="Meta+Enter Control+Enter" disabled={!draft.trim()}>{parent === null ? 'Post comment' : 'Post reply'}</Button>
         </div>
       </form>}
     </ContentFold>;
@@ -546,6 +615,7 @@ export function ActivityTimeline({
           </div>
         </form>
       </ContentFold>
+      <span role="status" className="j-sr-only">{visible.length} {visible.length === 1 ? 'event' : 'events'}</span>
       <div><div ref={results}>
       <ol className="j-wc-events">{visible.map(event => {
         const { label, icon: Icon, tone } = kindInfo[event.kind];
@@ -668,7 +738,7 @@ export function AreaChart({
       </header>
       {active && coord && first ? <>
         <div className="j-wc-metric">
-          <strong><RollingNumber value={active.value} format={formatValue} /></strong>
+          <strong><RollingNumber motion="step" value={active.value} format={formatValue} /></strong>
           <Badge tone={delta === 0 ? 'neutral' : delta > 0 ? 'ok' : 'warn'}
             title={`Change since ${first.label}`}>
             {delta !== 0 && (delta > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />)}
@@ -688,12 +758,15 @@ export function AreaChart({
           <div className="j-wc-plot" role="slider" tabIndex={0} aria-label={`${title} by date`}
             aria-valuemin={0} aria-valuemax={last} aria-valuenow={index} aria-valuetext={`${active.label}, ${formatValue(active.value)}`}
             onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
               event.currentTarget.focus({ preventScroll: true });
               snapPointer(event.clientX, event.currentTarget.getBoundingClientRect());
             }}
-            onPointerMove={event => snapPointer(event.clientX, event.currentTarget.getBoundingClientRect())}
+            onPointerMove={event => event.isPrimary && snapPointer(event.clientX, event.currentTarget.getBoundingClientRect())}
             onKeyDown={event => {
-              const keys: Record<string, number> = { ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: last };
+              if (event.altKey || event.ctrlKey || event.metaKey) return;
+              const keys: Record<string, number> = { PageUp: index + 7, PageDown: index - 7, ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: last };
               if (Object.hasOwn(keys, event.key)) { event.preventDefault(); selectPoint(keys[event.key]!); }
             }}>
             <svg width="100%" height="100%" viewBox={`0 0 ${chartW} ${chartH}`} preserveAspectRatio="none" aria-hidden="true">

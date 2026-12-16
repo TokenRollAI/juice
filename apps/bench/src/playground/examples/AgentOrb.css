@@ -1,58 +1,13 @@
-.s-orb {
-  color: inherit;
-  appearance: none;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: 0;
-  font: inherit;
-  padding: 0;
-  letter-spacing: -0.025em;
-  font-weight: 550;
-  transition:
-    color 200ms var(--juice-out),
-    background-color 200ms var(--juice-out),
-    box-shadow 200ms var(--juice-out),
-    opacity 160ms var(--juice-out);
+.j-btn.s-orb {
+  min-width: 10.5rem;
+  min-height: 56px;
+  border-radius: var(--juice-r-pill);
+  corner-shape: round;
 }
-.s-orb {
-  width: 168px;
-  height: 58px;
-  font-size: 15px;
-}
-.s-orb svg {
-  color: var(--juice-signal-ink, #e44a14);
-}
-.s-orb[aria-pressed='true'] svg {
-  color: var(--juice-ok-ink);
-}
-.s-orb {
-  border-radius: 30px;
-  gap: 10px;
+.s-orb:not([aria-pressed="true"], :active, :hover, [data-juice-press]) {
   background: var(--juice-card);
-  box-shadow: var(--juice-shadow-pill);
 }
 .s-orb svg {
-  transition: color 0.2s var(--juice-out);
+  transition: color var(--juice-fade);
 }
-.s-orb:is(:hover, :focus-visible) {
-  background: var(--juice-w4);
-}
-.s-orb:is(:active:hover, [data-juice-press]) {
-  background: var(--juice-w20);
-  box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
-}
-.s-orb:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 3px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .s-orb,
-  .s-orb * {
-    transition: none;
-    animation: none;
-  }
-}
+.s-orb[aria-pressed="false"] svg { color: var(--juice-signal-ink); }

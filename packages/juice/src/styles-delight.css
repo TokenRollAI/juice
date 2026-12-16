@@ -25,9 +25,12 @@
   font-variant-numeric: tabular-nums;
   gap: 7px;
 }
-.j-btn.j-delight-vote[aria-pressed="true"] {
-  --j-contact-bg: color-mix(in oklab, var(--juice-signal) 24%, var(--juice-signal-tint));
+.j-btn.j-delight-vote[data-reaction="heart"][aria-pressed="true"] {
+  background: var(--juice-danger-tint);
+  color: var(--juice-danger-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 15%, transparent);
 }
+.j-delight-vote[data-reaction="heart"] .j-delight-cut { stroke: var(--juice-danger-tint); }
 .j-delight-glyph,
 .j-delight-glyph > span:first-child {
   position: relative;
@@ -38,7 +41,7 @@
 .j-delight-mark { display: block; flex: none; overflow: visible; }
 .j-delight-spring { transition: transform var(--juice-rebound); }
 .j-delight-vote[aria-pressed="true"] .j-delight-spring { transform: scale(1.1) rotate(-7deg); }
-.j-delight-cut { stroke: var(--juice-signal-tint); }
+.j-delight-cut { stroke: var(--juice-control-active); }
 .j-delight-count {
   display: inline-grid;
   font-variant-numeric: tabular-nums;
@@ -109,9 +112,8 @@
 @keyframes j-delight-open { from { opacity: .3; scale: .93; } }
 .j-delight-picker .j-btn.j-icon-btn {
   --j-icon-size: max(38px, var(--juice-target-min));
-  color: var(--fill-on);
 }
-.j-delight-picker .j-btn.j-icon-btn[aria-pressed="true"] { color: var(--juice-signal-ink); }
+.j-delight-picker .j-btn.j-icon-btn:not([aria-pressed="true"]) { color: var(--fill-on); }
 .j-delight-picker .j-delight-mark { transition: translate var(--juice-rebound), rotate var(--juice-rebound); }
 @media (hover: hover) {
   .j-delight-picker .j-btn:enabled:hover .j-delight-mark { translate: 0 -2px; rotate: -8deg; }
@@ -123,15 +125,18 @@
   position: relative;
   display: inline-grid;
   grid-template-columns: minmax(0, 1fr);
-  inline-size: 12.25rem;
   align-items: stretch;
+}
+.j-delight-hold { inline-size: min(100%, 13rem); }
+.j-delight-progress {
+  inline-size: min(100%, 14rem);
+  --j-delight-fill: var(--juice-control-active);
 }
 .j-delight-hold > .j-btn,
 .j-delight-progress > .j-btn:first-child {
   grid-area: 1 / 1;
-  --j-press-scale: .968;
   padding: 0;
-  min-block-size: 44px;
+  min-block-size: 48px;
   min-inline-size: 0;
   overflow-wrap: anywhere;
   font: var(--juice-type-label);
@@ -185,14 +190,10 @@
 }
 .j-delight-hold > .j-btn[data-variant="primary"] {
   --j-contact-bg: color-mix(in oklab, var(--fill-on) 92%, var(--fill-slab));
-}
-.j-delight-hold > .j-btn[data-variant="primary"],
-.j-delight-progress {
   --j-delight-fill: color-mix(in oklab, var(--juice-signal) 74%, var(--fill-slab));
 }
 /* In dark mode the primary surface reverses to a light keycap. */
-:where(.dark, [data-theme="dark"], [data-fill="dark"]) .j-delight-hold > .j-btn[data-variant="primary"],
-:where(.dark, [data-theme="dark"], [data-fill="dark"]) .j-delight-progress {
+:where(.dark, [data-theme="dark"], [data-fill="dark"]) .j-delight-hold > .j-btn[data-variant="primary"] {
   --j-delight-fill: color-mix(in oklab, var(--juice-signal) 61%, var(--fill-slab));
 }
 .j-delight-hold > .j-btn[data-variant="primary"][data-phase="ready"] .j-delight-hold-icon,
@@ -239,8 +240,7 @@
 }
 .j-delight-caption { min-inline-size: 0; }
 .j-delight-hold :not([data-phase="idle"]) > .j-btn-content .j-delight-caption,
-.j-delight-progress:not([data-status="idle"]) .j-delight-caption { animation: j-delight-label var(--juice-swap); }
-@keyframes j-delight-label { from { opacity: .5; translate: 0 var(--juice-lift); } }
+.j-delight-progress:not([data-status="idle"]) .j-delight-caption { animation: j-action-arrive var(--juice-swap); }
 .j-delight-track {
   position: absolute;
   inset-inline: 12px;
@@ -258,6 +258,7 @@
   transform: scaleX(clamp(0, var(--j-delight-charge, 0), 1));
   transform-origin: left;
   border-radius: inherit;
+  corner-shape: inherit;
   background: var(--j-delight-fill, var(--juice-signal));
 }
 .j-delight-track:dir(rtl) > span { transform-origin: right; }
@@ -267,6 +268,13 @@
   transition: opacity 150ms var(--juice-out) 55ms;
 }
 .j-delight-hold [data-phase="early"] .j-delight-track > span { transition: transform 145ms var(--juice-out); }
+.j-delight-progress > .j-btn:first-child {
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  min-block-size: 48px;
+  font: var(--juice-content-action-font);
+}
+.j-delight-progress .j-delight-track { block-size: 4px; inset-block-end: 3px; }
 .j-delight-progress > .j-btn:first-child[aria-disabled="true"]:not(:disabled) { opacity: 1; }
 .j-delight-progress[data-cancel] > .j-btn:first-child .j-btn-content {
   padding-inline: 12px calc(var(--j-cancel-size) + 5px);
@@ -282,10 +290,17 @@
 }
 .j-delight-progress .j-delight-track[data-unknown] > span {
   transition: none;
+  /* The moving segment is decorative. With motion off, show a striped
+     full track instead of freezing an invented percentage. */
+  transform: none;
+  background: repeating-linear-gradient(115deg, var(--j-delight-fill) 0 3px, transparent 3px 6px);
   animation: j-delight-wait 980ms var(--juice-in-out) infinite alternate;
   transform-origin: left;
 }
-@keyframes j-delight-wait { to { translate: 65% 0; } }
+@keyframes j-delight-wait {
+  from { transform: scaleX(.35); background: var(--j-delight-fill); }
+  to { transform: translateX(65%) scaleX(.35); background: var(--j-delight-fill); }
+}
 .j-delight-number {
   min-inline-size: 4.3ch;
   text-align: end;
@@ -293,20 +308,28 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.j-delight-progress .j-delight-number .j-rolling-num { font-weight: 600; letter-spacing: normal; }
 .j-delight-progress .j-btn.j-icon-btn.j-delight-cancel {
   --j-icon-size: var(--j-cancel-size);
   position: absolute;
-  inset-inline-end: 2px;
+  inset-inline-end: 4px;
   inset-block-start: calc((100% - var(--j-cancel-size)) / 2);
   color: var(--fill-slab);
   background: color-mix(in oklab, var(--fill-slab) 10%, transparent);
-  border-radius: calc(var(--juice-r-control) - 2px);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-delight-progress .j-btn.j-delight-cancel:is(:hover, :focus-visible, [data-juice-press]) {
   background: color-mix(in oklab, var(--fill-slab) 22%, transparent);
   color: var(--fill-slab);
 }
 .j-delight-progress .j-delight-cancel:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.j-delight-progress[data-status="success"] > .j-btn:first-child {
+  background-color: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 18%, transparent);
+}
+.j-delight-progress[data-status="success"] .j-btn-content > svg { animation: j-action-arrive var(--juice-swap); }
 .j-delight-progress[data-status="error"] > .j-btn:first-child {
   background: var(--juice-danger-tint);
   color: var(--juice-danger-ink);
@@ -382,9 +405,6 @@
 @container juice-delight (max-width: 16rem) {
   .j-delight-file { font-size: .75rem; }
   .j-delight-release .j-btn.j-delight-vote { --j-btn-pad: 8px; gap: 5px; }
-}
-.j-delight-progress[data-status="success"] .j-btn > .j-btn-content > svg {
-  animation: j-delight-label var(--juice-swap);
 }
 @media (forced-colors: active) {
   .j-delight-track > span { background: Highlight; forced-color-adjust: none; }

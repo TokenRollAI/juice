@@ -2,6 +2,7 @@ import {
   computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, onUpdated,
   ref, shallowRef, watch, type PropType, type VNodeChild,
 } from 'vue';
+import { JRollingNumber } from './primitives.ts';
 import { JButton } from './forms.ts';
 import { useJuice, useJuiceAgentNode, useJuiceMotion } from './runtime.ts';
 import { swipe } from './internal/core.ts';
@@ -299,7 +300,7 @@ export const JSwipeCard = defineComponent({
             class: 'j-swipe-counter', role: 'status', 'data-done': pending.value === 0 || undefined,
           }, [
             pending.value === 0 && glyph('check', 14),
-            labels.remaining?.(pending.value) ?? (pending.value ? pending.value + ' pending' : 'All reviewed'),
+            labels.remaining?.(pending.value) ?? (pending.value ? [h(JRollingNumber, { value: pending.value, motion: 'step' }), ' pending'] : 'All reviewed'),
           ]),
         ]),
         !items.value.length && h('p', { class: 'j-swipe-empty' }, labels.empty ?? 'No changes to review.'),

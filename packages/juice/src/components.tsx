@@ -1,6 +1,7 @@
 "use client";
 import {
   forwardRef,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -13,11 +14,13 @@ import {
   type ReactNode,
 } from 'react';
 import { clsx } from 'clsx';
-import { checkboxMark, rovingIndex, startSlideGesture } from './track.ts';
+import { checkboxMark, rovingIndex, slideKeyAction, startSlideGesture } from './track.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
-import { numberColumns, syncNumber } from './rolling.ts';
+import { numberColumns, numberReading, syncNumber, syncSteps } from './rolling.ts';
 import { useContentHeight } from './height-motion.ts';
-import { pressEvents } from './press.ts';
+import { createTransferActions, returnActionFocus, transferFeedback, type TransferStage } from './feedback.ts';
+import { Button } from './button.tsx';
+import { guardActionKey, pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import {
   ArrowRight,
@@ -53,7 +56,6 @@ import {
   useJuice,
   useJuiceAgentNode,
   useIsomorphicLayoutEffect,
-  useJuiceMotion,
   useJuiceMotionEnabled,
   resolveJuiceSpring,
   useRovingFocus,
@@ -275,7 +277,7 @@ export function SegmentedControl<T extends string = string>({
       data-animate={animate ? undefined : 'off'}
       className={clsx('j-seg', className)} style={style}>
       <span ref={rail} className="j-seg-indicator" aria-hidden="true" style={{visibility:ready ? undefined : 'hidden'}}>
-        <span ref={pill} className="j-morph-pill" />
+        <span ref={pill} className="j-morph-pill" data-part="indicator" />
       </span>
       {options.map((opt) => {
         const active = opt.value === value;
@@ -297,7 +299,7 @@ export function SegmentedControl<T extends string = string>({
             data-testid={opt['data-testid']}
             data-active={active ? 'true' : undefined}
             data-motion={ready ? 'true' : undefined}
-            className="j-seg-btn"
+            className="j-seg-btn" data-part="option"
             onKeyDown={event => {
               if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
               // Focus moves immediately, even when React batches two arrow keys into one render.
@@ -313,7 +315,7 @@ export function SegmentedControl<T extends string = string>({
             }}
             onClick={() => select(opt.value)}
           >
-            <span className="j-seg-label">
+            <span className="j-seg-label" data-part="label">
               {opt.icon}
               <span>{opt.label}</span>
             </span>
@@ -441,6 +443,10 @@ function ToggleButton({
       data-indeterminate={isIndeterminate ? 'true' : undefined}
       data-motion="true"
       data-animate={animate ? undefined : 'off'}
+      onKeyDown={event => {
+        rest.onKeyDown?.(event);
+        guardActionKey(event.nativeEvent);
+      }}
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) toggle();
@@ -452,10 +458,10 @@ function ToggleButton({
             animate={{ '--j-switch-progress': Number(checked) }}
             initial={false}
             transition={config}
-            className="j-switch-thumb"
+            className="j-switch-thumb" data-part="thumb"
           />
         ) : (
-          <i className="j-switch-thumb" aria-hidden="true" style={timing} />
+          <i className="j-switch-thumb" data-part="thumb" aria-hidden="true" style={timing} />
         )
       ) : (
         <svg width={11} height={11} viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -487,6 +493,8 @@ export function RollingNumber({
   prefix = '',
   suffix = '',
   decimals = 0,
+  reserveDigits = 0,
+  motion = 'roll',
   format,
   className,
   style,
@@ -495,62 +503,100 @@ export function RollingNumber({
   prefix?: string;
   suffix?: string;
   decimals?: number;
+  /** Reserve whole digits for a bounded, unsigned reading, including grouping marks. */
+  reserveDigits?: number;
+  /** Keep stepped readings legible as a single unit during rapid input. */
+  motion?: 'roll' | 'step';
   format?: (value: number) => string;
   className?: string;
   style?: CSSProperties;
 }) {
   const active = useJuiceMotionEnabled();
-  const formatted = useMemo(() => {
-    if (format) return format(value);
-    const precision = Number.isFinite(decimals) ? Math.max(0, Math.min(100, Math.trunc(decimals))) : 0;
-    const fixed = Number.isFinite(value) ? value.toFixed(precision) : '0';
-    const [intPart = '0', decPart] = fixed.split('.');
-    const withCommas = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    return decPart !== undefined ? `${withCommas}.${decPart}` : withCommas;
-  }, [value, decimals, format]);
-
+  const { formatted, display } = useMemo(() => numberReading(value, decimals, reserveDigits, format),
+    [value, decimals, reserveDigits, format]);
+  const custom = !!format && format !== String;
   const root = useRef<HTMLSpanElement>(null);
+  const [turn, setTurn] = useState<string[]>([]);
   useIsomorphicLayoutEffect(() => {
-    syncNumber(root.current, active);
-  }, [active, formatted, format]);
+    if (motion === 'step') syncSteps(root.current, value, active);
+    else {
+      const places = root.current;
+      syncNumber(places, active, formatted, value);
+      // A carry rolls two complete readings. Each needs its own scale and cents.
+      if (places?.dataset?.upper && places.dataset.lower && places.closest('.j-state-amount')) {
+        const frames = [places.dataset.upper, places.dataset.lower];
+        setTurn(frames);
+        const clear = () => setTurn(current => current === frames ? [] : current);
+        void places.getAnimations()[0]?.finished.then(clear, clear);
+      }
+    }
+  }, [active, display, formatted, format, motion, value]);
 
   return (
-    <span ref={root} className={clsx('j-rolling-num', className)} style={style}>
+    <span className={clsx('j-rolling-num', className)} style={style}>
       <span className="j-sr-only">{prefix}{formatted}{suffix}</span>
-      {prefix && <span aria-hidden="true" style={{ whiteSpace: 'pre' }}>{prefix}</span>}
-      {numberColumns(formatted, !!format).map(({ character, digit, key }) => {
-        if (digit === undefined) {
-          return <span aria-hidden="true" key={key}>{character}</span>;
-        }
-        return (
-          <span aria-hidden="true" key={key} className="j-rolling-digit-col" data-digit={digit}>
-            <span
-              className="j-rolling-digit-ribbon"
-              style={{ transform: `translateY(-${digit * 10}%)` }}
-            >
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                <span key={n}>{n}</span>
-              ))}
+      {prefix && <span data-part="prefix" aria-hidden="true" style={{ whiteSpace: 'pre' }}>{prefix}</span>}
+      {motion === 'step' ? (
+        <span ref={root} className="j-rolling-step" aria-hidden="true"
+          data-reserve={display !== formatted ? display : undefined}>
+          {formatted}
+        </span>
+      ) : (
+        <span className="j-rolling-window" aria-hidden="true">
+          <span className="j-rolling-places" ref={root}>
+            <span className="j-rolling-columns">
+              {numberColumns(display, custom).map(({ character, digit, key }, index) => {
+                const blank = index < display.length - formatted.length;
+                if (digit === undefined) {
+                  return <span aria-hidden="true" key={key} data-blank={blank || undefined}
+                    data-part={!custom && character === '.' ? 'decimal' : undefined}>{character}</span>;
+                }
+                return (
+                  <span aria-hidden="true" key={key} className="j-rolling-digit-col" data-digit={digit}
+                    data-part={key.startsWith('fraction-') ? 'fraction' : undefined}
+                    data-blank={blank || undefined}>
+                    <span
+                      className="j-rolling-digit-ribbon"
+                      style={{ transform: `translateY(-${digit * 10}%)` }}
+                    >
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                        <span key={n}>{n}</span>
+                      ))}
+                    </span>
+                  </span>
+                );
+              })}
             </span>
+            {turn.map((text, index) => {
+              const [whole, cents] = text.split('.');
+              return (
+                <span key={index} data-part={index ? 'lower' : 'upper'}
+                  style={{ '--j-places': text.length + 1 } as CSSProperties}>
+                  {whole}{cents && <span data-part="fraction">.{cents}</span>}
+                </span>
+              );
+            })}
           </span>
-        );
-      })}
-      {suffix && <span aria-hidden="true" style={{ whiteSpace: 'pre' }}>{suffix}</span>}
+        </span>
+      )}
+      {suffix && <span data-part="suffix" aria-hidden="true" style={{ whiteSpace: 'pre' }}>{suffix}</span>}
     </span>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 2. StateButton (Bencho ConfirmSend / Multi-stage Tactile Payment & Action)
+// 2. StateButton (Review, confirm and recover a transfer)
 // ---------------------------------------------------------------------------
 
-export type ActionButtonStage = 'idle' | 'confirming' | 'pending' | 'success' | 'error';
+export type ActionButtonStage = TransferStage;
 
 export function StateButton({
   id = 'confirm-send',
   title = 'Wire Transfer',
   recipient = 'studio@joplo.app',
   amount = 1280,
+  className,
+  style,
   stage: controlledStage,
   defaultStage = 'idle',
   onStageChange,
@@ -559,219 +605,84 @@ export function StateButton({
   title?: string;
   recipient?: string;
   amount?: number;
+  className?: string;
+  style?: CSSProperties;
+  /** When supplied, the caller owns the outcome after a pending request. */
   stage?: ActionButtonStage;
   defaultStage?: ActionButtonStage;
   onStageChange?: (stage: ActionButtonStage) => void;
 }) {
-  const { playSound, animate } = useJuice();
-  const jm = useJuiceMotion();
+  const { playSound } = useJuice();
+  const animate = useJuiceMotionEnabled();
   const [stage, setStage] = useControllableState<ActionButtonStage>({
-    value: controlledStage,
-    defaultValue: defaultStage,
-    onChange: onStageChange,
+    value: controlledStage, defaultValue: defaultStage, onChange: onStageChange,
   });
-  const timerRef = useRef<number | null>(null);
-  function cancelPending() {
-    if (timerRef.current != null) window.clearTimeout(timerRef.current);
-    timerRef.current = null;
-  }
-  useEffect(() => cancelPending, []);
-  useEffect(() => {
-    if (stage !== 'pending') cancelPending();
-  }, [stage]);
-
-  const advance = () => {
-    if (stage === 'idle') {
-      playSound('tap');
-      setStage('confirming');
-    } else if (stage === 'confirming') {
-      playSound('latch');
-      if (!animate) {
-        setStage('success');
-        return;
-      }
-      setStage('pending');
-      timerRef.current = window.setTimeout(() => {
-        playSound('paid');
-        setStage('success');
-      }, 650);
-    } else if (stage === 'success' || stage === 'error') {
-      playSound('tap');
-      setStage('idle');
+  const { status, tone, label, busy, unavailable, amountLength } = transferFeedback(stage, amount);
+  const action = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement | null>(null);
+  const cancelRef = useCallback((node: HTMLButtonElement | null) => {
+    if (!node) returnActionFocus(cancel.current, action.current);
+    cancel.current = node;
+  }, []);
+  const current = { id, amount, recipient, stage, controlled: controlledStage !== undefined, update: setStage, playSound };
+  const latest = useRef(current);
+  const [{ actions, activate, keyDown, clear }] = useState(() => createTransferActions(
+    () => latest.current, () => returnActionFocus(cancel.current, action.current),
+  ));
+  useIsomorphicLayoutEffect(() => {
+    const previous = latest.current;
+    latest.current = current;
+    // A review or simulated reply belongs only to the details that were shown.
+    if (!current.controlled && stage !== 'idle' &&
+        (previous.id !== id || !Object.is(previous.amount, amount) || previous.recipient !== recipient)) {
+      actions.setStage('idle');
     }
-  };
-
-  const reset = () => {
-    if (timerRef.current) window.clearTimeout(timerRef.current);
-    playSound('tap');
-    setStage('idle');
-  };
-
-  useJuiceAgentNode(
-    id,
-    'StateButton',
-    { stage, amount, recipient },
-    {
-      press: advance,
-      setStage(next: ActionButtonStage) {
-        if (!['idle', 'confirming', 'pending', 'success', 'error'].includes(next)) return false;
-        cancelPending();
-        setStage(next);
-      },
-      reset,
-    },
-  );
+  });
+  useIsomorphicLayoutEffect(() => clear, [clear, controlledStage]);
+  useJuiceAgentNode(id, 'StateButton', { stage, amount, recipient }, actions);
 
   return (
-    <div id={id} className="j-slab j-state-card" data-state={stage}>
+    <div id={id} className={clsx('j-slab j-state-card', className)} data-state={stage} {...pressEvents}
+      style={{ ...style, '--j-amount-length': amountLength } as CSSProperties}
+      data-animate={animate ? undefined : 'off'} onKeyDown={event => {
+        guardActionKey(event.nativeEvent);
+        keyDown(event);
+      }}>
       <div className="j-state-meta">
-        <div>
-          <div className="j-state-title">{title}</div>
-          <div className="j-state-amount">
-            <RollingNumber value={amount} prefix="$" decimals={2} />
-          </div>
-        </div>
-        <Badge tone={stage === 'success' ? 'ok' : stage === 'confirming' ? 'signal' : stage === 'error' ? 'danger' : 'neutral'}>
-          {stage === 'idle' && 'Ready'}
-          {stage === 'confirming' && 'Confirm'}
-          {stage === 'pending' && 'Signing…'}
-          {stage === 'success' && 'Settled'}
-          {stage === 'error' && 'Failed'}
-        </Badge>
+        <div className="j-state-title" data-part="title">{title}</div>
+        <div className="j-state-amount" data-part="amount" dir="ltr"><RollingNumber value={amount} prefix="$" decimals={2} /></div>
+        <span role="status" className={stage === 'confirming' ? 'j-sr-only' : undefined}>
+          <Badge tone={tone}>{status}</Badge>
+        </span>
       </div>
-
       <div className="j-state-recipient">
         <span>Recipient</span>
-        <span>{recipient}</span>
+        <span data-part="recipient" dir="auto">{recipient}</span>
       </div>
-
-      <div style={{ display: 'flex', gap: 6 }}>
-        {(() => {
-          const stageContent = (
-            <>
-              {stage === 'idle' && (
-                <>
-                  <span>Send Transfer</span>
-                  <ArrowRight size={15} />
-                </>
-              )}
-              {stage === 'confirming' && (
-                <>
-                  <ShieldCheck size={16} />
-                  <span>Tap again to confirm ${amount}</span>
-                </>
-              )}
-              {stage === 'pending' && (
-                <>
-                  <Loader2 size={16} className="j-spin" />
-                  <span>Broadcasting…</span>
-                </>
-              )}
-              {stage === 'success' && (
-                <>
-                  <Check size={16} />
-                  <span>Receipt #8841 · Reset</span>
-                </>
-              )}
-              {stage === 'error' && (
-                <>
-                  <RotateCcw size={15} />
-                  <span>Retry transfer</span>
-                </>
-              )}
-            </>
-          );
-          if (jm.adapter) {
-            const MotionButton = jm.adapter.button;
-            const MotionSpan = jm.adapter.span;
-            const Presence = jm.adapter.AnimatePresence;
-            return (
-              <>
-                <MotionButton
-                  type="button"
-                  layout={jm.active}
-                  {...pressEvents}
-                  data-animate={jm.active ? undefined : 'off'}
-                  transition={jm.spring('snappy')}
-                  className="j-state-btn"
-                  data-state={stage}
-                  disabled={stage === 'pending'}
-                  onClick={advance}
-                >
-                  <Presence mode="popLayout" initial={false}>
-                    <MotionSpan
-                      key={stage}
-                      initial={jm.active ? { opacity: 0, y: 7, filter: 'blur(2px)' } : false}
-                      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                      exit={jm.active ? { opacity: 0, y: -7, filter: 'blur(2px)' } : undefined}
-                      transition={jm.spring('snappy')}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
-                    >
-                      {stageContent}
-                    </MotionSpan>
-                  </Presence>
-                </MotionButton>
-                <Presence initial={false}>
-                  {stage === 'confirming' && (
-                    <MotionButton
-                      key="cancel-confirm"
-                      type="button"
-                      className="j-btn"
-                      data-variant="secondary"
-                      aria-label="Cancel confirmation"
-                      onClick={reset}
-                      initial={jm.active ? { opacity: 0, scale: 0.84, width: 0 } : false}
-                      animate={{ opacity: 1, scale: 1, width: 44 }}
-                      exit={jm.active ? { opacity: 0, scale: 0.84, width: 0 } : undefined}
-                      transition={jm.spring('snappy')}
-                      style={{
-                        height: 44,
-                        borderRadius: 'var(--juice-r-control)',
-                        padding: 0,
-                        flexShrink: 0,
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <X size={16} />
-                    </MotionButton>
-                  )}
-                </Presence>
-              </>
-            );
-          }
-          return (
-            <>
-              <button
-                type="button"
-                className="j-state-btn"
-                data-state={stage}
-                disabled={stage === 'pending'}
-                onClick={advance}
-              >
-                {stageContent}
-              </button>
-              {stage === 'confirming' && (
-                <button
-                  type="button"
-                  className="j-btn"
-                  data-variant="secondary"
-                  aria-label="Cancel confirmation"
-                  onClick={reset}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 'var(--juice-r-control)',
-                    padding: 0,
-                    flexShrink: 0,
-                  }}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </>
-          );
-        })()}
-      </div>
+      <button ref={action} type="button" className="j-state-btn" data-part="action" data-state={stage}
+        aria-disabled={busy || unavailable || undefined} aria-busy={busy || undefined}
+        onClick={event => activate(event.nativeEvent)}>
+        <span className="j-action-face" data-confirm={transferFeedback('confirming', amount).label}
+          data-settled={transferFeedback('success', amount).label}>
+          <span className="j-action-label" data-part="label" key={stage}>
+            <span dir="auto">{label}</span>
+            {stage === 'idle' && !unavailable && (
+              <svg width="34" height="20" viewBox="0 0 34 20" fill="none" stroke="currentColor"
+                strokeWidth="2.15" strokeLinecap="round" aria-hidden="true">
+                <path d="M1 10h30M23 2l8 8-8 8" />
+              </svg>
+            )}
+            {stage === 'confirming' && !unavailable && <ShieldCheck size={20} aria-hidden="true" />}
+            {busy && <Loader2 size={20} className="j-spin" aria-hidden="true" />}
+            {stage === 'success' && <Check size={20} aria-hidden="true" />}
+            {stage === 'error' && !unavailable && <RotateCcw size={20} aria-hidden="true" />}
+          </span>
+        </span>
+      </button>
+      {stage === 'confirming' && (
+        <button ref={cancelRef} type="button" className="j-state-cancel j-chip" data-part="cancel"
+          aria-label="Cancel confirmation" onClick={actions.reset}><span>Cancel</span></button>
+      )}
     </div>
   );
 }
@@ -783,7 +694,7 @@ export function StateButton({
 const ACCENT_SWATCHES = [
   { id: 'cobalt', color: '#2249df', label: 'Cobalt' },
   { id: 'emerald', color: '#15803d', label: 'Emerald' },
-  { id: 'ember', color: '#d94314', label: 'Ember' },
+  { id: 'ember', color: '#d23f12', label: 'Ember' },
   { id: 'violet', color: '#7c3aed', label: 'Violet' },
 ] as const;
 
@@ -913,7 +824,7 @@ export function ScrubPanel({
             <i />
             <i />
           </span>
-          <span className="j-scrub-value">{tension}%</span>
+          <span className="j-scrub-value"><RollingNumber value={tension} suffix="%" motion="step" /></span>
         </div>
 
         {/* Row 2: Corner Radius Scrub Slider */}
@@ -936,7 +847,7 @@ export function ScrubPanel({
             <i />
             <i />
           </span>
-          <span className="j-scrub-value">{radiusVal}px</span>
+          <span className="j-scrub-value"><RollingNumber value={radiusVal} suffix="px" motion="step" /></span>
         </div>
 
         {/* Row 3: Accent Swatch Selector */}
@@ -978,6 +889,7 @@ export function ScrubPanel({
 export function SlideConfirm({
   id = 'slide-confirm',
   label = 'Slide to deploy production',
+  releaseLabel = 'Release to confirm',
   confirmedLabel = 'Production deployed · v2.4.0',
   confirmed: controlledConfirmed,
   defaultConfirmed = false,
@@ -985,6 +897,7 @@ export function SlideConfirm({
 }: {
   id?: string;
   label?: string;
+  releaseLabel?: string;
   confirmedLabel?: string;
   confirmed?: boolean;
   defaultConfirmed?: boolean;
@@ -996,17 +909,23 @@ export function SlideConfirm({
     defaultValue: defaultConfirmed,
     onChange: onConfirmChange,
   });
-  const [dragProgress, setDragProgress] = useState(0);
-  const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState<{ progress: number; ready: boolean } | null>(null);
+  const dragging = preview !== null;
+  const ready = !confirmed && preview?.ready;
   const pointer = useRef<ReturnType<typeof startSlideGesture> | null>(null);
   const suppressClick = useRef(false);
-  const effectiveProgress = confirmed ? 1 : dragProgress;
+  const effectiveProgress = confirmed ? 1 : preview?.progress ?? 0;
 
   const finishDrag = () => {
+    const drag = pointer.current;
     pointer.current = null;
-    setDragging(false);
-    setDragProgress(0);
+    drag?.dispose();
+    setPreview(null);
   };
+  useEffect(() => () => pointer.current?.dispose(), []);
+  useIsomorphicLayoutEffect(() => {
+    if (confirmed && pointer.current) finishDrag();
+  }, [confirmed]);
 
   const commitConfirm = () => {
     finishDrag();
@@ -1034,6 +953,7 @@ export function SlideConfirm({
         dir="ltr"
         className="j-slide-track"
         data-confirmed={confirmed}
+        data-ready={ready || undefined}
         data-dragging={dragging || undefined}
         style={{ '--j-slide-progress': effectiveProgress } as CSSProperties}
       >
@@ -1045,6 +965,7 @@ export function SlideConfirm({
             data-dragging={dragging || undefined}
             aria-label={confirmed ? 'Reset confirmation' : label}
             onClick={(event) => {
+              if (pointer.current) return;
               if (event.detail === 0) {
                 if (confirmed) resetConfirm();
                 else commitConfirm();
@@ -1052,34 +973,30 @@ export function SlideConfirm({
               suppressClick.current = false;
             }}
             onKeyDown={(event) => {
-              if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
-              if (event.key === 'ArrowRight' && !confirmed) {
-                event.preventDefault();
-                commitConfirm();
-              } else if ((event.key === 'Escape' || event.key === 'ArrowLeft') && confirmed) {
-                event.preventDefault();
-                resetConfirm();
-              }
+              const action = slideKeyAction(event.nativeEvent, confirmed, !!pointer.current);
+              if (!action) return;
+              event.preventDefault();
+              if (action === 'confirm') commitConfirm();
+              else resetConfirm();
             }}
             onPointerDown={(event) => {
               if (!event.isPrimary || event.button !== 0 || pointer.current) return;
               suppressClick.current = false;
               if (confirmed) return;
-              const drag = startSlideGesture(event.currentTarget, event);
+              const drag = startSlideGesture(event.currentTarget, event, finishDrag);
               event.currentTarget.setPointerCapture(event.pointerId);
               pointer.current = drag;
-              setDragProgress(drag.read(event.clientX));
-              setDragging(true);
+              setPreview(drag.preview(event.clientX, event.clientY));
               playSound('lift');
             }}
             onPointerMove={(event) => {
               const drag = pointer.current;
-              if (drag?.id === event.pointerId) setDragProgress(drag.read(event.clientX));
+              if (drag?.id === event.pointerId) setPreview(drag.preview(event.clientX, event.clientY));
             }}
             onPointerUp={(event) => {
               const drag = pointer.current;
               if (drag?.id !== event.pointerId) return;
-              if (drag.committed(event.clientX)) {
+              if (drag.committed(event.clientX, event.clientY)) {
                 suppressClick.current = true;
                 commitConfirm();
               } else {
@@ -1097,9 +1014,9 @@ export function SlideConfirm({
           dir="auto"
           className="j-slide-label"
           aria-live="polite"
-          style={{ opacity: confirmed ? 1 : Math.max(0.2, 1 - dragProgress * 1.15) }}
+          style={{ opacity: confirmed || ready ? 1 : Math.max(0.2, 1 - effectiveProgress * 1.15) }}
         >
-          {confirmed ? confirmedLabel : label}
+          {confirmed ? confirmedLabel : ready ? releaseLabel : label}
         </div>
       </div>
     </div>
@@ -1281,20 +1198,20 @@ export function MorphCard({
             <span>Monthly limit</span>
             <div className="j-morph-options" role="group" aria-label="Monthly limit">
               {[1000, 2500, 5000].map(preset => (
-                <button key={preset} type="button" className="j-chip" aria-pressed={limit === preset}
+                <Button key={preset} size="sm" variant="secondary" pressed={limit === preset}
                   onClick={() => selectLimit(preset)}>
                   ${preset.toLocaleString('en-US')}
-                </button>
+                </Button>
               ))}
             </div>
-            <button type="button" className="j-chip" onClick={() => {
+            <Button leftIcon={<Check size={14} />} onClick={() => {
               trigger.current?.focus({ preventScroll: true });
               playSound('paid');
               setSavedLimit(limit);
               setOpened(false);
             }}>
-              <Check size={14} aria-hidden="true" />Apply cap
-            </button>
+              Apply cap
+            </Button>
           </div>
         </div>
       </div>
@@ -1337,29 +1254,38 @@ export function MetricRibbon({
   const maxVal = Math.max(...DEFAULT_SERIES.map((d) => d.value));
 
   const selectMonth = (m: string) => {
-    if (m !== month) {
+    if (!DEFAULT_SERIES.some(item => item.key === m)) return false;
+    if (m !== current.key) {
       playSound('tick');
       setMonth(m);
     }
   };
 
-  useJuiceAgentNode(id, 'MetricRibbon', { month, value: current.value }, { selectMonth });
+  useJuiceAgentNode(id, 'MetricRibbon', { month: current.key, value: current.value }, { selectMonth });
 
   return (
-    <div id={id} className="j-slab j-metric-card">
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-soft)', marginBottom: 4 }}>
-            Net Recurring Volume · {current.key}
-          </div>
-          <div style={{ font: 'var(--juice-type-value)', letterSpacing: '-0.03em' }}>
-            <RollingNumber value={current.value} prefix="$" />
-          </div>
-        </div>
+    <div id={id} className="j-slab j-task-card j-metric-card">
+      <div className="j-kit-heading">
+        <strong>Recurring volume</strong>
         <Badge tone="ok">{current.delta}</Badge>
       </div>
-
-      <div className="j-metric-bars" role="tablist" aria-label="Monthly volume" {...pressEvents}>
+      <div className="j-metric-reading" role="tabpanel" id={id + '-value'} aria-labelledby={id + '-' + current.key}>
+        <RollingNumber value={current.value} prefix="$" motion="step" />
+        <span>{current.key}</span>
+      </div>
+      <div className="j-metric-bars" role="tablist" aria-label="Monthly volume" {...pressEvents}
+        onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          const tabs = Array.from(event.currentTarget.querySelectorAll('button'));
+          const index = tabs.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          const next = rovingIndex(event.key, index, tabs.length, 'horizontal',
+            getComputedStyle(event.currentTarget).direction === 'rtl');
+          if (next === undefined) return;
+          event.preventDefault();
+          tabs[next]?.focus();
+          selectMonth(DEFAULT_SERIES[next]!.key);
+        }}>
         {DEFAULT_SERIES.map((item) => {
           const active = item.key === current.key;
           const heightPct = Math.round((item.value / maxVal) * 100);
@@ -1368,13 +1294,16 @@ export function MetricRibbon({
               key={item.key}
               type="button"
               role="tab"
+              id={id + '-' + item.key}
+              aria-controls={id + '-value'}
+              tabIndex={active ? 0 : -1}
               aria-selected={active}
-              data-active={active ? 'true' : undefined}
+              data-active={active || undefined}
               className="j-metric-bar-btn"
-              onPointerEnter={() => selectMonth(item.key)}
+              onPointerEnter={event => { if (event.pointerType !== 'touch') selectMonth(item.key); }}
               onClick={() => selectMonth(item.key)}
             >
-              <span className="j-metric-bar-fill" style={{ height: `${heightPct}%` }} />
+              <span className="j-metric-plot"><span className="j-metric-bar-fill" style={{ height: `${heightPct}%` }} /></span>
               <span className="j-metric-bar-label">{item.key}</span>
             </button>
           );
@@ -1455,9 +1384,9 @@ export function ThinkingMorph({
           <code>juice-tokens.css</code>
           <span>{step === 2 ? 'Ready to use' : 'In progress'}</span>
         </span>
-        <button type="button" className="j-chip" onClick={nextStep}>
+        <Button size="sm" variant="secondary" onClick={nextStep}>
           {step === 2 ? 'Replay' : 'Next'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -1501,6 +1430,7 @@ export function CommandPalette({
   const { playSound } = useJuice();
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState('');
+  const input = useRef<HTMLInputElement>(null);
   const [history, setHistory] = useState<CommandItem[]>([]);
   const lastExecuted = history.at(-1);
   const groups = useMemo(() => {
@@ -1523,6 +1453,11 @@ export function CommandPalette({
     },
   });
 
+  function search(value: string) {
+    setQuery(value);
+    setActiveId('');
+    if (list.current) list.current.scrollTop = 0;
+  }
   const execute = (commandId?: string) => {
     const command = items.find(item => item.id === commandId);
     if (!command) return;
@@ -1536,18 +1471,24 @@ export function CommandPalette({
     setHistory(previous => previous.slice(0, -1));
   };
   useJuiceAgentNode(id, 'CommandPalette', { query, activeId: currentActive, lastExecuted: lastExecuted?.id ?? null }, {
-    search: (q: string) => setQuery(String(q)), execute: (commandId?: string) => execute(commandId ?? currentActive), undo,
+    search: (q: string) => search(String(q)), execute: (commandId?: string) => execute(commandId ?? currentActive), undo,
   });
   return (
     <div id={id} className="j-slab j-cmd">
       <div className="j-cmd-input-row">
         <Search size={14} aria-hidden="true" />
-        <input type="text" aria-label="Filter commands" role="combobox" aria-expanded="true"
+        <input ref={input} type="text" aria-label="Filter commands" role="combobox" aria-expanded="true"
           aria-controls={id + '-list'} aria-activedescendant={currentActive ? id + '-' + currentActive : undefined}
           className="j-cmd-input" placeholder="Search commands…" value={query}
-          onChange={event => setQuery(event.target.value)}
+          onChange={event => search(event.target.value)}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return;
+            if (event.key === 'Escape' && query) {
+              event.preventDefault();
+              event.stopPropagation();
+              search('');
+              return;
+            }
             onKeyDown(event);
             if (event.key === 'Enter' && currentActive) {
               event.preventDefault();
@@ -1555,6 +1496,8 @@ export function CommandPalette({
             }
           }}
         />
+        {query && <Button variant="ghost" size="sm" aria-label="Clear search"
+          onClick={() => { search(''); input.current?.focus(); }}>Clear</Button>}
       </div>
       <div className="j-cmd-results"><div ref={list} id={id + '-list'} className="j-cmd-list" role="listbox" aria-label="Commands">
         {Array.from(groups, ([group, commands]) => (
@@ -1583,10 +1526,10 @@ export function CommandPalette({
         {lastExecuted ? (
           <>
             <span role="status" style={{ color: 'var(--fill-on)' }}>Ran: {lastExecuted.label}</span>
-            <button type="button" className="j-chip" onClick={undo}>Undo</button>
+            <Button variant="ghost" size="sm" onClick={() => { undo(); input.current?.focus(); }}>Undo</Button>
           </>
         ) : (
-          <span style={{ color: 'var(--juice-mute)' }}>Use ↑↓ and Enter to run</span>
+          <span className="j-cmd-help"><Kbd>↑</Kbd><Kbd>↓</Kbd> Move <Kbd>Enter</Kbd> Run</span>
         )}
       </div>
     </div>
@@ -1646,64 +1589,20 @@ export function SplitCompare({
         {/* The value is a percentage of the image. Restrict only pointer travel. */}
         <span aria-hidden="true" ref={el => { scrub.trackRef.current = el; }}
           style={{ position: 'absolute', inset: `0 ${100 - max}% 0 ${min}%`, pointerEvents: 'none' }} />
-        {/* Right / Base Layer: Juice Concentric Craft */}
-        <div
-          className="j-split-pane"
-          style={{
-            background: 'var(--fill-slab)',
-            color: 'var(--fill-on)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Badge tone="neutral">Legacy Wireframe</Badge>
-            <Badge tone="ok">Juice Concentric</Badge>
+        {/* Keep the data and its coordinates identical across the seam. */}
+        {(['after', 'before'] as const).map(side => (
+          <div key={side} className="j-split-pane" data-side={side} aria-hidden="true"
+            style={side === 'before' ? { clipPath: `inset(0 ${100 - split}% 0 0)` } : undefined}>
+            <div><span>Uptime</span><strong>99.4%</strong></div>
+            <svg width="100%" height="94" viewBox="0 0 320 94" preserveAspectRatio="none">
+              <path d="M0 16H320M0 45H320M0 74H320" fill="none" stroke="var(--juice-w12)" strokeDasharray="3 4" />
+              <path d="M0 65 Q20 66 34 50 T72 46 T112 31 T156 47 T202 39 T240 26 T274 25 T320 6 V94 H0Z" fill="currentColor" opacity=".13" />
+              <path d="M0 65 Q20 66 34 50 T72 46 T112 31 T156 47 T202 39 T240 26 T274 25 T320 6"
+                fill="none" stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span>{side === 'before' ? 'Wireframe' : 'Juice UI'}</span>
           </div>
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: 'var(--juice-w6)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <span style={{ font: 'var(--juice-type-label)' }}>Tonal card</span>
-            <span style={{ font: 'var(--juice-type-heading)', fontVariantNumeric: 'tabular-nums' }}>99.4%</span>
-          </div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)', textAlign: 'right' }}>
-            Tonal fill
-          </div>
-        </div>
-
-        {/* Left Clipped Layer: Legacy Dashed Wireframe */}
-        <div
-          className="j-split-pane"
-          style={{
-            clipPath: `inset(0 ${100 - split}% 0 0)`,
-            background: 'var(--juice-w12)',
-            color: 'var(--fill-on)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Badge tone="neutral">Legacy Wireframe</Badge>
-          </div>
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 4,
-              border: '1.5px dashed var(--juice-faint)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <span style={{ font: 'var(--juice-type-label)' }}>Bordered card</span>
-            <span style={{ font: 'var(--juice-type-heading)', fontVariantNumeric: 'tabular-nums' }}>99.4%</span>
-          </div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>Dashed border</div>
-        </div>
-
+        ))}
         <div className="j-split-divider" style={{ left: `${split}%` }} />
         <div className="j-split-knob" style={{ left: `${split}%` }}>
           <MoveHorizontal size={14} />

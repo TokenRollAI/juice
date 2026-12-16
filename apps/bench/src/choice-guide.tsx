@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { Callout, SegmentedControl } from '@tokenroll/juice';
+import { Callout, Link, SegmentedControl } from '@tokenroll/juice';
 import { findComponentEntry } from './component-meta.ts';
 import { patterns } from './pattern-data.ts';
 
@@ -127,16 +127,16 @@ export function ChoiceGuide() {
             <p className="site-doc-p">{task.text}</p>
             <div className="product-examples">
               {task.examples.map(example).map(({ title, href }) => (
-                <a className="product-link" key={href} href={href}>
+                <Link variant="quiet" className="product-link" key={href} href={href}>
                   {title}
                   <ArrowUpRight size={14} aria-hidden="true" />
-                </a>
+                </Link>
               ))}
             </div>
             {task.reference && (
-              <a className="product-reference" href={task.reference[1]} target="_blank" rel="noreferrer">
+              <Link className="product-reference" href={task.reference[1]} target="_blank" rel="noreferrer">
                 {task.reference[0]}
-              </a>
+              </Link>
             )}
           </section>
         ))}
@@ -148,16 +148,16 @@ export function ChoiceGuide() {
       <h2 className="site-doc-h2">Make the same task available to an agent</h2>
       <p className="site-doc-p">
         Keep the{' '}
-        <a href="https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html">
+        <Link href="https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html">
           visible label in the accessible name
-        </a>
+        </Link>
         . For example, a button that says “Archive” should be discoverable by its role and that name. Use a stable
         record ID across sorts. Keep the private draft out of the shared state.
       </p>
       <p className="site-doc-p">
-        In <a href="#/patterns/library">Content library</a>, open Agent and run the steps. After archiving two drafts
+        In <Link href="#/patterns/library">Content library</Link>, open Agent and run the steps. After archiving two drafts
         the preview shows no matches and offers Undo. The agent checks the visible IDs, the remaining count and whether
-        undo is available. See <a href="#/docs/agent-bridge-joplo">Agent Bridge</a> for the code.
+        undo is available. See <Link href="#/docs/agent-bridge-joplo">Agent Bridge</Link> for the code.
       </p>
     </>
   );

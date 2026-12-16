@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { SegmentedControl } from '@tokenroll/juice';
+import { Link, SegmentedControl } from '@tokenroll/juice';
 import { findComponentEntry } from '../component-meta.ts';
 import { Snippet } from '../code-highlight.tsx';
 import type { StudioId } from '../playground/studio-samples.tsx';
@@ -36,9 +36,9 @@ export default function StudioPanel({ id, prompt }: { id: StudioId; prompt: stri
         <Snippet label="Terminal" code={install} />
         <Snippet label={filename} code={example} />
       </div>
-      <a className="inline-link" href={'#/components/' + id + (vue ? '?framework=vue' : '')}>
+      <Link className="inline-link" href={'#/components/' + id + (vue ? '?framework=vue' : '')}>
         Open component and agent actions <ArrowUpRight size={15} />
-      </a>
+      </Link>
     </>
   );
 }

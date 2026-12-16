@@ -1,64 +1,22 @@
-.s-count button {
-  color: inherit;
-  appearance: none;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  cursor: pointer;
-  touch-action: manipulation;
-  border: 0;
-  font: inherit;
-  padding: 0;
-  letter-spacing: -0.025em;
-  font-weight: 550;
-  transition:
-    color 200ms var(--juice-out),
-    background-color 200ms var(--juice-out),
-    box-shadow 200ms var(--juice-out),
-    opacity 160ms var(--juice-out);
-}
 .s-count {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--juice-space-8);
 }
 .s-count output {
-  font-size: 41px;
-  font-weight: 590;
-  letter-spacing: -0.06em;
-  display: flex;
+  display: inline-flex;
   justify-content: center;
-  min-width: 96px;
+  min-width: 2.35em;
+  font-size: clamp(1.625rem, 10vw, 2.5rem);
+  line-height: 1.14;
+  font-weight: 635;
+  letter-spacing: -.05em;
   font-variant-numeric: tabular-nums;
 }
-.s-count button {
-  width: 44px;
-  height: 44px;
-  border-radius: 30px;
-  background: var(--juice-card, white);
-  box-shadow: var(--juice-shadow-pill, 0 1px 3px #0002);
+.s-count .j-btn[data-size="icon-lg"] {
+  border-radius: 50%;
+  corner-shape: round;
 }
-.s-count button:disabled {
-  opacity: 0.45;
-}
-.s-count button:enabled:hover {
-  background: var(--juice-raised);
-  box-shadow: var(--juice-shadow-slab);
-}
-.s-count button:enabled:is(:active:hover, [data-juice-press]) {
-  background: var(--juice-w20);
-  box-shadow: var(--juice-contact-shadow);
-  transition-duration: var(--juice-press-time);
-}
-.s-count button:focus-visible {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 3px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .s-count,
-  .s-count * {
-    transition: none;
-    animation: none;
-  }
+.s-count .j-btn:where(:not(:hover, :active, [data-juice-press])) {
+  background: var(--juice-card);
 }

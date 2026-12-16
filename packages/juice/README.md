@@ -50,7 +50,25 @@ import { Button } from '@tokenroll/juice/components/button';
 
 The default layout follows the viewport and pointer. Use `<JuiceProvider device="h5">` in an embedded web view for smaller gutters and 44px primary actions. Inspect the [live type scale](https://juice.tokenroll.ai/#/docs/theming-tokens) or read `@tokenroll/juice/tokens.json` for the design variables and aliases.
 
+## Customize the look
+
+Open **Customize** in the [visual examples](https://juice.tokenroll.ai/#/docs/visual-language). Change the accent, switch to a neutral card, or adjust the corners and angle. **Copy CSS** exports rules for a wrapper with `class="brand"` and `data-juice-scope`.
+
+For runtime colors, import `createJuiceAccent` from `@tokenroll/juice`. Apply `style={createJuiceAccent('#1857c2', mode)}` to a wrapper with `data-juice-scope` inside your provider. Use the current `'light'` or `'dark'` mode. The helper accepts opaque three- or six-digit hex colors. The brand surface keeps its exact color, with separate shades for smaller controls, text and progress. The default `--juice-slant` is `0deg`.
+
+Use `observeJuiceContact(button, listener)` on a Juice button to drive custom graphics. The listener receives `phase`, `source`, `x`, `y` and `pressure`. Call the returned function on cleanup. Keep submission in the button's action handler.
+
 ## Components and behavior
+
+Try the [basic elements](https://juice.tokenroll.ai/#/docs/elements) independently or in a simulated export.
+
+- `Link` renders a native anchor, accepts `href`, `download` and a ref, and keeps inline text selectable. Use `variant="quiet"` in navigation. Put `scrollMode="document"` on `AppShell` to keep long pages in the browser’s scroll history. Its default viewport mode scrolls the main panel.
+- **Upgrading to 0.9.** With a controlled `StateButton`, handle `pending` in `onStageChange` and supply `success` or `error` through `stage` after the request. Only uncontrolled examples simulate success.
+- `Button` keeps keyboard focus while `loading` blocks duplicate requests. Supply a boolean from the first render to reserve spinner space.
+- `Progress` accepts `value={null}` while the total is unknown. Use `status="paused"` or `status="error"` to preserve the measurement. Use `status="active"` to hold a full bar during verification. Without a status, reaching the maximum completes the bar.
+- [`Slider` and `NumberField`](https://juice.tokenroll.ai/#/components/range-number-kit) accept `label`, `min`, `max`, `step`, `name` and `disabled`. Supply `value` and `onChange` to control the current value. A `NumberField` can also use `defaultValue`.
+- In `Slider`, use `onChange` for the live preview and `onValueCommit` to save a changed value on release or a keyboard step. Escape and pointer cancellation restore the starting value without a commit. Use `unit` for a visible suffix and `getValueText` for a spoken description.
+- `RollingNumber` rolls by default. Choose `motion="step"` for frequently changing readings. Set `reserveDigits={4}` to keep space for a fourth whole digit and its grouping separator.
 
 Use the root import or choose a subpath.
 
@@ -96,6 +114,8 @@ npx @tokenroll/juice list --json
 The bundled `/components.json` and `/patterns.json` contain working examples. Pair the `react` field with `install`. You can filter `find` and `show` with `--framework react` or `--framework vue`. With that filter, `show --json` returns the selected framework’s `code` and `install`. Keep any example layout CSS and direct imports like `lucide-react` for icons.
 
 For editable React files, pair `cli` with `source.cli`, install the listed dependencies including `motion@14` and load the local `juice.css` once. The example includes this import. Both `init --source` and `init --dir` copy the shared React files. In Tailwind v4 projects, pair `shadcn` with `source.shadcn` where available. Registry components load their own CSS.
+
+If `add` or `init --source` reports `source-conflict`, compare the listed files with a fresh copy. For example, run `npx @tokenroll/juice add StateButton Slider --dir ./juice-next` for a project using those components. Merge your local edits before switching the imports and stylesheet. Preview any intended replacement with `--force --dry-run --json`.
 
 For coding assistants, see the [agent guide](https://juice.tokenroll.ai/llms.txt). Add `--agent` to `init` to create project instructions only when the app has no `AGENTS.md`.
 

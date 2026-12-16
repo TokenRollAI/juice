@@ -17,6 +17,7 @@ import NotificationBellVueSource from './studio/notification-bell.vue?raw';
 import NotificationCenterVueSource from './studio/notification-center.vue?raw';
 import ProgressButtonVueSource from './studio/progress-button.vue?raw';
 import QuickActionsVueSource from './studio/quick-actions.vue?raw';
+import RangeNumberKitVueSource from './studio/range-number-kit.vue?raw';
 import ReactionBarVueSource from './studio/reaction-bar.vue?raw';
 import ReactionButtonVueSource from './studio/reaction-button.vue?raw';
 import RollingNumberVueSource from './studio/rolling-number.vue?raw';
@@ -116,7 +117,7 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
   },
   'choice-cards': { title: 'Radio Cards', pillar: 'inputs', order: 6, aliases: ['radio', 'radio-card', 'radio-group'] },
   'checkbox-group-kit': { title: 'Checkbox Group', pillar: 'inputs', order: 7, aliases: ['checkbox', 'checkbox-group'] },
-  'range-number-kit': { title: 'Slider & Number Field', pillar: 'inputs', order: 8, aliases: ['slider', 'number-field', 'stepper-input'] },
+  'range-number-kit': { title: 'Slider & Number Field', pillar: 'inputs', order: 8, aliases: ['slider', 'number-field', 'stepper-input'], shadcn: 'slider', shadcnImports: { NumberField: 'number-field' } },
   'collapsible-range-kit': { title: 'Range Slider', pillar: 'inputs', order: 9, aliases: ['range-slider', 'dual-range', 'collapsible'] },
   'number-scrub-field-kit': { title: 'Scrub Number Field', pillar: 'inputs', order: 10, aliases: ['scrub-field'] },
   'calendar-range-picker': { title: 'Calendar & Date Range', pillar: 'inputs', order: 11, aliases: ['calendar', 'date-range-picker', 'date-picker'], keywords: ['date', 'schedule'], shadcn: 'calendar-range-picker' },
@@ -169,7 +170,7 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
   'data-grid': { title: 'Data Table', pillar: 'data', order: 1, aliases: ['table', 'data-table'] },
   'area-chart': { title: 'Area Chart', pillar: 'data', order: 2, aliases: ['chart'], shadcn: 'area-chart' },
   'metric-ribbon': { title: 'Metric Bars', pillar: 'data', order: 3, aliases: ['bar-chart'], shadcn: 'metric-ribbon' },
-  'rolling-number': { title: 'Rolling Number', pillar: 'data', order: 4, aliases: ['number-ticker', 'odometer'] },
+  'rolling-number': { title: 'Rolling Number', pillar: 'data', order: 4, aliases: ['number-ticker', 'odometer'], shadcn: 'juice-primitives' },
   'filter-bar': { title: 'Filter Bar', pillar: 'data', order: 5, aliases: ['filters'] },
   'tree-explorer': { title: 'File Tree', pillar: 'data', order: 6, aliases: ['tree', 'file-tree'] },
   'transfer-list': { title: 'Transfer List', pillar: 'data', order: 7 },
@@ -191,8 +192,8 @@ const COMPONENT_META_MAP: Record<string, RawMetaEntry> = {
   'toast-stack': { title: 'Toast Stack', pillar: 'feedback', order: 6, aliases: ['toast', 'toaster', 'sonner'], shadcn: 'toast-stack' },
   'swipe-card': { title: 'Swipe Actions', pillar: 'feedback', order: 7, aliases: ['swipe-actions','SwipeRow','侧滑'], shadcn: 'swipe-card' },
   'radial-dial': { title: 'Radial Dial', pillar: 'feedback', order: 8, aliases: ['dial', 'knob'] },
-  'alert-progress': { title: 'Alert & Progress', pillar: 'feedback', order: 9, aliases: ['alert', 'progress'] },
-  'meter-progress-kit': { title: 'Meter', pillar: 'feedback', order: 10, aliases: ['meter'] },
+  'alert-progress': { title: 'Alert & Progress', pillar: 'feedback', order: 9, aliases: ['alert', 'progress'], shadcn: 'alert', shadcnImports: { Progress: 'progress' } },
+  'meter-progress-kit': { title: 'Meter', pillar: 'feedback', order: 10, aliases: ['meter'], shadcn: 'progress' },
   'skeleton-morph': { title: 'Skeleton', pillar: 'feedback', order: 11, aliases: ['skeleton'] },
   'empty-state-card': { title: 'Empty State', pillar: 'feedback', order: 12, aliases: ['empty-state'] },
   'copy-snippet-flash': { title: 'Copy Snippet', pillar: 'feedback', order: 13, aliases: ['copy-button', 'copy-snippet', 'snippet'], keywords: ['clipboard'] },
@@ -310,6 +311,7 @@ const studioVue: Record<string, string> = {
   'notification-center': NotificationCenterVueSource,
   'progress-button': ProgressButtonVueSource,
   'quick-actions': QuickActionsVueSource,
+  'range-number-kit': RangeNumberKitVueSource,
   'reaction-bar': ReactionBarVueSource,
   'reaction-button': ReactionButtonVueSource,
   'rolling-number': RollingNumberVueSource,

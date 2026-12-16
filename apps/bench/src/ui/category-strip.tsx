@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { animate, type AnimationPlaybackControls } from 'motion/react';
-import { useJuiceMotion } from '@tokenroll/juice';
+import { IconButton, useJuiceMotion } from '@tokenroll/juice';
 
 const edge = 47;
 
@@ -116,22 +116,24 @@ export function CategoryStrip({ active, children }: { active: string; children: 
       <div className="site-category-strip" ref={ref}>
         {children}
       </div>
-      <button
+      <IconButton
         className="site-strip-step is-left"
-        type="button"
-        aria-label="Scroll categories left"
+        variant="ghost"
+        size="md"
+        label="Scroll categories left"
         onClick={(event) => page(-1, event.detail === 0)}
       >
         <ChevronLeft size={17} />
-      </button>
-      <button
+      </IconButton>
+      <IconButton
         className="site-strip-step is-right"
-        type="button"
-        aria-label="Scroll categories right"
+        variant="ghost"
+        size="md"
+        label="Scroll categories right"
         onClick={(event) => page(1, event.detail === 0)}
       >
         <ChevronRight size={17} />
-      </button>
+      </IconButton>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import {
 import { clsx } from 'clsx';
 import { useIsPresent } from 'motion/react';
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, Check, ChevronDown, Code, Copy, Grid, Italic,
+  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, Check, ChevronDown, Code, Copy, Grid, Italic, KeyRound,
   Maximize2, MousePointerClick, Pin, RefreshCw, ShieldAlert, Trash2, Underline,
 } from 'lucide-react';
 import {
@@ -25,7 +25,7 @@ import {
 } from './behaviors.tsx';
 import { inertValue } from './react-compat.ts';
 import { pressEvents } from './press.ts';
-import { startScrubGesture } from './track.ts';
+import { createRangeScale, onDragInterrupt, startScrubGesture } from './track.ts';
 import { juiceTiming } from './motion-tokens.ts';
 import { Button } from './button.tsx';
 import { Badge, Checkbox, Kbd, RollingNumber, SegmentedControl } from './components.tsx';
@@ -34,19 +34,19 @@ import { JuicePortal, useBodyScrollLock } from './components-composable.tsx';
 
 const row = { display: 'flex', alignItems: 'center', gap: 6 } as const;
 const between = { ...row, justifyContent: 'space-between' } as const;
-const card = { padding: 8, maxWidth: '100%' } as const;
-const inset = { background: 'var(--juice-w6)', borderRadius: 'var(--juice-r-inner-card)', padding: 10 } as const;
+const inset = { background: 'var(--juice-w6)', borderRadius: 'calc(var(--juice-r-inner-card) * var(--juice-corner-scale))', cornerShape: 'var(--juice-corner-shape)', padding: 10 } as const;
 const muted = { color: 'var(--juice-mute)', font: 'var(--juice-type-caption)' } as const;
 const caption = { font: 'var(--juice-type-item)', letterSpacing: 'var(--juice-tracking-item)' } as const;
 const visuallyHidden = {
   position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
 } as const;
 
-export function Separator({ orientation = 'horizontal', decorative = true, style }: {
-  orientation?: 'horizontal' | 'vertical'; decorative?: boolean; style?: CSSProperties;
+export function Separator({ orientation = 'horizontal', decorative = true, className, style }: {
+  orientation?: 'horizontal' | 'vertical'; decorative?: boolean; className?: string; style?: CSSProperties;
 }) {
   return (
     <div
+      className={className}
       role={decorative ? 'none' : 'separator'}
       aria-orientation={decorative ? undefined : orientation}
       data-orientation={orientation}
@@ -1136,12 +1136,17 @@ function RovingButton({ tabIndex, ...props }: RovingButtonProps) {
     tabIndex={roving ? -1 : tabIndex} data-roving-button={roving ? '' : undefined} />;
 }
 
-function RovingButtons({ role, label, orientation, children }: {
+function RovingButtons({ role, label, orientation, children, className }: {
+  className?: string;
   role: 'toolbar' | 'group' | 'radiogroup'; label?: string; orientation: Orientation; children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
-  const findButtons = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[data-roving-button]:not(:disabled)') ?? []);
+  // Direct Juice buttons can participate alongside ToolbarButton, without
+  // taking over any nested radio group or menu's own keyboard navigation.
+  const findButtons = () => Array.from(root.current?.querySelectorAll<HTMLButtonElement>(
+    role === 'toolbar' ? '[data-roving-button]:not(:disabled), :scope > button.j-btn:not(:disabled)' : '[data-roving-button]:not(:disabled)',
+  ) ?? []);
 
   function setTabStop(target: HTMLButtonElement | undefined) {
     if (!target) return;
@@ -1156,7 +1161,9 @@ function RovingButtons({ role, label, orientation, children }: {
     const sync = () => {
       const buttons = findButtons();
       const first = role === 'radiogroup' ? buttons.find((button) => button.getAttribute('aria-checked') === 'true') : undefined;
-      setTabStop(current.current && buttons.includes(current.current) ? current.current : first ?? buttons[0]);
+      const stop = current.current && buttons.includes(current.current) ? current.current : first ?? buttons[0];
+      if (role === 'toolbar') for (const item of buttons) if (item !== stop) item.tabIndex = -1;
+      setTabStop(stop);
     };
     sync();
     const observer = new MutationObserver(sync);
@@ -1166,10 +1173,10 @@ function RovingButtons({ role, label, orientation, children }: {
 
   return (
     <RovingButtonsContext.Provider value>
-      <div ref={root} role={role} aria-label={label} aria-orientation={role === 'toolbar' ? orientation : undefined}
+      <div ref={root} className={className} role={role} aria-label={label} aria-orientation={role === 'toolbar' ? orientation : undefined}
         style={{ ...row, gap: 3, flexDirection: orientation === 'vertical' ? 'column' : 'row' }}
         onFocus={(event) => {
-          if (event.target instanceof HTMLButtonElement && event.target.hasAttribute('data-roving-button')) setTabStop(event.target);
+          if (event.target instanceof HTMLButtonElement && findButtons().includes(event.target)) setTabStop(event.target);
         }} onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
           const buttons = findButtons();
@@ -1216,10 +1223,11 @@ export function Toggle({ pressed, defaultPressed = false, onPressedChange, disab
   );
 }
 
-export function Toolbar({ label, orientation = 'horizontal', children }: {
+export function Toolbar({ label, orientation = 'horizontal', className, children }: {
+  className?: string;
   label: string; orientation?: Orientation; children: ReactNode;
 }) {
-  return <RovingButtons role="toolbar" label={label} orientation={orientation}>{children}</RovingButtons>;
+  return <RovingButtons role="toolbar" className={className} label={label} orientation={orientation}>{children}</RovingButtons>;
 }
 
 export function ToolbarButton({ className = 'j-chip', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -1640,10 +1648,20 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-export function ScrollArea({ children, label, style, viewportRef, onScrollProgress }: {
-  children: ReactNode; label: string; style?: CSSProperties; viewportRef?: Ref<HTMLDivElement>;
+export type ScrollAreaProps = {
+  children: ReactNode;
+  label: string;
+  className?: string;
+  style?: CSSProperties;
+  viewportRef?: Ref<HTMLDivElement>;
+  /** Skip a short reading region in sequential keyboard navigation until it can scroll. */
+  tabStop?: 'always' | 'overflow';
+  /** The scrollable element, e.g. tabIndex={-1} for a list managing its own focus. */
+  viewportProps?: Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'dangerouslySetInnerHTML' | 'aria-label'>;
   onScrollProgress?: (progress: number) => void;
-}) {
+};
+
+export function ScrollArea({ children, label, className, style, viewportRef, viewportProps, tabStop = 'always', onScrollProgress }: ScrollAreaProps) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -1687,10 +1705,11 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
   };
 
   return (
-    <div className="j-scroll-area" style={style}
+    <div className={clsx('j-scroll-area', className)} style={style}
       data-overflow={metrics.verticalOnly && metrics.ratio < 1 && metrics.trackHeight > 0}>
-      <div ref={viewport} className="j-scroll-viewport" role="region" aria-label={label}
-        tabIndex={0} onScroll={measure}>
+      <div role="region" tabIndex={tabStop === 'always' || metrics.ratio < 1 || !metrics.verticalOnly ? 0 : undefined} {...viewportProps} ref={viewport}
+        className={clsx('j-scroll-viewport', viewportProps?.className)} aria-label={label}
+        onScroll={chainEvent(measure, viewportProps?.onScroll)}>
         <div ref={content} className="j-scroll-content">{children}</div>
       </div>
       <div ref={track} aria-hidden="true" className="j-scroll-track" onPointerDown={(event) => {
@@ -1715,19 +1734,7 @@ export function ScrollArea({ children, label, style, viewportRef, onScrollProgre
 type RangeValue = [number, number];
 type ThumbIndex = 0 | 1;
 
-function sliderScale(min: number, max: number, step: number, minStepsBetweenThumbs: number) {
-  const minimum = Number.isFinite(min) ? min : 0;
-  const maximum = Number.isFinite(max) && max >= minimum ? max : minimum;
-  const increment = Number.isFinite(step) && step > 0 ? step : 1;
-  const steps = Math.floor(Number(((maximum - minimum) / increment).toPrecision(15)));
-  const gap = Number.isFinite(minStepsBetweenThumbs) ? clamp(Math.ceil(minStepsBetweenThumbs), 0, steps) : 0;
-  const toIndex = (value: number) => Number.isFinite(value) ? clamp(Math.round((value - minimum) / increment), 0, steps) : 0;
-  const toValue = (index: number) => Number((minimum + index * increment).toPrecision(15));
-  const toPercent = (index: number) => steps > 0 ? index / steps * 100 : 0;
-  return { steps, gap, toIndex, toValue, toPercent };
-}
-
-function normalizeRange(value: RangeValue, scale: ReturnType<typeof sliderScale>): RangeValue {
+function normalizeRange(value: RangeValue, scale: ReturnType<typeof createRangeScale>): RangeValue {
   const a = scale.toIndex(value[0]);
   const b = scale.toIndex(value[1]);
   const low = Math.min(a, b, scale.steps - scale.gap);
@@ -1742,13 +1749,13 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
   minStepsBetweenThumbs?: number; disabled?: boolean; thumbIds?: [string, string]; thumbLabelIds?: [string, string];
   thumbLabels?: [string, string]; formatValue?: (value: number) => string; name?: string;
 }) {
-  const scale = sliderScale(min, max, step, minStepsBetweenThumbs);
+  const scale = createRangeScale(min, max, step, minStepsBetweenThumbs);
   const [rawValues, setValues] = useControllableState({ value, defaultValue: defaultValue ?? [min, max], onChange: onValueChange });
   const values = normalizeRange(rawValues, scale);
   const thumbs = useRef<[HTMLButtonElement | null, HTMLButtonElement | null]>([null, null]);
   const drag = useRef<{
     thumb: ThumbIndex; gesture: ReturnType<typeof startScrubGesture>; offset: number;
-    initial: RangeValue; current: RangeValue;
+    initial: RangeValue; current: RangeValue; track: HTMLDivElement;
   } | null>(null);
   const lastThumb = useRef<ThumbIndex>(0);
   const [held, setHeld] = useState<ThumbIndex | null>(null);
@@ -1764,7 +1771,7 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
 
   const pointerIndex = (event: PointerEvent<HTMLDivElement>, offset = 0) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return bounds.width > 0 ? Math.round(clamp((event.clientX - bounds.left - offset) / bounds.width, 0, 1) * scale.steps) : 0;
+    return bounds.width > 0 ? scale.fromFraction(clamp((event.clientX - bounds.left - offset) / bounds.width, 0, 1)) : 0;
   };
 
   function updatePointer(event: PointerEvent<HTMLDivElement>) {
@@ -1773,35 +1780,47 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
     activeDrag.current = change(activeDrag.thumb, pointerIndex(event, activeDrag.offset), activeDrag.current);
   }
 
-  function endPointer(event: PointerEvent<HTMLDivElement>, canceled: boolean) {
+  function endPointer(pointerId: number, canceled: boolean) {
     const activeDrag = drag.current;
-    if (!activeDrag || activeDrag.gesture.id !== event.pointerId) return;
+    if (!activeDrag || activeDrag.gesture.id !== pointerId) return;
     drag.current = null;
     setHeld(null);
+    if (activeDrag.track.hasPointerCapture(pointerId)) activeDrag.track.releasePointerCapture(pointerId);
     const [low, high] = activeDrag.current;
-    if (!canceled && (low !== activeDrag.initial[0] || high !== activeDrag.initial[1])) {
-      onValueCommit?.([scale.toValue(low), scale.toValue(high)]);
-    }
+    if (low === activeDrag.initial[0] && high === activeDrag.initial[1]) return;
+    if (canceled) setValues([scale.toValue(activeDrag.initial[0]), scale.toValue(activeDrag.initial[1])]);
+    else onValueCommit?.([scale.toValue(low), scale.toValue(high)]);
   }
 
+  useIsomorphicLayoutEffect(() => {
+    const active = drag.current;
+    if (!active || held === null) return;
+    const cancel = () => endPointer(active.gesture.id, true);
+    if (disabled) return cancel();
+    return onDragInterrupt(thumbs.current[held] ?? active.track, cancel);
+  }, [held, disabled, setValues, min, max, step, minStepsBetweenThumbs]);
+
   function moveThumb(event: KeyboardEvent<HTMLButtonElement>, thumb: ThumbIndex) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
     const current = values[thumb];
     const next = { ArrowLeft: current - 1, ArrowDown: current - 1, ArrowRight: current + 1, ArrowUp: current + 1,
       PageDown: current - 10, PageUp: current + 10, Home: 0, End: scale.steps }[event.key];
     if (next === undefined) return;
     event.preventDefault();
+    if (drag.current) return;
     const updated = change(thumb, next, values);
     if (updated !== values) onValueCommit?.([scale.toValue(updated[0]), scale.toValue(updated[1])]);
   }
 
   return (
     <>
-      <div className="j-slider-track" data-disabled={disabled || undefined} data-orientation="horizontal"
+      <div className="j-slider-track" data-part="track" data-held={held !== null || undefined}
+        data-disabled={disabled || undefined} data-orientation="horizontal"
         style={{ marginInline: 9, cursor: disabled ? 'default' : undefined, opacity: disabled ? 0.5 : undefined }}
         onPointerDown={(event) => {
-          if (disabled || event.button !== 0 || drag.current) return;
+          if (disabled || !event.isPrimary || event.button !== 0 || drag.current) return;
           const index = pointerIndex(event);
-          const target = event.target;
+          const target = (event.target as Element).closest('.j-range-handle');
           const lowerDistance = Math.abs(index - values[0]);
           const upperDistance = Math.abs(index - values[1]);
           let thumb = lastThumb.current;
@@ -1815,15 +1834,15 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
           const bounds = event.currentTarget.getBoundingClientRect();
           const offset = directThumb ? event.clientX - bounds.left - bounds.width * scale.toPercent(values[thumb]) / 100 : 0;
           const gesture = startScrubGesture(event);
-          drag.current = { thumb, gesture, offset, initial: values,
+          drag.current = { thumb, gesture, offset, initial: values, track: event.currentTarget,
             current: directThumb || gesture.read(event) === undefined ? values : change(thumb, index, values) };
           event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerMove={updatePointer} onPointerUp={(event) => {
           updatePointer(event);
-          endPointer(event, false);
-        }} onPointerCancel={(event) => endPointer(event, true)} onLostPointerCapture={(event) => endPointer(event, true)}>
-        <div className="j-slider-rail" aria-hidden="true">
-          <div className="j-slider-fill" style={{ left: `${scale.toPercent(values[0])}%`, right: `${100 - scale.toPercent(values[1])}%` }} />
+          endPointer(event.pointerId, disabled);
+        }} onPointerCancel={(event) => endPointer(event.pointerId, true)} onLostPointerCapture={(event) => endPointer(event.pointerId, true)}>
+        <div className="j-slider-rail" data-part="rail" aria-hidden="true">
+          <div className="j-slider-fill" data-part="fill" style={{ left: `${scale.toPercent(values[0])}%`, right: `${100 - scale.toPercent(values[1])}%` }} />
         </div>
         {([0, 1] as const).map((thumb) => {
           const numericValue = scale.toValue(values[thumb]);
@@ -1838,7 +1857,7 @@ export function DualRangeSlider({ value, defaultValue, onValueChange, onValueCom
                 width: 28, height: 36, background: 'transparent', border: 0, padding: 0, cursor: 'inherit',
                 zIndex: (held ?? lastThumb.current) === thumb ? 1 : undefined }}
               onFocus={() => { lastThumb.current = thumb; }} onKeyDown={(event) => moveThumb(event, thumb)}>
-              <jm.adapter.span aria-hidden="true" className="j-slider-thumb" initial={false}
+              <jm.adapter.span aria-hidden="true" className="j-slider-thumb" data-part="thumb" initial={false}
                 animate={{ scale: held === thumb && jm.active ? 1.08 : 1 }} transition={jm.spring('snappy')}
                 transformTemplate={(_: unknown, transform: string) => `translate(-50%, -50%) ${transform === 'none' ? '' : transform}`}
                 style={{ left: '50%', transition: 'none' }} />
@@ -1931,8 +1950,8 @@ export function ContextMenuKit({ id = 'context-menu-kit' }: KitProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}><strong style={caption}>Layer actions</strong><Badge>{zoomLevel}</Badge></div>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading"><strong>Layer actions</strong><Badge>{zoomLevel}</Badge></div>
       <div onKeyDown={(event) => {
         if (!open || event.defaultPrevented || event.altKey || event.shiftKey) return;
         const key = event.key.toLowerCase();
@@ -1949,25 +1968,22 @@ export function ContextMenuKit({ id = 'context-menu-kit' }: KitProps = {}) {
       }}>
         <ContextMenu trigger={<><MousePointerClick size={13} aria-hidden="true" /> Open layer menu</>}
           label="Layer actions" items={items} open={open} onOpenChange={setOpen}>
-          <div style={{ ...inset, minHeight: 96, display: 'grid', placeItems: 'center', overflow: 'hidden',
+          <div className="j-layer-canvas" style={{
             backgroundImage: grid ? 'linear-gradient(var(--juice-w12) 1px, transparent 1px), linear-gradient(90deg, var(--juice-w12) 1px, transparent 1px)' : undefined,
             backgroundSize: zoomLevel === '200%' ? '16px 16px' : '8px 8px' }}>
-            {deleted ? <button type="button" className="j-btn" data-size="sm" data-variant="secondary"
-              onClick={() => void triggerAction('reload')}>Restore layer</button> : (
-              <span id={layerId} style={{ position: 'relative', padding: '5px 9px', fontSize: 22, fontWeight: 600,
-                letterSpacing: '-0.045em', lineHeight: 1.2, outline: '1px solid var(--juice-faint)',
-                scale: zoomLevel === '200%' ? 2 : 1 }}>
+            {deleted ? <Button variant="secondary" onClick={() => void triggerAction('reload')}>Restore layer</Button> : (
+              <span id={layerId} className="j-layer-selection" data-zoomed={zoomLevel === '200%'}>
                 Hero layer
                 {['0%','100%'].flatMap((left) => ['0%','100%'].map((top) => (
                   <i key={left + top} aria-hidden="true" style={{ position: 'absolute', left, top, translate: '-50% -50%',
-                    width: 4, height: 4, background: 'var(--fill-slab)', outline: '1px solid var(--juice-soft)' }} />
+                    width: 5, height: 5, background: 'var(--fill-slab)', outline: '1px solid var(--juice-signal-ink)' }} />
                 )))}
               </span>
             )}
           </div>
         </ContextMenu>
       </div>
-      <span role="status" style={muted}>{notice || 'Right-click the layer for commands.'}</span>
+      <span role="status" style={muted}>{notice || 'Right-click or hold the layer for commands.'}</span>
     </div>
   );
 }
@@ -1980,7 +1996,9 @@ function downloadSampleSvg(preview: SVGSVGElement) {
   const colors = getComputedStyle(preview);
   svg.style.color = colors.color;
   svg.style.background = colors.backgroundColor;
-  svg.setAttribute('fill', colors.backgroundColor);
+  svg.setAttribute('fill', colors.fill);
+  const sun = preview.querySelector('circle');
+  if (sun) svg.querySelectorAll('circle').forEach((node) => { node.style.fill = getComputedStyle(sun).fill; });
   const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
   const link = document.createElement('a');
   link.href = url;
@@ -2071,9 +2089,9 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
   ];
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}><strong style={caption}>Workspace</strong><Badge>{profile}</Badge></div>
-      <div style={{ ...inset, padding: 5 }} onKeyDown={(event) => {
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading"><strong>Workspace</strong><Badge>{profile}</Badge></div>
+      <div className="j-window-editor" onKeyDown={(event) => {
         if (event.defaultPrevented || event.altKey) return;
         const key = event.key.toLowerCase();
         const bindings: Record<string, string> = event.metaKey || event.ctrlKey
@@ -2087,11 +2105,9 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
         runCommand(shortcut);
       }}>
         <Menubar menus={menus} value={menu} onValueChange={setMenu} label="Workspace commands" />
-        <svg ref={preview} viewBox={zoom === 1 ? '0 0 280 82' : '40 12 200 59'} width="100%" height="82" role="img"
+        <svg ref={preview} viewBox={zoom === 1 ? '0 0 280 82' : '40 12 200 59'} width="100%" height="116" role="img"
           aria-label={`${profile} workspace with ${windows} ${windows === 1 ? 'window' : 'windows'} and rulers ${rulers ? 'on' : 'off'}`}
-          fill="var(--fill-slab)" style={{ display: 'block', borderRadius: 10, marginTop: 4,
-            color: 'var(--fill-on)', background: 'var(--fill-slab)' }}>
-          <rect width="280" height="82" />
+          fill="var(--fill-slab)" style={{ display: 'block', color: 'var(--fill-on)', background: 'var(--juice-w6)' }}>
           {grid && Array.from({ length: 20 }, (_, i) => (
             <path key={i} d={`M${i * 16} 0v82 M0 ${i * 16}h280`} stroke="currentColor" opacity=".12" />
           ))}
@@ -2100,6 +2116,9 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
             <g key={i} transform={`translate(${84 + i * 8} ${17 + i * 4})`}>
               <rect width="108" height="45" rx="4" stroke="currentColor" strokeOpacity=".48" />
               <path d="M1 9H107" stroke="currentColor" strokeOpacity=".25" />
+              <path d="M5 5h8" stroke="currentColor" strokeLinecap="round" strokeDasharray="0 4" strokeWidth="2" opacity=".45" />
+              <circle cx="58" cy="22" r="7" style={{ fill: 'var(--juice-signal)' }} />
+              <path d="M45 30l10-8 6 4 5-6 9 10Z" fill="currentColor" />
               {profile === 'Review' && <rect x="84" y="10" width="23" height="34" fill="currentColor" opacity=".16" />}
               {profile === 'Timeline' && <rect x="1" y="32" width="106" height="12" fill="currentColor" opacity=".16" />}
               {profile === 'Studio' && <rect x="1" y="10" width="24" height="34" fill="currentColor" opacity=".08" />}
@@ -2111,7 +2130,7 @@ export function MenubarKit({ id = 'menubar-kit' }: KitProps = {}) {
         <span>{windows} {windows === 1 ? 'window' : 'windows'}</span>
         <span>Rulers {rulers ? 'on' : 'off'}</span>
       </div>
-      <span role="status" style={muted}>{notice}</span>
+      <span role="status" style={muted}>{notice || 'Shift + R toggles rulers. Shift + G toggles the grid.'}</span>
     </div>
   );
 }
@@ -2146,10 +2165,10 @@ export function NavigationMenuKit({ id = 'navigation-menu-kit' }: KitProps = {})
   useJuiceAgentNode(id, 'NavigationMenuKit', { section, selected }, { selectSection });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
+    <div id={id} className="j-slab j-task-card">
       <NavigationMenu label="Browse editor tools" value={section} onValueChange={selectSection}
         sections={navigationSections.map(({ links, ...item }) => ({ ...item, children: (
-          <div className="j-nav-links">
+          <div className="j-nav-links j-tool-links">
             {links.map((link) => (
               <a className="j-press-row" key={link.target} href={`#/components/${link.target}`} aria-current={selected === link.target ? 'location' : undefined}
                 onClick={() => { setSelected(link.target); playSound('tap'); }}>
@@ -2195,9 +2214,9 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}><strong style={caption}>Text formatting</strong>{pinned && <Badge>Pinned</Badge>}</div>
-      <div className="j-format-toolbar" style={{ ...inset, padding: 5 }}>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading"><strong>Text formatting</strong>{pinned && <Badge>Pinned</Badge>}</div>
+      <div className="j-format-toolbar j-editor-strip">
         <Toolbar label="Text formatting">
           <ToggleGroup label="Text style" type="multiple" value={styles} onValueChange={setStyles}>
             {textStyles.map(({ value, label, icon: Icon }) => (
@@ -2214,7 +2233,7 @@ export function ToggleToolbarKit({ id = 'toggle-toolbar-kit' }: KitProps = {}) {
           <Toggle pressed={pinned} onPressedChange={setPinned} aria-label="Pin preview"><Pin size={14} aria-hidden="true" /></Toggle>
         </Toolbar>
       </div>
-      <div style={{ ...inset, padding: '16px 12px', textAlign: align, fontSize: 22, lineHeight: 1.15,
+      <div className="j-format-sample" style={{ textAlign: align,
         letterSpacing: '-0.04em', fontFamily: styles.includes('code') ? 'var(--juice-font-mono)' : undefined,
         fontWeight: styles.includes('bold') ? 750 : 400,
         fontStyle: styles.includes('italic') ? 'italic' : undefined, textDecoration: styles.includes('underline') ? 'underline' : undefined }}>
@@ -2251,19 +2270,18 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
   useJuiceAgentNode(id, 'ScrollAreaKit', { progress }, { scrollToPos });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}>
-        <strong style={caption}>Event log</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Event log</strong>
         <span style={{ ...muted, fontVariantNumeric: 'tabular-nums' }} role="meter" aria-label="Scroll position"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`${progress}%`}>
-          <span aria-hidden="true">{motionEnabled ? <RollingNumber value={progress} suffix="%" /> : `${progress}%`}</span>
+          <span aria-hidden="true">{motionEnabled ? <RollingNumber value={progress} motion="step" suffix="%" /> : `${progress}%`}</span>
         </span>
       </div>
       <ScrollArea label="Workspace events" viewportRef={viewport} onScrollProgress={(value) => setProgress(Math.round(value * 100))}>
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {eventLog.map(([time, message], index) => (
-            <li key={time} style={{ ...row, minHeight: 32, padding: '4px', font: 'var(--juice-type-compact)',
-              borderBottom: index < eventLog.length - 1 ? '1px solid var(--juice-w12)' : undefined }}>
+        <ol className="j-tool-events">
+          {eventLog.map(([time, message]) => (
+            <li key={time}>
               <time style={{ ...muted, fontFamily: 'var(--juice-font-mono)', fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{time}</time>
               <span>{message}</span>
             </li>
@@ -2272,9 +2290,9 @@ export function ScrollAreaKit({ id = 'scroll-area-kit' }: KitProps = {}) {
       </ScrollArea>
       <div role="group" aria-label="Jump to log position" style={{ ...row, gap: 3 }}>
         {scrollStops.map((stop) => (
-          <button key={stop.value} type="button" className="j-btn" data-size="sm" data-variant="ghost"
+          <Button key={stop.value} variant={progress === Math.round(stop.fraction * 100) ? 'secondary' : 'ghost'}
             aria-pressed={progress === Math.round(stop.fraction * 100)}
-            style={{ flex: 1 }} onClick={() => scrollToPos(stop.value)}>{stop.label}</button>
+            style={{ flex: 1, paddingInline: 6 }} onClick={() => scrollToPos(stop.value)}>{stop.label}</Button>
         ))}
       </div>
     </div>
@@ -2317,23 +2335,26 @@ export function AspectRatioKit({ id = 'aspect-ratio-kit' }: KitProps = {}) {
   const frameWidth = `min(100%, ${Math.round(stageH * current.ratio)}px)`;
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={between}>
-        <strong style={{ ...row, ...caption }}><Maximize2 size={13} aria-hidden="true" /> Crop frame</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong style={row}><Maximize2 size={13} aria-hidden="true" /> Crop frame</strong>
         <span style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>{size.width > 0 ? `${size.width} × ${size.height} px` : '—'}</span>
       </div>
       <SegmentedControl role="group" aria-label="Crop aspect ratio" options={ratios} value={ratio} onChange={setRatio} />
       <div style={{ height: stageH, width: '100%', display: 'grid', placeItems: 'center' }}>
         <jm.adapter.div layout={jm.active} transition={jm.spring('fluid')} style={{ width: frameWidth, maxHeight: stageH }}>
-          <AspectRatio ratio={current.ratio} style={{ ...inset, padding: 0, width: '100%' }}>
-            <div ref={preview} style={{ width: '100%', height: '100%', position: 'relative', display: 'grid', placeItems: 'center' }}>
-              <div aria-hidden="true" style={{ position: 'absolute', left: '33.333%', top: '50%', translate: '-50% -50%',
-                width: '55%', aspectRatio: '1', borderRadius: '50%',
-                background: 'repeating-conic-gradient(var(--juice-soft) 0deg 10deg, var(--fill-slab) 10deg 20deg)' }} />
+          <AspectRatio ratio={current.ratio} style={{ width: '100%' }}>
+            <div ref={preview} className="j-crop-art">
+              <svg aria-hidden="true" viewBox="0 0 400 224" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
+                <circle cx="192" cy="93" r="64" fill="var(--juice-signal)" />
+                <path d="M0 75Q49 52 144 120T400 96V224H0Z" fill="currentColor" opacity=".23" />
+                <path d="M0 187Q72 201 225 118T400 72V224H0Z" fill="currentColor" opacity=".52" />
+                <path d="M0 142Q93 99 216 174T400 159V224H0Z" fill="currentColor" />
+              </svg>
               {[1, 2].map((line) => (
                 <div key={line} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-                  <i style={{ position: 'absolute', top: 0, bottom: 0, left: `${line * 100 / 3}%`, width: 1, background: 'var(--juice-w20)' }} />
-                  <i style={{ position: 'absolute', left: 0, right: 0, top: `${line * 100 / 3}%`, height: 1, background: 'var(--juice-w20)' }} />
+                  <i style={{ position: 'absolute', top: 0, bottom: 0, left: `${line * 100 / 3}%`, width: 1, background: 'rgb(255 255 255 / .44)' }} />
+                  <i style={{ position: 'absolute', left: 0, right: 0, top: `${line * 100 / 3}%`, height: 1, background: 'rgb(255 255 255 / .44)' }} />
                 </div>
               ))}
               <span style={{ ...muted, position: 'absolute', right: 8, bottom: 8, padding: '3px 6px',
@@ -2366,13 +2387,13 @@ export function AlertDialogKit({ id = 'alert-dialog-kit' }: KitProps = {}) {
   useJuiceAgentNode(id, 'AlertDialogKit', { open, revoked, sample }, { openAlert, cancelAlert, confirmRevoke });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={{ ...between, flexWrap: 'wrap' }}>
-        <strong style={caption}>Production API token</strong>
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-kit-heading">
+        <strong>Production API token</strong>
         <span role="status" style={{ flex: 'none' }}><Badge tone={revoked ? 'danger' : 'ok'}>{revoked ? 'Revoked' : 'Active'}</Badge></span>
       </div>
-      <div style={{ ...inset, ...between, flexWrap: 'wrap' }}>
-        <code style={{ font: 'var(--juice-type-code)', color: 'var(--juice-soft)' }}>sample_{String(sample).padStart(3, '0')}</code>
+      <div className="j-token-line" data-revoked={revoked}>
+        <code><KeyRound size={16} aria-hidden="true" />sample_{String(sample).padStart(3, '0')}</code>
         <AlertDialog open={open} onOpenChange={(next) => next ? openAlert() : cancelAlert()}
           trigger={revoked ? 'Try a new sample' : 'Revoke token'}
           title={<><ShieldAlert size={17} aria-hidden="true" style={{ color: 'var(--juice-danger)' }} /> Revoke Production API Token?</>}
@@ -2383,7 +2404,7 @@ export function AlertDialogKit({ id = 'alert-dialog-kit' }: KitProps = {}) {
   );
 }
 
-const rangeScale = sliderScale(0, 100, 5, 2);
+const rangeScale = createRangeScale(0, 100, 5, 2);
 const thresholdRules = [
   'Warn above the upper limit',
   'Flag readings below the lower limit',
@@ -2398,19 +2419,19 @@ export function CollapsibleRangeKit({ id = 'collapsible-range-kit' }: KitProps =
   const [open, setOpen] = useState(false);
   const [rules, setRules] = useState([true, false, true]);
   const setRange = (next: RangeValue) => {
-    if (!Array.isArray(next) || next.length !== 2 || !next.every(Number.isFinite)) return;
+    if (!Array.isArray(next) || next.length !== 2 || !next.every(Number.isFinite)) return false;
     const [lower, upper] = normalizeRange(next, rangeScale);
     updateRange([rangeScale.toValue(lower), rangeScale.toValue(upper)]);
   };
   useJuiceAgentNode(id, 'CollapsibleRangeKit', { range, open, rules }, { setRange, toggleCollapsible: () => setOpen((current) => !current) });
 
   return (
-    <div id={id} className="j-slab j-fnd-card" style={card}>
-      <div style={inset}>
-        <div style={between}>
-          <Label id={labelId} htmlFor={lowerId} style={caption}>Latency band</Label>
-          <output htmlFor={`${lowerId} ${upperId}`} style={{ ...muted, fontFamily: 'var(--juice-font-mono)' }}>
-            {range[0]}–{range[1]} ms
+    <div id={id} className="j-slab j-task-card">
+      <div className="j-band-scale">
+        <div className="j-kit-heading">
+          <Label id={labelId} htmlFor={lowerId}>Latency band</Label>
+          <output htmlFor={`${lowerId} ${upperId}`}>
+            <RollingNumber motion="step" value={range[0]} />–<RollingNumber motion="step" value={range[1]} /> <small>ms</small>
           </output>
         </div>
         <Label id={`${lowerId}-label`} htmlFor={lowerId} style={visuallyHidden}>Minimum latency</Label>
@@ -2430,7 +2451,7 @@ export function CollapsibleRangeKit({ id = 'collapsible-range-kit' }: KitProps =
               <div key={rule} style={row}>
                 <Checkbox id={ruleId} checked={rules[index]} onChange={(checked) => setRules((previous) =>
                   previous.map((value, i) => i === index ? checked : value))} />
-                <Label htmlFor={ruleId} style={{ cursor: 'pointer' }}>{rule}</Label>
+                <Label htmlFor={ruleId} className="j-rule-label">{rule}</Label>
               </div>
             );
           })}

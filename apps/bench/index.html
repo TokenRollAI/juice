@@ -3,36 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Juice UI — Tactile components for React and Vue</title>
+    <title>Juice UI · Tactile components for React and Vue</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="description"
-      content="Try Juice UI components and workflows for notifications, analytics and AI review. Tune the motion, then copy a working React or Vue example."
+      content="Try tactile React and Vue components from Juice UI. Tune a spring, explore a working inbox and copy the code for your own app."
     />
-    <meta name="theme-color" content="#fcfcfa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfaf6" />
     <meta property="og:title" content="Juice UI — Tactile components for React and Vue" />
     <meta
       property="og:description"
-      content="Explore interactive components and complete workflows in React and Vue. Copy the code and verify agent actions."
+      content="Tune a spring, try a component and copy its React or Vue code. Explore a working inbox built with Juice UI."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://juice.tokenroll.ai" />
-    <meta property="og:image" content="https://juice.tokenroll.ai/og.svg" />
+    <meta property="og:image" content="https://juice.tokenroll.ai/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Juice UI. UI that feels alive. A screen-printed orange and a teal leaf." />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <script>
-      try {
-        const dark = localStorage.getItem('juice-site:theme') === 'dark';
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-      } catch {}
+      let preference;
+      try { preference = localStorage.getItem('juice-site:theme'); } catch {}
+      const systemDark = matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = preference === 'dark' || (preference !== 'light' && systemDark);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      document.querySelector('[name="theme-color"]').content = dark ? '#151514' : '#fbfaf6';
     </script>
     <style>
       html {
-        background: #fcfcfa;
+        background: #fbfaf6;
       }
       html[data-theme='dark'] {
-        background: #141413;
+        background: #151514;
       }
     </style>
   </head>

@@ -36,7 +36,8 @@ export function CopyAction({ spring }: { spring: JuiceSpring }) {
   }
   return (
     <JuiceSpringButton
-      unstyled
+      variant="primary"
+      size="lg"
       className="s-copy"
       aria-label={status}
       aria-live="polite"

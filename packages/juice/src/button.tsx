@@ -1,6 +1,7 @@
 'use client';
 import {
   forwardRef,
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ReactElement,
   type ReactNode,
@@ -11,6 +12,31 @@ import { Loader2 } from 'lucide-react';
 import { chainEvent, renderSlottedElement, useJuiceMotionEnabled, type SlottableProps } from './behaviors.tsx';
 import { handleJuicePress } from './press.ts';
 import { playJuiceSound, type JuiceSoundName } from './sound.ts';
+
+export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
+  /** Use quiet when the surrounding navigation or card supplies the visual hierarchy. */
+  variant?: 'inline' | 'quiet';
+};
+
+/** Native navigation with Juice contact feedback. The text can wrap across lines. */
+export const Link = /* @__PURE__ */ forwardRef<HTMLAnchorElement, LinkProps>(function Link(
+  { variant = 'inline', className, ...props },
+  ref,
+) {
+  const animate = useJuiceMotionEnabled();
+  return (
+    <a
+      {...props}
+      ref={ref}
+      className={clsx('j-link', className)}
+      data-variant={variant}
+      data-animate={animate ? undefined : 'off'}
+      onPointerDownCapture={chainEvent(props.onPointerDownCapture, handleJuicePress)}
+      onKeyDownCapture={chainEvent(props.onKeyDownCapture, handleJuicePress)}
+      onClickCapture={chainEvent(props.onClickCapture, handleJuicePress)}
+    />
+  );
+});
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'outline' | 'danger' | 'signal' | 'link';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon' | 'icon-xs' | 'icon-sm' | 'icon-lg';
@@ -48,7 +74,9 @@ export const Button = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonProps>
 ) {
   const animate = useJuiceMotionEnabled();
   const slotted = asChild || render !== undefined;
-  const replaceIcon = Boolean(leftIcon && !size.startsWith('icon') && !className?.split(/\s+/).includes('j-icon-btn'));
+  const iconOnly = size.startsWith('icon') || className?.split(/\s+/).includes('j-icon-btn');
+  const replaceLeading = !iconOnly && Boolean(leftIcon);
+  const replaceTrailing = !iconOnly && !replaceLeading && loading !== undefined && Boolean(rightIcon);
 
   const buttonProps: ButtonHTMLAttributes<HTMLButtonElement> & Record<string, unknown> = {
     'data-pressed': pressed ?? rest['aria-pressed'],
@@ -59,7 +87,8 @@ export const Button = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonProps>
     'data-size': size,
     'data-animate': animate ? undefined : 'off',
     'data-loading': loading,
-    'data-has-leading': replaceIcon || undefined,
+    'data-has-leading': replaceLeading || undefined,
+    'data-has-trailing': replaceTrailing || undefined,
     // Unlike a permanently disabled control, pending work keeps keyboard focus.
     disabled: slotted ? undefined : disabled,
     'aria-disabled': loading || (slotted && disabled) || rest['aria-disabled'],
@@ -93,18 +122,19 @@ export const Button = /* @__PURE__ */ forwardRef<HTMLButtonElement, ButtonProps>
     />
   );
   // Reserve the widest icon in both states. The label and the hit area stay put.
+  const iconSlot = (icon: ReactNode) => (
+    <span className="j-btn-leading">
+      <span>{icon}</span>
+      {spinner}
+    </span>
+  );
   const content = (inner: ReactNode) => (
     <>
-      {!replaceIcon && spinner}
-      <span className="j-btn-content">
-        {replaceIcon ? (
-          <span className="j-btn-leading">
-            <span>{leftIcon}</span>
-            {spinner}
-          </span>
-        ) : leftIcon}
+      {!replaceLeading && !replaceTrailing && spinner}
+      <span className="j-btn-content" data-part="content">
+        {replaceLeading ? iconSlot(leftIcon) : leftIcon}
         {inner}
-        {rightIcon}
+        {replaceTrailing ? iconSlot(rightIcon) : rightIcon}
       </span>
     </>
   );

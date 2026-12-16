@@ -3,9 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { JuiceProvider } from '../src/behaviors.tsx';
 import { Accordion } from '../src/components-composable.tsx';
 import { AlertDialog, Collapsible } from '../src/components-radix-primitives.tsx';
+import { Tooltip } from '../src/components-portal-floating.tsx';
 import { Select } from '../src/components-foundation-forms.tsx';
 
 describe('Control composition', () => {
+  it.each([true, false])('keeps the trigger type when tooltip disabled is %s', (disabled) => {
+    const html = renderToStaticMarkup(
+      <form>
+        <Tooltip.Root disabled={disabled}>
+          <Tooltip.Trigger asChild><button>Help</button></Tooltip.Trigger>
+        </Tooltip.Root>
+        <Tooltip.Root disabled={disabled}>
+          <Tooltip.Trigger asChild><button type="submit">Send</button></Tooltip.Trigger>
+        </Tooltip.Root>
+      </form>,
+    );
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*>Help<\/button>/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Send<\/button>/);
+  });
+
   it('connects accordion triggers to retained panels and only exposes the open one', () => {
     const html = renderToStaticMarkup(
       <Accordion.Root defaultValue="a">

@@ -11,7 +11,8 @@
 
 .j-settings-summary {
   padding: 14px 16px 10px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: color-mix(in oklab, var(--juice-danger-tint) 70%, var(--fill-slab));
   color: var(--juice-danger-ink);
   font: var(--juice-type-compact);
@@ -167,7 +168,8 @@
 .j-settings-form .j-input-box {
   min-block-size: max(40px, var(--juice-control-height));
   padding-inline: 13px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-settings-form .j-input-el {
   padding-inline: 0;
@@ -199,7 +201,8 @@
   cursor: default;
 }
 .j-settings-form .j-settings-bar:focus-visible {
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   outline: 2px solid var(--juice-ring);
   outline-offset: 4px;
 }

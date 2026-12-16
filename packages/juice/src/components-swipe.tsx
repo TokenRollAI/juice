@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyEvent, type ReactNode } from 'react';
 import { Archive, ArrowLeft, ArrowRight, Check, RotateCcw, X } from 'lucide-react';
 import { clsx } from 'clsx';
+import { RollingNumber } from './components.tsx';
 import { Button } from './button.tsx';
 import { useControllableState, useIsomorphicLayoutEffect, useJuice, useJuiceAgentNode, resolveJuiceSpring, useJuiceMotionEnabled } from './behaviors.tsx';
 import { demoRows, attachSwipe, nextSide, updateRows, publicRows, type SwipeSide, type SwipeCommand, type SwipeTone, type Outcome, type SwipeItem, type SwipeOpen, type SwipeLabels, type SwipeConfig, type SwipeResult } from './swipe.ts';
@@ -286,7 +287,7 @@ export function SwipeCard({
         {items.length > 0 && (
           <span className="j-swipe-counter" role="status" data-done={pending === 0 || undefined}>
             {pending === 0 && <Check size={14} aria-hidden="true" />}
-            {labels.remaining?.(pending) ?? (pending ? pending + ' pending' : 'All reviewed')}
+            {labels.remaining?.(pending) ?? (pending ? <><RollingNumber value={pending} motion="step" /> pending</> : 'All reviewed')}
           </span>
         )}
       </header>

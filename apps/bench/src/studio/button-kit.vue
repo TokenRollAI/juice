@@ -37,15 +37,15 @@ useJuiceAgentNode('button-kit', 'ButtonKit', () => ({
 </script>
 
 <template>
-  <div class="j-slab j-fnd-card j-button-kit">
-    <div class="j-ai-header">
-      <span class="j-ai-title">Reading list</span>
-      <span class="j-ai-sub j-button-swap" role="status" aria-atomic="true">
+  <div class="j-slab j-task-card j-button-kit">
+    <div class="j-kit-heading">
+      <strong>Reading list</strong>
+      <span class="j-button-swap" role="status" aria-atomic="true">
         <span :aria-hidden="saved">0 articles</span>
         <span :aria-hidden="!saved">1 article</span>
       </span>
     </div>
-    <div class="j-ai-surface">
+    <div class="j-button-controls">
       <div class="j-button-preview">
         <JButton ref="target" :variant="variant" :size="size" :loading="loading" :pressed="saved" @click="presses++">
           <template #leading>

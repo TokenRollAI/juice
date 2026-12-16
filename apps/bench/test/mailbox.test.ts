@@ -15,6 +15,28 @@ const inbox = (state: Mailbox) => folderItems(state.items, 'Inbox');
 const reply: MailAction = { type: 'compose', device: 'desktop', reply: 'sicily' };
 
 describe('Juice Mail demo', () => {
+  it('leaves the site accent and theme live through other appearance edits and undo', () => {
+    const state = run(
+      { type: 'look', patch: { font: 'Mono' } },
+      { type: 'archive', id: 'sicily' },
+      { type: 'look', patch: { corners: 'Round' } },
+      { type: 'undo' },
+    );
+    expect(state.look).toEqual({ font: 'Mono', corners: 'Round' });
+  });
+
+  it('distinguishes an explicit Juice accent from inheritance across reset and undo', () => {
+    const customized = run(
+      { type: 'look', patch: { accent: 'juice', theme: 'dark' } },
+      reply,
+      { type: 'edit', id: 'draft-1', patch: { body: 'Keep my reply.' } },
+    );
+    expect(customized.look).toMatchObject({ accent: 'juice', theme: 'dark' });
+    const reset = mailbox(customized, { type: 'reset' });
+    expect(reset.look).toEqual({ font: 'Inter', corners: 'Soft' });
+    expect(mailbox(reset, { type: 'undo' })).toEqual(customized);
+  });
+
   it('shares flags and mail but lets each window keep its own search and reading position', () => {
     const state = run(
       { type: 'filter', device: 'phone', patch: { query: '  SAMPLEs ' } },

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import {
   JButton,
   JCallout,
+  JKbd,
   JPageOutline,
   JProse,
   JSegmentedControl,
@@ -170,7 +171,7 @@ const transition = computed(() =&gt;
               the guide is starred.
             </li>
             <li>
-              Focus the time range and press <kbd>←</kbd> or <kbd>→</kbd>. Check that the selected label and focus ring
+              Focus the time range and press <JKbd>←</JKbd> or <JKbd>→</JKbd>. Check that the selected label and focus ring
               remain clear without the slide.
             </li>
           </ol>

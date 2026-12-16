@@ -30,6 +30,9 @@ import { clsx } from 'clsx';
 import {
   AlertCircle,
   ArrowRight,
+  Boxes,
+  Network,
+  ShieldCheck,
   Calendar,
   Check,
   ChevronDown,
@@ -56,9 +59,10 @@ import { juiceTiming } from './motion-tokens.ts';
 import { pressEvents } from './press.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
 import { Button } from './button.tsx';
-import { JuicePortal } from './components-composable.tsx';
+import { TextField } from './components-foundation-forms.tsx';
+import { JuicePortal, RadioGroup } from './components-composable.tsx';
 import { floatingEntrance, floatingRest, useFloatingPosition } from './components-portal-floating.tsx';
-import { Badge } from './components.tsx';
+import { Badge, Checkbox, RollingNumber } from './components.tsx';
 
 // ---------------------------------------------------------------------------
 // 1. SiteHeader (Tactile Responsive Website Navbar)
@@ -131,7 +135,19 @@ export function SiteHeader({
   const [searchIndex, setSearchIndex] = useState(0);
   const [ctaDone, setCtaDone] = useState(false);
 
-  const navBtnRefs = useRef(new Map<string, HTMLButtonElement>());
+  const [navButtons] = useState(() => new Map<string, HTMLButtonElement>());
+  const { rail, pill, ready } = useSegmentedIndicator(navButtons, activeLink, 'tactile');
+  // A drawer or search choice can be outside the horizontal viewport. Only
+  // scroll the link strip, leaving focus and the surrounding page in place.
+  useIsomorphicLayoutEffect(() => {
+    const link = navButtons.get(activeLink);
+    const nav = link?.closest('nav');
+    if (!ready || !link || !nav || nav.scrollWidth <= nav.clientWidth) return;
+    const item = link.getBoundingClientRect();
+    const view = nav.getBoundingClientRect();
+    const delta = item.left < view.left ? item.left - view.left : Math.max(0, item.right - view.right);
+    if (delta) nav.scrollBy({ left: delta, behavior: jm.active ? 'smooth' : 'instant' });
+  }, [activeLink, navButtons, ready, jm.active]);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -180,20 +196,23 @@ export function SiteHeader({
         playSound('tick');
       }
       if (menuOpen) menuBtnRef.current?.focus();
-      if (searchOpen) searchChipRef.current?.focus();
+      if (searchOpen) {
+        searchChipRef.current?.focus();
+        onSearchOpen?.(false);
+      }
       setMenuOpen(false);
       setSearchOpen(false);
       setSearchQuery('');
       onNavigate?.(linkId, target);
     },
-    [activeLink, links, menuOpen, onNavigate, playSound, searchOpen, setActiveLink],
+    [activeLink, links, menuOpen, onNavigate, onSearchOpen, playSound, searchOpen, setActiveLink],
   );
 
   const { onKeyDown: onNavKeyDown } = useRovingFocus({
     items: linkIds,
     active: activeLink,
     onSelect: (nextId) => {
-      navBtnRefs.current.get(nextId)?.focus();
+      navButtons.get(nextId)?.focus();
       navigate(nextId);
     },
     orientation: 'horizontal',
@@ -202,8 +221,11 @@ export function SiteHeader({
   const toggleMenu = useCallback(() => {
     setMenuOpen(!menuOpen);
     playSound(menuOpen ? 'tap' : 'pop');
-    if (!menuOpen) setSearchOpen(false);
-  }, [menuOpen, playSound]);
+    if (!menuOpen && searchOpen) {
+      setSearchOpen(false);
+      onSearchOpen?.(false);
+    }
+  }, [menuOpen, onSearchOpen, playSound, searchOpen]);
 
   const toggleSearch = useCallback((force?: boolean) => {
     const next = force ?? !searchOpen;
@@ -239,6 +261,7 @@ export function SiteHeader({
       },
       toggleMenu,
       openMenu: () => {
+        if (searchOpen) onSearchOpen?.(false);
         setSearchOpen(false);
         setMenuOpen(true);
         playSound('pop');
@@ -279,12 +302,18 @@ export function SiteHeader({
           className="j-hdr-search-input"
           value={searchQuery}
           placeholder={searchPlaceholder}
+          role="combobox"
+          aria-expanded={searchOpen}
+          aria-controls={searchPanelId + '-results'}
+          aria-autocomplete="list"
+          aria-activedescendant={filteredLinks[searchIndex] ? searchPanelId + '-' + searchIndex : undefined}
           aria-label="Filter navigation routes"
           onChange={(e) => {
             setSearchQuery(e.target.value);
             setSearchIndex(0);
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === 'ArrowDown' && filteredLinks.length > 0) {
               e.preventDefault();
               setSearchIndex((i) => (i + 1) % filteredLinks.length);
@@ -314,7 +343,7 @@ export function SiteHeader({
           </button>
         )}
       </div>
-      <div className="j-hdr-drawer-list" role="listbox" aria-label="Matching routes">
+      <div id={searchPanelId + '-results'} className="j-hdr-drawer-list" role="listbox" aria-label="Matching routes">
         {filteredLinks.length === 0 ? (
           <div className="j-msel-empty">No matching routes for “{searchQuery}”</div>
         ) : (
@@ -326,6 +355,8 @@ export function SiteHeader({
                 key={item.id}
                 type="button"
                 role="option"
+                id={searchPanelId + '-' + idx}
+                tabIndex={-1}
                 aria-selected={isCurrent}
                 className="j-hdr-drawer-item"
                 style={{ minHeight: 40 }}
@@ -413,45 +444,41 @@ export function SiteHeader({
           onClick={() => navigate(fallbackFirst)}
         >
           <span className="j-wb-brand-mark" aria-hidden="true">
-            <Compass size={13} strokeWidth={2.2} />
+            <Compass size={16} strokeWidth={2.2} />
           </span>
           <span className="j-wb-brand-name" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{brand}</span>
           {brandTag && <span className="j-hdr-tag">{brandTag}</span>}
         </button>
 
-        <nav className="j-hdr-nav" style={{ overflowX: 'auto' }} aria-label="Primary navigation" onKeyDown={onNavKeyDown}>
-          {links.map((item) => {
-            const isActive = item.id === activeLink;
-            return (
-              <button
-                key={item.id}
-                ref={(el) => {
-                  if (el) navBtnRefs.current.set(item.id, el);
-                  else navBtnRefs.current.delete(item.id);
-                }}
-                type="button"
-                className="j-hdr-link"
-                style={{ paddingInline: 6 }}
-                aria-current={isActive ? 'page' : undefined}
-                data-active={isActive ? 'true' : undefined}
-                data-motion="true"
-                onClick={() => navigate(item.id)}
-              >
-                {isActive && (
-                  <jm.adapter.span
-                    aria-hidden="true"
-                    className="j-hdr-pill"
-                    layoutId={jm.active ? `j-hdr-pill-${navUid}` : undefined}
-                    transition={jm.spring('tactile', { bounded: true })}
-                  />
-                )}
-                <span className="j-hdr-link-text">
-                  <span>{item.label}</span>
-                  {item.badge && <span className="j-hdr-link-badge">{item.badge}</span>}
-                </span>
-              </button>
-            );
-          })}
+        <nav className="j-hdr-nav" aria-label="Primary navigation" onKeyDown={onNavKeyDown}>
+          <div className="j-hdr-track">
+            <span className="j-seg-indicator" ref={rail} aria-hidden="true" style={{ visibility: ready ? undefined : 'hidden' }}>
+              <span className="j-hdr-pill" ref={pill} />
+            </span>
+            {links.map((item) => {
+              const isActive = item.id === activeLink;
+              return (
+                <button
+                  key={item.id}
+                  ref={(el) => {
+                    if (el) navButtons.set(item.id, el);
+                    else navButtons.delete(item.id);
+                  }}
+                  type="button"
+                  className="j-hdr-link"
+                  aria-current={isActive ? 'page' : undefined}
+                  data-active={isActive ? 'true' : undefined}
+                  data-motion={ready || undefined}
+                  onClick={() => navigate(item.id)}
+                >
+                  <span className="j-hdr-link-text">
+                    <span>{item.label}</span>
+                    {item.badge && <span className="j-hdr-link-badge">{item.badge}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="j-hdr-actions">
@@ -465,13 +492,13 @@ export function SiteHeader({
             data-open={searchOpen ? 'true' : undefined}
             onClick={() => toggleSearch()}
           >
-            <Search size={12} aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
           </button>
 
           <Button
             className="j-hdr-cta"
             variant="signal"
-            size="xs"
+            size="sm"
             onClick={triggerCta}
           >
             {ctaDone ? (
@@ -494,7 +521,7 @@ export function SiteHeader({
             data-open={menuOpen ? 'true' : undefined}
             onClick={toggleMenu}
           >
-            {menuOpen ? <X size={14} aria-hidden="true" /> : <Menu size={14} aria-hidden="true" />}
+            {menuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
           </button>
         </div>
       </header>
@@ -672,10 +699,11 @@ export function SiteFooter({
 
   const resetSubscription = useCallback(() => {
     playSound('tap');
+    if (subscribedEmail) setEmail(subscribedEmail);
     moveFormFocus.current = true;
     setSubscribedEmail(null);
     setError(null);
-  }, [playSound]);
+  }, [playSound, subscribedEmail]);
 
   useJuiceAgentNode(
     id,
@@ -708,6 +736,7 @@ export function SiteFooter({
       id={id}
       className={clsx('j-slab j-wb-card', className)}
       data-width="wide"
+      data-animate={jm.active ? undefined : 'off'}
       data-full-width={fullWidth ? 'true' : undefined}
     >
       <div className="j-ftr-top">
@@ -715,7 +744,7 @@ export function SiteFooter({
           <div className="j-ftr-brand-block">
             <div className="j-ftr-brand-head">
               <span className="j-wb-brand-mark" aria-hidden="true">
-                <Compass size={13} strokeWidth={2.2} />
+                <Compass size={16} strokeWidth={2.2} />
               </span>
               <span className="j-wb-brand-name">{brand}</span>
             </div>
@@ -750,7 +779,7 @@ export function SiteFooter({
       <div className="j-ftr-newsletter">
         <div className="j-ftr-news-head">
           <span className="j-ftr-news-title">Release dispatch</span>
-          <span className="j-ftr-news-sub">Monthly notes · zero spam</span>
+          <span className="j-ftr-news-sub">Monthly release notes</span>
         </div>
 
         <jm.adapter.AnimatePresence initial={false}>
@@ -763,16 +792,7 @@ export function SiteFooter({
                   <Check size={13} aria-hidden="true" />
                   <span>Subscribed · {subscribedEmail}</span>
                 </span>
-                <button
-                  type="button"
-                  className="j-btn"
-                  data-variant="ghost"
-                  data-size="xs"
-                  ref={changeButton}
-                  onClick={resetSubscription}
-                >
-                  Change
-                </button>
+                <Button variant="ghost" size="sm" ref={changeButton} onClick={resetSubscription}>Change</Button>
               </div>
             ) : (
               <form className="j-ftr-form" onSubmit={handleFormSubmit} noValidate>
@@ -800,7 +820,7 @@ export function SiteFooter({
 
           </jm.adapter.div>
         </jm.adapter.AnimatePresence>
-        <div id={errorId} className="j-wb-inline-error" aria-live="polite" style={{ minHeight: '1lh' }}>
+        <div id={errorId} className="j-wb-inline-error" aria-live="polite">
           {error && <><AlertCircle size={12} aria-hidden="true" /><span>{error}</span></>}
         </div>
       </div>
@@ -1158,11 +1178,11 @@ export function CalendarRangePicker({
     <div id={id} {...pressEvents} data-animate={jm.active ? undefined : 'off'} className={clsx('j-slab j-wb-card j-cal', className)} data-width="compact">
       <div className="j-wb-head">
         <span className="j-wb-title">
-          <Calendar size={14} aria-hidden="true" style={{ color: 'var(--juice-signal)' }} />
+          <Calendar size={17} aria-hidden="true" />
           <span>Date range</span>
         </span>
         {dayCount > 0 ? (
-          <Badge tone="signal" size="xs">
+          <Badge tone="signal">
             <span className="j-wb-num" dir="auto">
               {dayCount} {dayCount === 1 ? 'day' : 'days'}
             </span>
@@ -1250,18 +1270,10 @@ export function CalendarRangePicker({
           <span className={!anchor ? 'j-cal-summary-empty' : undefined}>{summaryText}</span>
         </div>
         {anchor && (
-          <button
-            type="button"
-            className="j-btn"
-            data-variant="ghost"
-            data-size="xs"
-            onClick={() => {
-              clearRange();
-              activeDay.current?.focus();
-            }}
-          >
-            Clear
-          </button>
+          <Button variant="ghost" size="sm" onClick={() => {
+            clearRange();
+            activeDay.current?.focus();
+          }}>Clear</Button>
         )}
       </div>
     </div>
@@ -1295,13 +1307,13 @@ export type MultiSelectProps = {
 };
 
 const DEFAULT_MULTISELECT_OPTIONS: readonly MultiSelectOption[] = [
-  { value: 'edge-fra', label: 'Frankfurt (fra)', meta: '12 ms', tone: 'ok' },
-  { value: 'edge-iad', label: 'Virginia (iad)', meta: '18 ms', tone: 'ok' },
-  { value: 'edge-nrt', label: 'Tokyo (nrt)', meta: '34 ms', tone: 'info' },
-  { value: 'edge-sin', label: 'Singapore (sin)', meta: '41 ms', tone: 'info' },
-  { value: 'edge-sjc', label: 'San Jose (sjc)', meta: '24 ms', tone: 'neutral' },
-  { value: 'edge-lhr', label: 'London (lhr)', meta: '16 ms', tone: 'neutral' },
-  { value: 'edge-syd', label: 'Sydney (syd)', meta: '52 ms', tone: 'neutral' },
+  { value: 'edge-fra', label: 'Frankfurt (fra)', meta: '12 ms' },
+  { value: 'edge-iad', label: 'Virginia (iad)', meta: '18 ms' },
+  { value: 'edge-nrt', label: 'Tokyo (nrt)', meta: '34 ms' },
+  { value: 'edge-sin', label: 'Singapore (sin)', meta: '41 ms' },
+  { value: 'edge-sjc', label: 'San Jose (sjc)', meta: '24 ms' },
+  { value: 'edge-lhr', label: 'London (lhr)', meta: '16 ms' },
+  { value: 'edge-syd', label: 'Sydney (syd)', meta: '52 ms' },
 ];
 
 function MultiSelectList({ anchor, surface, children, label, id }: {
@@ -1497,6 +1509,8 @@ export function MultiSelect({
     else if (!open) setOpen(true);
   };
 
+  const limit = Math.min(options.length, maxSelected ?? options.length);
+  const atLimit = maxSelected !== undefined && selected.length >= maxSelected;
   const activeOption = open ? filtered[highlightedIndex] : undefined;
   const activeOptionId = activeOption ? `${uid}-opt-${activeOption.value}` : undefined;
   const TagSpan = jm.adapter.span;
@@ -1507,11 +1521,9 @@ export function MultiSelect({
         <label htmlFor={inputId} className="j-wb-title">
           {label}
         </label>
-        <Badge tone={selected.length > 0 ? 'signal' : 'neutral'} size="xs">
-          <span className="j-wb-num">
-            {selected.length} / {options.length}
-          </span>
-        </Badge>
+        <span className="j-wb-sub" id={uid + '-count'} role="status">
+          {atLimit ? 'Limit reached · ' : ''}{selected.length} / {limit} selected
+        </span>
       </div>
 
       <div
@@ -1532,7 +1544,7 @@ export function MultiSelect({
                 <TagSpan
                   key={opt.value}
                   className="j-msel-tag"
-                  data-tone={opt.tone ?? 'neutral'}
+                  data-tone={opt.tone ?? 'signal'}
                   initial={jm.active ? { opacity: 0, scale: 0.88 } : false}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.88 }}
@@ -1566,6 +1578,7 @@ export function MultiSelect({
             aria-controls={listboxId}
             aria-autocomplete="list"
             aria-activedescendant={activeOptionId}
+            aria-describedby={uid + '-count'}
             className="j-msel-input"
             value={query}
             placeholder={selected.length === 0 ? placeholder : 'Add…'}
@@ -1671,6 +1684,7 @@ export function MultiSelect({
                       role="option"
                       tabIndex={-1}
                       aria-selected={isSelected}
+                      aria-disabled={atLimit && !isSelected || undefined}
                       className="j-msel-option j-press-row"
                       data-selected={isSelected ? 'true' : undefined}
                       data-highlighted={isHighlighted ? 'true' : undefined}
@@ -1721,9 +1735,9 @@ export type StepWizardProps = {
 };
 
 const WIZARD_STEPS = [
-  { index: 0, label: 'Workspace' },
-  { index: 1, label: 'Topology' },
-  { index: 2, label: 'Confirm' },
+  { index: 0, label: 'Workspace', icon: Boxes },
+  { index: 1, label: 'Topology', icon: Network },
+  { index: 2, label: 'Confirm', icon: ShieldCheck },
 ] as const;
 
 const WIZARD_REGIONS = [
@@ -1904,15 +1918,15 @@ export function StepWizard({
   const cleanSlug = data.workspaceName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'workspace';
 
   return (
-    <div id={id} {...pressEvents} className={clsx('j-slab j-wb-card', className)} data-animate={jm.active ? undefined : 'off'}>
+    <div id={id} {...pressEvents} className={clsx('j-slab j-wb-card j-workspace-setup', className)} data-animate={jm.active ? undefined : 'off'}>
       <div className="j-wb-head">
         <span className="j-wb-title">{title}</span>
         <span className="j-wb-sub">
-          {completed ? 'Provisioned' : `Step ${step + 1} / ${WIZARD_STEPS.length}`}
+          {completed ? 'Provisioned' : <>Step <RollingNumber value={step + 1} /> / {WIZARD_STEPS.length}</>}
         </span>
       </div>
 
-      <div className="j-wiz-track" role="list" aria-label="Setup steps">
+      <div className="j-wiz-track" role="group" aria-label="Setup steps">
         <div className="j-wiz-rail" aria-hidden="true">
           <RailFill
             className="j-wiz-rail-fill"
@@ -1931,7 +1945,6 @@ export function StepWizard({
             <button
               key={item.index}
               type="button"
-              role="listitem"
               aria-current={isActive ? 'step' : undefined}
               className="j-wiz-node"
               data-state={isDone ? 'done' : isActive ? 'active' : 'pending'}
@@ -1940,7 +1953,7 @@ export function StepWizard({
             >
               <span className="j-wiz-dot" aria-hidden="true">
                 {isDone ? <jm.adapter.span initial={jm.active ? { scale: 0.7 } : false} animate={{ scale: 1 }}
-                  transition={jm.spring('snappy')} style={{ display: 'grid' }}><Check size={13} strokeWidth={2.5} /></jm.adapter.span> : item.index + 1}
+                  transition={jm.spring('snappy')} style={{ display: 'grid' }}><Check size={13} strokeWidth={2.5} /></jm.adapter.span> : <item.icon size={17} />}
               </span>
               <span className="j-wiz-node-label">{item.label}</span>
             </button>
@@ -1985,106 +1998,44 @@ export function StepWizard({
               </div>
             ) : step === 0 ? (
               <>
-                <div className="j-wiz-field">
-                  <label htmlFor={`${uid}-ws`} className="j-wiz-label">
-                    Workspace name
-                  </label>
-                  <input
-                    id={`${uid}-ws`}
-                    type="text"
-                    className="j-wiz-input"
-                    value={data.workspaceName}
-                    placeholder="northstar-ops"
-                    aria-invalid={errors.workspaceName ? true : undefined}
-                    aria-describedby={errors.workspaceName ? `${uid}-workspaceName-error` : undefined}
-                    onChange={(e) => updateField('workspaceName', e.target.value)}
-                  />
-                  {errors.workspaceName && (
-                    <div id={`${uid}-workspaceName-error`} className="j-wb-inline-error" role="alert">
-                      <AlertCircle size={12} aria-hidden="true" />
-                      <span>{errors.workspaceName}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="j-wiz-field">
-                  <label htmlFor={`${uid}-owner`} className="j-wiz-label">
-                    Owner email
-                  </label>
-                  <input
-                    id={`${uid}-owner`}
-                    type="email"
-                    className="j-wiz-input"
-                    value={data.ownerEmail}
-                    placeholder="linnea@kestrel.dev"
-                    aria-invalid={errors.ownerEmail ? true : undefined}
-                    aria-describedby={errors.ownerEmail ? `${uid}-ownerEmail-error` : undefined}
-                    onChange={(e) => updateField('ownerEmail', e.target.value)}
-                  />
-                  {errors.ownerEmail && (
-                    <div id={`${uid}-ownerEmail-error`} className="j-wb-inline-error" role="alert">
-                      <AlertCircle size={12} aria-hidden="true" />
-                      <span>{errors.ownerEmail}</span>
-                    </div>
-                  )}
-                </div>
+                <TextField id={`${uid}-ws`} type="text" label="Workspace name" value={data.workspaceName}
+                  prefix={<Boxes size={16} aria-hidden="true" />} placeholder="northstar-ops"
+                  error={errors.workspaceName} onChange={value => updateField('workspaceName', value)} />
+                <TextField id={`${uid}-owner`} type="email" label="Owner email" value={data.ownerEmail}
+                  prefix={<Mail size={16} aria-hidden="true" />} placeholder="linnea@kestrel.dev"
+                  error={errors.ownerEmail} onChange={value => updateField('ownerEmail', value)} />
               </>
             ) : step === 1 ? (
               <>
                 <div className="j-wiz-field">
                   <span className="j-wiz-label">Primary region</span>
-                  <div className="j-wiz-region-grid" role="radiogroup" aria-label="Primary region">
-                    {WIZARD_REGIONS.map((reg) => {
-                      const selected = data.region === reg.id;
-                      return (
-                        <button
-                          key={reg.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className="j-wiz-option-card"
-                          data-selected={selected ? 'true' : undefined}
-                          onClick={() => {
-                            updateField('region', reg.id);
-                            playSound('latch');
-                          }}
-                        >
-                          <span className="j-wiz-option-title">{reg.label}</span>
-                          <span className="j-wiz-option-sub">{reg.code}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <RadioGroup className="j-wiz-region-grid" aria-label="Primary region" variant="card"
+                    value={data.region} onValueChange={value => {
+                      const region = WIZARD_REGIONS.find(r => r.id === value);
+                      if (region) updateField('region', region.id);
+                    }}>
+                    {WIZARD_REGIONS.map(reg => (
+                      <RadioGroup.Item key={reg.id} value={reg.id}>
+                        <span>{reg.label}</span><span className="j-wiz-option-sub">{reg.code}</span>
+                      </RadioGroup.Item>
+                    ))}
+                  </RadioGroup>
                 </div>
-
                 <div className="j-wiz-field">
                   <span className="j-wiz-label">Environment tier</span>
-                  <div className="j-wiz-env-row" role="radiogroup" aria-label="Environment tier">
-                    {(['production', 'staging'] as const).map((env) => {
-                      const selected = data.environment === env;
-                      return (
-                        <button
-                          key={env}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          className="j-wiz-option-card"
-                          data-selected={selected ? 'true' : undefined}
-                          onClick={() => {
-                            updateField('environment', env);
-                            playSound('latch');
-                          }}
-                        >
-                          <span className="j-wiz-option-title">
-                            {env === 'production' ? 'Production' : 'Staging'}
-                          </span>
-                          <span className="j-wiz-option-sub">
-                            {env === 'production' ? '99.99% SLA · HA' : 'Preview · Auto-sleep'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <RadioGroup className="j-wiz-env-row" aria-label="Environment tier" variant="card"
+                    value={data.environment} onValueChange={value => {
+                      if (value === 'production' || value === 'staging') updateField('environment', value);
+                    }}>
+                    {(['production', 'staging'] as const).map(env => (
+                      <RadioGroup.Item key={env} value={env}>
+                        <span>{env === 'production' ? 'Production' : 'Staging'}</span>
+                        <span className="j-wiz-option-sub">
+                          {env === 'production' ? '99.99% SLA · HA' : 'Preview · Auto-sleep'}
+                        </span>
+                      </RadioGroup.Item>
+                    ))}
+                  </RadioGroup>
                 </div>
               </>
             ) : (
@@ -2106,24 +2057,10 @@ export function StepWizard({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={data.auditConfirmed}
+                <Checkbox label="Provision encrypted audit log on launch" checked={data.auditConfirmed}
                   aria-invalid={errors.auditConfirmed ? true : undefined}
-                    aria-describedby={errors.auditConfirmed ? `${uid}-auditConfirmed-error` : undefined}
-                  className="j-wiz-check-row"
-                  onClick={() => {
-                    updateField('auditConfirmed', !data.auditConfirmed);
-                    playSound('latch');
-                  }}
-                >
-                  <span className="j-msel-check" data-checked={data.auditConfirmed ? 'true' : undefined} aria-hidden="true">
-                    <Check size={11} strokeWidth={2.6} />
-                  </span>
-                  <span>Provision encrypted audit log on launch</span>
-                </button>
-
+                  aria-describedby={errors.auditConfirmed ? `${uid}-auditConfirmed-error` : undefined}
+                  onChange={checked => updateField('auditConfirmed', checked)} />
                 {errors.auditConfirmed && (
                   <div id={`${uid}-auditConfirmed-error`} className="j-wb-inline-error" role="alert">
                     <AlertCircle size={12} aria-hidden="true" />
@@ -2242,7 +2179,7 @@ const DEFAULT_CAROUSEL_SLIDES: readonly CarouselSlide[] = [
   },
 ];
 
-const WAVE_HEIGHTS = [16, 28, 42, 22, 48, 36, 52, 30, 44, 24, 34, 18] as const;
+const WAVE_HEIGHTS = [5, 10, 19, 14, 31, 43, 30, 17, 9, 24, 46, 57, 68, 49, 32, 44, 62, 41, 28, 15, 27, 38, 23, 14, 6] as const;
 const SWATCH_VARS = [
   'var(--juice-w4)',
   'var(--juice-w6)',
@@ -2420,7 +2357,7 @@ export function Carousel({
   };
 
   return (
-    <div id={id} className={clsx('j-slab j-wb-card', className)} data-animate={jm.active ? undefined : 'off'}
+    <div id={id} {...pressEvents} className={clsx('j-slab j-wb-card', className)} data-animate={jm.active ? undefined : 'off'}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(e) => setFocused(e.currentTarget.contains(e.relatedTarget))}
@@ -2435,7 +2372,7 @@ export function Carousel({
         <span className="j-wb-title">{label}</span>
         <div className="j-car-head-right">
           <span className="j-car-counter" aria-live="polite">
-            {slides.length ? currentIndex + 1 : 0} / {slides.length}
+            <RollingNumber motion="step" value={slides.length ? currentIndex + 1 : 0} /> / {slides.length}
           </span>
           <div className="j-car-arrows">
             {autoPlay && jm.active && total > 1 && <button type="button" className="j-cal-nav-btn"

@@ -24,7 +24,8 @@ import { SimpleSelect } from './components-foundation-forms.tsx';
 import { pressEvents } from './press.ts';
 import { inertValue } from './react-compat.ts';
 import { DropdownMenu } from './components-composable.tsx';
-import { Kbd } from './components.tsx';
+import { Kbd, RollingNumber, SegmentedControl } from './components.tsx';
+import { Button } from './button.tsx';
 
 type DivProps = ComponentPropsWithoutRef<'div'>;
 type ShowcaseProps = { id?: string };
@@ -59,6 +60,8 @@ export type RatingProps = ShowcaseProps & {
   max?: number;
   readOnly?: boolean;
   clearable?: boolean;
+  /** Show a decorative expression beside a five-star rating. */
+  expressive?: boolean;
   labels?: readonly string[];
   onValueChange?: (value: number | null) => void;
   ariaLabel?: string;
@@ -74,9 +77,29 @@ function StarFill({ fill }: { fill: number }) {
   );
 }
 
+// Keep the expression decorative. The radio labels and caption carry the score.
+function RatingFace({ value }: { value: number | null }) {
+  const smile = value == null ? 4 : (value - 3) * 4.5;
+  return (
+    <svg className="j-rating-face" aria-hidden="true" viewBox="0 0 64 64"
+      style={{ rotate: (value == null ? -9 : (value - 3) * 5) + 'deg' }}>
+      <g fill="var(--juice-control-active)">
+        {Array.from({ length: 12 }, (_, i) => <circle key={i} cx="32" cy="10" r="9.3" transform={`rotate(${i * 30} 32 32)`} />)}
+        <circle cx="32" cy="32" r="23" />
+      </g>
+      <g fill="none" stroke="var(--juice-on-control-active)" strokeWidth="3.3" strokeLinecap="round">
+        {value === 5
+          ? <path d="M21 29q3-6 6 0M37 29q3-6 6 0" />
+          : <path d="M24 26v4M40 26v4" />}
+        <path d={`M22 39Q32 ${39 + smile} 42 39`} />
+      </g>
+    </svg>
+  );
+}
+
 export function Rating({
   id, value, defaultValue = null, max = 5, readOnly = false, clearable = false,
-  labels, onValueChange, ariaLabel,
+  labels, onValueChange, ariaLabel, expressive = false,
 }: RatingProps) {
   const jm = useJuiceMotion();
   const [current, setCurrent] = useControllableState({ value, defaultValue, onChange: onValueChange });
@@ -117,7 +140,9 @@ export function Rating({
     </span>
   );
   return (
-    <div id={id} className="j-app-rating">
+    <div id={id} className="j-app-rating" data-expressive={expressive && count === 5 || undefined}
+      data-animate={jm.active ? undefined : 'off'}>
+      {expressive && count === 5 && <RatingFace value={preview} />}
       <div className="j-app-stars" role="radiogroup" aria-label={ariaLabel ?? 'Rating'} onPointerLeave={() => setHover(null)}>
         {options.map(n => (
           <jm.adapter.button key={n} type="button" role="radio" className="j-press-icon" data-motion-press="true"
@@ -135,9 +160,10 @@ export function Rating({
           </jm.adapter.button>
         ))}
       </div>
-      <div className="j-app-rating-word"><span>{preview ? word(preview) : 'Choose a rating'}</span>
-        {clearable && <button type="button" className="j-app-link" disabled={selected === null}
-          onClick={() => { select(null); radios.current[0]?.focus(); }}>Clear</button>}
+      <div className="j-app-rating-word">
+        <span key={preview}>{preview ? word(preview) : 'Choose a rating'}</span>
+        {clearable && <Button size="sm" variant="ghost" disabled={selected === null}
+          onClick={() => { select(null); radios.current[0]?.focus(); }}>Clear</Button>}
       </div>
     </div>
   );
@@ -145,7 +171,7 @@ export function Rating({
 
 const reviewCounts = [82, 29, 9, 5, 3];
 const reviewTotal = reviewCounts.reduce((sum, n) => sum + n, 0);
-const reviewAverage = Number((reviewCounts.reduce((sum, n, i) => sum + n * (5 - i), 0) / reviewTotal).toFixed(1));
+const reviewPoints = reviewCounts.reduce((sum, n, i) => sum + n * (5 - i), 0);
 
 export function RatingCard({ id = 'rating-card', value, defaultValue = null, onValueChange }:
   ShowcaseProps & Pick<RatingProps, 'value' | 'defaultValue' | 'onValueChange'> = {}) {
@@ -156,21 +182,35 @@ export function RatingCard({ id = 'rating-card', value, defaultValue = null, onV
     setScore(next);
     playSound(next === null ? 'tap' : 'latch');
   }
-  useJuiceAgentNode(id, 'RatingCard', { value: score, average: reviewAverage, reviews: reviewTotal }, {
+  const vote = score != null && Number.isInteger(score) && score >= 1 && score <= 5 ? score : null;
+  const total = reviewTotal + (vote === null ? 0 : 1);
+  const average = Number(((reviewPoints + (vote ?? 0)) / total).toFixed(1));
+  useJuiceAgentNode(id, 'RatingCard', { value: score, average, reviews: total }, {
     setRating: rate, clear: () => rate(null),
   });
   return (
-    <section id={id} className="j-slab j-app-card">
+    <section id={id} className="j-slab j-app-card j-reviews">
       <header className="j-app-head"><h3>Runbook reviews</h3><span>Last 30 days</span></header>
       <div className="j-app-review-sum">
-        <div><Rating readOnly value={reviewAverage} /><span className="j-app-muted">{reviewTotal} reviews</span></div>
-        <ol className="j-app-histogram" aria-label="Rating distribution">{reviewCounts.map((count, i) =>
-          <li key={i} aria-label={`${5 - i} stars, ${count} reviews`}>
-            <span>{5 - i}</span><i><b style={{ width: `${count / reviewTotal * 100}%` }} /></i><span>{count}</span>
-          </li>)}</ol>
+        <div>
+          <Rating readOnly value={average} />
+          <span className="j-app-muted"><RollingNumber value={total} motion="step" /> reviews</span>
+        </div>
+        <ol className="j-app-histogram" aria-label="Rating distribution">{reviewCounts.map((base, i) => {
+          const stars = 5 - i;
+          const mine = vote === stars;
+          const count = base + (mine ? 1 : 0);
+          return (
+            <li key={i} data-voted={mine || undefined} aria-label={`${stars} ${stars === 1 ? 'star' : 'stars'}, ${count} reviews`}>
+              <span>{stars}</span><i><b style={{ width: `${count / total * 100}%` }} /></i>
+              <RollingNumber value={count} motion="step" />
+            </li>
+          );
+        })}</ol>
       </div>
-      <div className="j-app-well"><h4>How helpful was this runbook?</h4>
-        <Rating value={score} clearable onValueChange={rate} ariaLabel="Runbook helpfulness" />
+      <div className="j-app-well">
+        <h4>How helpful was this runbook?</h4>
+        <Rating value={vote} expressive clearable onValueChange={rate} ariaLabel="Runbook helpfulness" />
       </div>
     </section>
   );
@@ -186,6 +226,10 @@ export type SortableListProps = ShowcaseProps & {
 };
 
 const lanes: readonly SortLane[] = ['Backlog', 'In Progress'];
+const queueViews = [
+  { value: 'list', label: 'List', icon: <ListOrdered size={15} aria-hidden="true" /> },
+  { value: 'board', label: 'Board', icon: <Columns2 size={15} aria-hidden="true" /> },
+] as const;
 const initialTasks: readonly PriorityTask[] = [
   { id: 'OPS-42', title: 'Pin the runner image', lane: 'Backlog' },
   { id: 'OPS-38', title: 'Trace queue retries', lane: 'In Progress' },
@@ -271,10 +315,9 @@ export function SortableList({
     if (task && mode === 'board') move(taskId, { lane: task.lane === 'Backlog' ? 'In Progress' : 'Backlog' }, focus);
   }
   function changeMode(next: SortMode) {
-    if (next !== 'board' && next !== 'list') return;
-    if (next !== mode) captureLayout();
+    captureLayout();
     setPicked(null); setDrag(null); pointer.current = null;
-    setMode(next); playSound('latch');
+    setMode(next);
   }
 
   function keyMove(event: KeyboardEvent<HTMLButtonElement>, task: PriorityTask) {
@@ -337,17 +380,20 @@ export function SortableList({
   }
 
   useJuiceAgentNode(id, 'SortableList', { mode, tasks, picked }, {
-    setMode: changeMode, moveUp: key => step(key, -1), moveDown: key => step(key, 1), moveLane: key => changeLane(key),
+    setMode: next => {
+      if (next !== mode && (next === 'board' || next === 'list')) {
+        changeMode(next);
+        playSound('latch');
+      }
+    },
+    moveUp: key => step(key, -1), moveDown: key => step(key, 1), moveLane: key => changeLane(key),
   });
   return (
-    <section id={id} ref={root} className="j-slab j-app-card" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onPointerMove={pointerMove}
+    <section id={id} ref={root} className="j-slab j-app-card j-app-queue" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onPointerMove={pointerMove}
       onPointerUp={e => finishPointer(e, false)} onPointerCancel={e => finishPointer(e, true)}
       onLostPointerCapture={e => finishPointer(e, true)}>
       <header className="j-app-head"><h3>Priority queue</h3>
-        <ButtonGroup aria-label="Queue layout">{(['list', 'board'] as const).map(m => (
-          <PressButton key={m} type="button" aria-pressed={mode === m} onClick={() => changeMode(m)}>
-            {m === 'list' ? <ListOrdered /> : <Columns2 />}{m === 'list' ? 'List' : 'Board'}
-          </PressButton>))}</ButtonGroup>
+        <SegmentedControl role="group" aria-label="Queue layout" options={queueViews} value={mode} onChange={changeMode} />
       </header>
       <span id={hintId} className="j-app-sr">Press Space to pick up or drop. Use up and down arrows to reorder, or left and right arrows to change lanes in board view.</span>
       <div><div className="j-app-lanes" ref={lanesRef} data-mode={mode}>
@@ -371,7 +417,10 @@ export function SortableList({
                       origin: row.getBoundingClientRect(), bounds: lanesRef.current.getBoundingClientRect() };
                     e.currentTarget.setPointerCapture(e.pointerId);
                   }}><GripVertical /></button>
-                <div className="j-app-task-name"><small>{String(index + 1).padStart(2, '0')} · {task.id}</small><strong>{task.title}</strong></div>
+                <div className="j-app-task-name">
+                  <strong>{task.title}</strong>
+                  <small>{task.id}{mode === 'list' && <span>{task.lane}</span>}</small>
+                </div>
                 <div className="j-app-task-actions">
                   <IconButton label={`Move ${task.title} up`} disabled={index === 0} onClick={() => step(task.id, -1, true)}><ArrowUp /></IconButton>
                   <IconButton label={`Move ${task.title} down`} disabled={index === visible.length - 1} onClick={() => step(task.id, 1, true)}><ArrowDown /></IconButton>
@@ -500,7 +549,7 @@ export function AppSidebar({
           <IconButton label={compact ? 'Expand navigation' : 'Collapse navigation'} onClick={toggle} aria-expanded={!compact}>
             <span className="j-app-rail-icon" aria-hidden="true"><PanelLeftOpen /><PanelLeftClose /></span></IconButton>
         </div>
-        <div className="j-app-route-content" key={space + current}>
+        <div className="j-app-route-content" key={space + current} aria-live="polite">
           <h3>{active.title}</h3><strong className="j-app-route-total">{String(records.length).padStart(2, '0')}</strong>
           <p>{active.field}</p>
           <ul>{records.map(item => <li key={item}><i aria-hidden="true" />{item}</li>)}</ul>
@@ -564,7 +613,7 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
   }
   function reset() { setForm(blankIntake); playSound('swipe'); }
   function shortcut(e: KeyboardEvent<HTMLElement>) {
-    if (step || e.repeat || e.altKey || e.ctrlKey || e.metaKey || !/^[1-4]$/.test(e.key)) return;
+    if (step || e.repeat || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey || !/^[1-4]$/.test(e.key)) return;
     const index = Number(e.key) - 1;
     e.preventDefault();
     chooseArea(intakeAreas[index]!);
@@ -572,8 +621,8 @@ export function Questionnaire({ id = 'questionnaire', value, defaultValue = blan
   }
 
   useJuiceAgentNode(id, 'Questionnaire', { ...form, complete }, { chooseArea, toggleCheck, setConfidence: rate, next, back, reset });
-  return <section id={id} className="j-slab j-app-card" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onKeyDown={shortcut}>
-    <header className="j-app-head"><h3>Release intake</h3><span className="j-app-mono">{Math.min(step + 1, 3)} / 3</span></header>
+  return <section id={id} className="j-slab j-app-card j-app-questionnaire" {...pressEvents} data-animate={jm.active ? undefined : 'off'} onKeyDown={shortcut}>
+    <header className="j-app-head"><h3>Release intake</h3><span className="j-app-muted">{complete ? 'Complete' : <>Step <RollingNumber value={step + 1} /> of 3</>}</span></header>
     <div className="j-app-progress" role="progressbar" aria-label="Intake progress" aria-valuemin={0}
       aria-valuenow={Math.min(step + 1, 3)} aria-valuemax={3}>
       <jm.adapter.span style={{ display: 'block', height: '100%', background: 'currentColor', transformOrigin: 'left' }}
@@ -639,6 +688,7 @@ export type InputButtonGroupKitProps = ShowcaseProps & {
   value?: EndpointPreset; defaultValue?: EndpointPreset; onValueChange?: (value: EndpointPreset) => void;
 };
 const initialPreset: EndpointPreset = { host: 'relay.studio/events', amount: '250', currency: 'USD', environment: 'Test' };
+const environments = [{ value: 'Test', label: 'Test' }, { value: 'Live', label: 'Live' }] as const;
 
 export function InputButtonGroupKit({ id = 'input-button-group', value, defaultValue = initialPreset, onValueChange }: InputButtonGroupKitProps = {}) {
   const { playSound } = useJuice();
@@ -660,6 +710,8 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
     // Keep an incomplete address editable.
   }
   const validAmount = currency === 'JPY' ? /^\d+$/.test(amount) : /^\d+(?:\.\d{1,2})?$/.test(amount);
+  const hostError = host && !validURL ? 'Enter a host and path, such as relay.studio/events.' : '';
+  const amountError = amount && !validAmount ? (currency === 'JPY' ? 'Use whole yen' : 'Use up to two decimals') : '';
   const config = { environment, url, amount, currency };
   const serialized = format === 'JSON' ? JSON.stringify(config, null, 2) :
     Object.entries(config).map(([key, val]) => `${key} = ${JSON.stringify(val)}`).join('\n');
@@ -696,36 +748,41 @@ export function InputButtonGroupKit({ id = 'input-button-group', value, defaultV
   useJuiceAgentNode(id, 'InputButtonGroupKit', { ...preset, format, copied: result?.ok ? result.target : null }, {
     setHost, setAmount, setCurrency, setEnvironment, setFormat: chooseFormat, copyUrl: () => copy('url'), copyPreset: () => copy('preset'),
   });
-  return <section id={id} className="j-slab j-app-card" data-animate={jm.active ? undefined : 'off'}>
+  return <section id={id} className="j-slab j-app-card j-app-preset" data-animate={jm.active ? undefined : 'off'}>
     <header className="j-app-head"><h3>Endpoint preset</h3>
-      <ButtonGroup aria-label="Environment">{(['Test', 'Live'] as const).map(env =>
-        <PressButton type="button" key={env} onClick={() => setEnvironment(env)} aria-pressed={environment === env}>{env}</PressButton>)}</ButtonGroup>
+      <SegmentedControl role="group" aria-label="Environment" options={environments} value={environment}
+        onChange={environment => change({ environment })} />
     </header>
     <div className="j-app-fields">
       <label htmlFor={fieldId}>Endpoint URL</label>
       <InputGroup aria-label="Endpoint URL">
         <InputGroupAddon>https://</InputGroupAddon>
         <InputGroupInput ref={hostField} id={fieldId} value={host} spellCheck={false} autoCapitalize="none" inputMode="url" placeholder="host/path"
-          onChange={e => setHost(e.target.value)} aria-invalid={!!host && !validURL} />
+          onChange={e => setHost(e.target.value)} aria-invalid={!!hostError}
+          aria-describedby={hostError ? fieldId + '-host-error' : undefined} />
         <InputGroupAddon>
           <IconButton label="Clear endpoint" disabled={!host} onClick={() => { setHost(''); hostField.current?.focus(); playSound('tap'); }}><X /></IconButton>
           <IconButton label="Copy URL" disabled={!validURL} onClick={() => copy('url')}><CopyIcon copied={result?.ok === true && result.target === 'url'} /></IconButton>
         </InputGroupAddon>
       </InputGroup>
+      {hostError && <span className="j-app-error" role="alert" id={fieldId + '-host-error'}>{hostError}</span>}
       <label htmlFor={fieldId + '-amount'}>Monthly budget</label>
       <InputGroup aria-label="Monthly budget">
         <InputGroupAddon>{currencySigns[currency]}</InputGroupAddon>
         <InputGroupInput id={fieldId + '-amount'} inputMode={currency === 'JPY' ? 'numeric' : 'decimal'} value={amount}
-          aria-invalid={!!amount && !validAmount} onChange={e => setAmount(e.target.value)} aria-describedby={fieldId + '-status'} />
+          aria-invalid={!!amountError} onChange={e => setAmount(e.target.value)}
+          aria-describedby={amountError ? fieldId + '-amount-error' : undefined} />
         <InputGroupAddon>
           <SimpleSelect size="sm" aria-label="Budget currency" value={currency}
             options={currencyOptions} onValueChange={next => change({ currency: next })} />
         </InputGroupAddon>
       </InputGroup>
+      {amountError && <span className="j-app-error" role="alert" id={fieldId + '-amount-error'}>{amountError}</span>}
     </div>
     <div className="j-app-preset-foot">
-      <span id={fieldId + '-status'} role="status">{result ? (result.ok ? (result.target === 'url' ? 'URL copied' : 'Preset copied') : 'Clipboard unavailable') :
-        host && !validURL ? 'Check the endpoint' : amount && !validAmount ? (currency === 'JPY' ? 'Use whole yen' : 'Use up to two decimals') : ''}</span>
+      <span role="status" data-failed={result && !result.ok || undefined}>
+        {result ? (result.ok ? (result.target === 'url' ? 'URL copied' : 'Preset copied') : 'Clipboard unavailable') : ''}
+      </span>
       <ButtonGroup className="j-app-split" aria-label="Export preset">
         <PressButton disabled={!validURL || !validAmount} onClick={() => copy('preset')}>
           <CopyIcon copied={result?.ok === true && result.target === 'preset'} />Copy {format}
@@ -845,7 +902,11 @@ export function AgentTrace({
       <div className="j-app-inspect-head"><h4>{active.name}</h4>
         <span className="j-app-status">{active.tone === 'warn' ? <TriangleAlert /> : active.tone === 'signal' ? <CircleDot /> : <CircleCheck />}{active.status}</span>
       </div>
-      <p className="j-app-resources">{active.tokens.toLocaleString('en-US')} tokens <span>·</span> ${active.costUSD.toFixed(4)}</p>
+      <p className="j-app-resources">
+        <span>{active.durationMs} ms</span>
+        <span>{active.tokens.toLocaleString('en-US')} tokens</span>
+        <span>${active.costUSD.toFixed(4)}</span>
+      </p>
       <div className="j-app-payloads">{(['input', 'output'] as const).map(side => <div key={side}>
         <h5>{side === 'input' ? 'Input' : 'Output'}</h5>
         <pre>{JSON.stringify(active[side], null, 2)}</pre>

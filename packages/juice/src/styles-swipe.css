@@ -53,7 +53,8 @@
   container: j-swipe-row / inline-size;
   position: relative;
   isolation: isolate;
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   transition: var(--juice-paint);
 }
@@ -73,6 +74,7 @@
   align-items: center;
   min-height: 78px;
   border-radius: inherit;
+  corner-shape: inherit;
   -webkit-tap-highlight-color: transparent;
 }
 .j-swipe-row:not([data-disabled], [data-result]) .j-swipe-stage {
@@ -99,7 +101,8 @@
   position: absolute;
   inset-block: 0;
   background: var(--juice-w12);
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   opacity: min(1, calc(2 * var(--j-swipe-amount)));
   width: calc(var(--j-swipe-width) * var(--j-swipe-amount));
 }
@@ -163,7 +166,7 @@
   height: calc(var(--j-swipe-target) + (100% - var(--j-swipe-target)) * var(--j-swipe-amount));
   min-height: var(--j-swipe-target);
   padding: 0 3px;
-  border-radius: calc(var(--juice-r-control) + 4px * var(--j-swipe-amount));
+  border-radius: calc((var(--juice-r-control) + 4px * var(--j-swipe-amount)) * var(--juice-corner-scale));
   color: color-mix(in oklab, var(--j-swipe-accent) var(--j-swipe-mix), var(--juice-soft));
   background: transparent;
   box-shadow: none;
@@ -251,7 +254,8 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background-color: var(--juice-w12);
   color: var(--juice-soft);
 }

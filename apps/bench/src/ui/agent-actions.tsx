@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Play, RotateCcw } from 'lucide-react';
-import { ensureJuiceAgentBridge, IconButton } from '@tokenroll/juice';
+import { Button, ensureJuiceAgentBridge, IconButton } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import type { BlockSpec } from '../catalog.ts';
 import { AgentState } from './agent-state.tsx';
@@ -35,8 +35,10 @@ export function AgentActions({ id, actions, reveal, reset }: {
   return (
     <section className="site-comp-section" aria-label="Agent actions">
       <div className="site-comp-section-head site-agent-heading">
-        <h2 className="site-comp-h2">Agent actions</h2>
-        <code className="site-comp-agent-tag">id="{id}"</code>
+        <div className="row" style={{ flex: 1, minWidth: 0, flexWrap: 'wrap', gap: '4px 10px' }}>
+          <h2 className="site-comp-h2">Agent actions</h2>
+          <code className="site-comp-agent-tag">id="{id}"</code>
+        </div>
         <IconButton
           label="Reset example"
           title="Reset example"
@@ -60,19 +62,22 @@ export function AgentActions({ id, actions, reveal, reset }: {
       </p>
       <div className="site-driver-chips">
         {actions.map(step => (
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             className="site-driver-btn"
             key={step.label}
             aria-disabled={!ready}
             data-sent={step.label === sent || undefined}
             onClick={() => run(step)}
+            leftIcon={
+              <JuiceSwap state={step.label === sent ? 'sent' : 'idle'}>
+                {step.label === sent ? <Check size={13} aria-hidden="true" /> : <Play size={11} aria-hidden="true" />}
+              </JuiceSwap>
+            }
           >
-            <JuiceSwap state={step.label === sent ? 'sent' : 'idle'}>
-              {step.label === sent ? <Check size={13} aria-hidden="true" /> : <Play size={11} aria-hidden="true" />}
-            </JuiceSwap>
             {step.label}
-          </button>
+          </Button>
         ))}
       </div>
       <AgentState id={id} />

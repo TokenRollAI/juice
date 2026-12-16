@@ -427,8 +427,8 @@ export default function Example() {
     name: 'RangeNumberKit',
     gesture: 'foundation',
     gestureLabel: 'Forms · Stepper & Slider',
-    caption: 'Drag a slider or type the exact value.',
-    summary: 'Number field with −/+ steppers paired with a draggable, keyboard-friendly slider.',
+    caption: 'Drag to resize memory or use the arrow keys.',
+    summary: 'Drag to adjust memory in 256 MB steps. Press Escape while dragging to return to the starting value.',
     agentActions: [
       { label: 'Instances → 16', action: 'setInstances', payload: 16 },
       { label: 'Memory → 4096 MB', action: 'setMemory', payload: 4096 },
@@ -445,8 +445,9 @@ export default function Example() {
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
+      <Slider label="Memory" description="256 MB per step" min={512} max={8192} step={256}
+        unit="MB" value={memory} onChange={setMemory} />
       <NumberField label="Max instances" min={1} max={32} value={instances} onChange={setInstances} />
-      <Slider label="Memory" min={512} max={8192} step={256} unit="MB" value={memory} onChange={setMemory} />
     </div>
   );
 }`,
@@ -586,7 +587,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Forms · File Upload',
     caption: 'Drop files and track each upload.',
-    summary: 'Drag-and-drop uploader with per-file progress, size labels and remove actions.',
+    summary: 'A local upload simulation with drag and drop, per-file progress and individual removal. Files stay on your device.',
     agentActions: [
       { label: 'Simulate Upload', action: 'simulateUpload' },
       { label: 'Clear Files', action: 'clearFiles' },
@@ -811,7 +812,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Feedback · Alert & Progress',
     caption: 'See when storage use triggers a warning.',
-    summary: 'Storage quota bar that switches its alert from OK to warning to critical as usage grows.',
+    summary: 'Adjust the usage preview to see storage by category and alerts at 80% and 95%.',
     agentActions: [
       { label: 'Normal Quota (66%)', action: 'setUsage', payload: 66 },
       { label: 'Warning Quota (84%)', action: 'setUsage', payload: 84 },
@@ -839,7 +840,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Data · Avatars',
     caption: 'Check who is online and assign a reviewer.',
-    summary: 'Overlapping avatar stack with member selection, presence status and reviewer assignment.',
+    summary: 'Choose a team member, see their availability and assign or remove a reviewer. A check marks each assignment.',
     agentActions: [
       { label: 'Select RF', action: 'selectMember', payload: 'RF' },
       { label: 'Select EK', action: 'selectMember', payload: 'EK' },
@@ -873,7 +874,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Feedback · Empty State',
     caption: 'Create the first item in an empty list.',
-    summary: 'Empty state with a single clear action that turns into a populated list row.',
+    summary: 'Create a sample webhook to preview a response, then reset the example. No request is sent.',
     agentActions: [
       { label: '+ Populate Webhook', action: 'populate' },
       { label: 'Reset to Empty', action: 'resetEmpty' },
@@ -1191,9 +1192,10 @@ export default function Example() {
     gesture: 'press',
     gestureLabel: 'Press · Multi-Step Button',
     caption: 'Review a payment and follow it to completion.',
-    summary: 'Payment button that moves through idle → confirm → pending → settled without layout shift.',
+    summary: 'Review the amount, confirm or cancel, then follow the simulated transfer. Try a failure to review it again.',
     agentActions: [
       { label: 'Step: Press()', action: 'press' },
+      { label: 'Simulate failure', action: 'setStage', payload: 'error' },
       { label: 'Force Settled', action: 'setStage', payload: 'success' },
       { label: 'Reset Idle', action: 'reset' },
     ],
@@ -1230,7 +1232,7 @@ export default function Example() {
     gesture: 'drag',
     gestureLabel: 'Drag · Slide to Confirm',
     caption: 'Slide to confirm or drag back to cancel.',
-    summary: 'Drag the handle to the end and release to confirm. Slide back to cancel, or use Enter or Space from the keyboard.',
+    summary: 'Drag the handle to the end and release to confirm. Slide back or press Escape to cancel. Enter or Space also confirms.',
     agentActions: [
       { label: 'Commit Deploy', action: 'confirm' },
       { label: 'Reset Track', action: 'reset' },
@@ -1427,7 +1429,7 @@ export default function Example() {
     gesture: 'hover',
     gestureLabel: 'Forms · One-Time Code',
     caption: 'Type or paste a six-digit code.',
-    summary: 'Six-digit verification code input with auto-advance, backspace navigation and paste support.',
+    summary: 'Enter or paste all six digits. The indicator confirms that entry is complete. Verification belongs to the host.',
     agentActions: [
       { label: 'Paste 428-910', action: 'fill', payload: '428910' },
       { label: 'Clear Slots', action: 'clear' },
@@ -1757,7 +1759,7 @@ export default function Example() {
       { label: 'Open Patterns', action: 'selectSection', payload: 'Patterns' },
       { label: 'Collapse Viewport', action: 'selectSection', payload: null },
     ],
-    reactCode: `import { NavigationMenu } from '@tokenroll/juice';
+    reactCode: `import { Link, NavigationMenu } from '@tokenroll/juice';
 
 const sections = [
   {
@@ -1765,8 +1767,8 @@ const sections = [
     label: 'Product',
     children: (
       <ul>
-        <li><a href="/deployments">Deployments</a></li>
-        <li><a href="/analytics">Analytics</a></li>
+        <li><Link href="/deployments">Deployments</Link></li>
+        <li><Link href="/analytics">Analytics</Link></li>
       </ul>
     ),
   },
@@ -1775,8 +1777,8 @@ const sections = [
     label: 'Docs',
     children: (
       <ul>
-        <li><a href="/docs/start">Getting started</a></li>
-        <li><a href="/docs/api">API reference</a></li>
+        <li><Link href="/docs/start">Getting started</Link></li>
+        <li><Link href="/docs/api">API reference</Link></li>
       </ul>
     ),
   },
@@ -1896,12 +1898,12 @@ export default function Example() {
     ],
     reactCode: `'use client';
 
-import { AlertDialog } from '@tokenroll/juice';
+import { AlertDialog, Button } from '@tokenroll/juice';
 
 export default function Example() {
   return (
     <AlertDialog
-      trigger={<button type="button">Revoke token</button>}
+      trigger={<Button variant="secondary">Revoke token</Button>}
       title="Revoke this API token?"
       description="Apps using this token will stop working immediately."
       actionLabel="Revoke"
@@ -2074,7 +2076,7 @@ export default function Example() {
     gesture: 'drag',
     gestureLabel: 'Forms · Scrub Number',
     caption: 'Drag a field label to tune its number.',
-    summary: 'Number field you can adjust by dragging its label (Shift ×10, Alt ×0.1).',
+    summary: 'Drag the label to preview a value, use the buttons for one step or press Escape to cancel a drag.',
     agentActions: [
       { label: 'Set 120 FPS', action: 'setFps', payload: 120 },
       { label: 'Set 60 FPS', action: 'setFps', payload: 60 },
@@ -2090,9 +2092,8 @@ export default function Example() {
 
   return (
     <ScrubNumberField.Root value={opacity} onValueChange={setOpacity} min={0} max={100} suffix="%">
-      <ScrubNumberField.ScrubArea label="Opacity">
-        <ScrubNumberField.Group label="Opacity" />
-      </ScrubNumberField.ScrubArea>
+      <ScrubNumberField.ScrubArea label="Opacity">Opacity</ScrubNumberField.ScrubArea>
+      <ScrubNumberField.Group label="Opacity" />
     </ScrubNumberField.Root>
   );
 }`,
@@ -2104,7 +2105,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Feedback · Meter & Progress',
     caption: 'Compare a usage limit with task progress.',
-    summary: 'Threshold-aware meter next to determinate and indeterminate progress bars.',
+    summary: 'A CPU dial with load thresholds and a separate progress bar for queued and measured builds.',
     agentActions: [
       { label: 'Spike Meter to 92%', action: 'setMeterLoad', payload: 92 },
       { label: 'Indeterminate Progress', action: 'setProgressVal', payload: 'indeterminate' },
@@ -2277,8 +2278,8 @@ import { useState } from 'react';
 import { SwatchGridPicker } from '@tokenroll/juice';
 
 const palettes = [
-  { id: 'porcelain', label: 'Porcelain', colors: ['#fcfcfa', '#1a1a18', '#ff5817'] as const },
-  { id: 'night', label: 'Night', colors: ['#141413', '#f5f4ef', '#ff6a2b'] as const },
+  { id: 'porcelain', label: 'Porcelain', colors: ['#fbfaf6', '#191915', '#ff792e'] as const },
+  { id: 'night', label: 'Night', colors: ['#151514', '#faf9f1', '#ff873d'] as const },
   { id: 'mint', label: 'Mint', colors: ['#effaf3', '#0f2a1a', '#2fbf5b'] as const },
 ];
 
@@ -2950,15 +2951,15 @@ export default function Example() {
     reactCode: `'use client';
 
 import { useState } from 'react';
-import { ThinkingOrb, type ThinkingOrbState } from '@tokenroll/juice';
+import { Button, ThinkingOrb, type ThinkingOrbState } from '@tokenroll/juice';
 
 export default function Example() {
   const [state, setState] = useState<ThinkingOrbState>('working');
 
   return (
-    <button type="button" onClick={() => setState(state === 'done' ? 'working' : 'done')}>
+    <Button variant="secondary" onClick={() => setState(state === 'done' ? 'working' : 'done')}>
       <ThinkingOrb state={state} size={24} /> {state === 'done' ? 'Complete' : 'Processing'}
-    </button>
+    </Button>
   );
 }`,
   },
@@ -3047,7 +3048,7 @@ export default function Example() {
     gesture: 'foundation',
     gestureLabel: 'Forms · Star Rating',
     caption: 'Preview a star rating, select it or clear it.',
-    summary: 'Star rating with hover preview, arrow keys, clear, and fractional read-only scores.',
+    summary: 'Preview a rating on hover, then vote with a click or arrow keys. Change or clear the same vote in the local distribution.',
     agentActions: [
       { label: 'Rate 5 stars', action: 'setRating', payload: 5 },
       { label: 'Rate 2 stars', action: 'setRating', payload: 2 },

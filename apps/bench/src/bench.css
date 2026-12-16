@@ -14,8 +14,7 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   Porcelain + Electric Juice — site surface tokens
-   Neutral porcelain surfaces, ink type, and one vivid accent reserved for live state.
+   Site roles inherit the Juice palette. Keep poster inks in the artwork.
    ───────────────────────────────────────────────────────────────────────── */
 
 .juice-root {
@@ -37,13 +36,10 @@ body {
   --site-subtle-hover: rgb(15 15 14 / 0.07);
   --site-hairline: rgb(15 15 14 / 0.08);
   --site-hairline-strong: rgb(15 15 14 / 0.15);
-  --site-surface-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 0 0 1px rgb(15 15 14 / 0.075), 0 1px 1px rgb(15 15 14 / 0.04);
-  --site-surface-shadow-hover:
-    0 0 0 1px rgb(15 15 14 / 0.08), 0 4px 8px -2px rgb(15 15 14 / 0.08), 0 16px 32px -8px rgb(15 15 14 / 0.14);
+  --site-surface-shadow: var(--juice-shadow-pill);
+  --site-surface-shadow-hover: var(--juice-shadow-slab);
   --site-shadow-drawer: -16px 0 40px -12px rgb(15 15 14 / 0.16);
-  --site-shadow-modal:
-    0 0 0 1px rgb(15 15 14 / 0.08), 0 8px 16px -4px rgb(15 15 14 / 0.08), 0 24px 56px -12px rgb(15 15 14 / 0.22);
+  --site-shadow-modal: var(--juice-shadow-pop);
   --site-cta-bg: #1a1a18;
   --site-cta-fg: #ffffff;
 
@@ -61,14 +57,10 @@ body {
   --site-subtle-hover: rgb(255 255 255 / 0.08);
   --site-hairline: rgb(255 255 255 / 0.08);
   --site-hairline-strong: rgb(255 255 255 / 0.16);
-  --site-surface-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.07), 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.5);
-  --site-surface-shadow-hover:
-    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 16px -4px rgb(0 0 0 / 0.55),
-    0 20px 40px -12px rgb(0 0 0 / 0.75);
+  --site-surface-shadow: var(--juice-shadow-pill);
+  --site-surface-shadow-hover: var(--juice-shadow-slab);
   --site-shadow-drawer: -20px 0 48px -12px rgb(0 0 0 / 0.65);
-  --site-shadow-modal:
-    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 0 0 1px rgb(255 255 255 / 0.1), 0 24px 56px -12px rgb(0 0 0 / 0.8);
+  --site-shadow-modal: var(--juice-shadow-pop);
   --site-cta-bg: #ffffff;
   --site-cta-fg: #1a1a18;
 
@@ -85,26 +77,29 @@ body {
    click recolors every checked switch, slider fill and highlight on the page. */
 .site-shell,
 .site-shell .juice-root.juice-root {
-  --juice-signal: var(--site-acc-light, #ff5817);
-  --juice-on-signal: var(--site-acc-on, #1a1a18);
-  --juice-signal-ink: var(--site-acc-ink-light, #ad3908);
-  --juice-signal-tint: var(--site-acc-tint-light, #ffebe1);
+  --juice-signal: var(--site-acc-light, #ff792e);
+  --juice-on-signal: var(--site-acc-on, #191812);
+  --juice-signal-ink: var(--site-acc-ink-light, #a73600);
+  --juice-signal-tint: var(--site-acc-tint-light, #fff0e4);
   --accent: var(--juice-signal);
   --juice-on-control-active: var(--juice-on-signal);
   --juice-ring: var(--juice-signal-ink);
   --site-accent: var(--juice-signal);
   --juice-control-active: var(--juice-signal);
+  --juice-pill: var(--juice-control-active);
 }
 
 .juice-root[data-theme='dark'] > .site-shell,
 .site-shell .juice-root.juice-root[data-theme='dark'] {
-  --juice-signal: var(--site-acc-dark, #ff6a2b);
-  --juice-on-signal: var(--site-acc-on-dark, #1a1a18);
-  --juice-signal-ink: var(--site-acc-ink-dark, #ff9564);
+  --juice-signal: var(--site-acc-dark, #ff873d);
+  --juice-on-signal: var(--site-acc-on-dark, #191812);
+  --juice-signal-ink: var(--site-acc-ink-dark, #ffa465);
   --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 18%, var(--juice-card, #1b1b1a));
 }
 
+.site-shell[data-accent='cobalt'] .juice-root.juice-root[data-theme='light'],
 .juice-root[data-theme='light'] > .site-shell[data-accent='cobalt'] {
+  --juice-on-action: #191812;
   --juice-signal-highlight: black;
 }
 
@@ -149,7 +144,7 @@ body {
 
 .site-skip-link:focus-visible {
   transform: translateY(0);
-  outline: 2px solid var(--juice-signal);
+  outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 
@@ -160,11 +155,8 @@ body {
 }
 
 body {
-  background: #fcfcfa;
-  transition: background-color 200ms var(--juice-out);
-}
-html[data-theme='dark'] body {
-  background: #141413;
+  color: var(--juice-ink);
+  background: var(--juice-bg);
 }
 :where(button, input, a, textarea, select) {
   font: inherit;
@@ -197,7 +189,7 @@ p {
   margin: 0;
 }
 /* Do not paint a footer at the bottom of an almost empty document while a route loads. */
-.site-main:has(> .site-loading[role='status']) + .site-end {
+.site-main:has(> .site-loading) + .site-end {
   display: none;
 }
 .site-loading {
@@ -208,18 +200,6 @@ p {
   font-size: 15px;
   color: var(--muted);
   padding: 60px 24px;
-}
-.inline-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink);
-  font-weight: 540;
-  font-size: 14px;
-  min-height: 40px;
-}
-.inline-link:hover {
-  text-decoration: underline;
 }
 @media (prefers-reduced-motion: no-preference) {
   .enter,
@@ -300,31 +280,17 @@ html {
   font: var(--juice-type-label);
   color: var(--fill-on);
 }
-.site-manual-copy > div {
+.site-manual-copy > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 .site-manual-copy textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: 132px;
-  border: 0;
-  padding: 12px 14px;
-  border-radius: var(--juice-r-inner-card);
-  background-color: var(--well);
-  color: var(--ink);
   font: 13px/1.55 var(--juice-font-mono);
-  transition: var(--juice-paint);
-  resize: vertical;
 }
 :is(.site-comp-code-frame, .snippet) > .site-manual-copy {
   margin-inline: 12px;
-}
-:is(.site-comp-code-frame, .snippet) > .site-manual-copy textarea {
-  background-color: var(--paper);
 }
 @media (pointer: coarse) {
   .site-manual-copy textarea { font-size: 16px; }

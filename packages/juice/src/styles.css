@@ -39,12 +39,16 @@
    live so host themes and nested cards can redefine their local foreground. */
 :root,
 .juice-root {
+  --juice-corner-shape: round;
+  --juice-corner-scale: 1;
+}
+:root, .juice-root, [data-juice-scope] {
   --juice-control-active: var(--juice-signal);
   --juice-on-control-active: var(--juice-on-signal);
   --juice-ring: var(--juice-signal-ink);
   --fill-on: var(--juice-ink);
   --fill-slab: var(--juice-card);
-  --juice-pill: var(--fill-slab);
+  --juice-pill: var(--juice-measure, var(--juice-control-active));
   --juice-out: var(--juice-ease-enter);
   --juice-in-out: cubic-bezier(0.45, 0, 0.2, 1);
   --juice-pop: cubic-bezier(0.22, 0.86, 0.3, 1.24);
@@ -80,41 +84,17 @@
     filter 140ms var(--juice-out);
   --juice-tap: var(--juice-feedback), scale var(--juice-release);
 
-  /* Crisp elevation: 1px ring + short layered shadows, never one big soft blur. */
-  --juice-shadow-slab:
-    inset 0 1px 0 rgb(255 255 255 / 0.92),
-    0 0 0 1px rgb(26 26 24 / 0.065),
-    0 1px 2px var(--juice-shadow-ambient),
-    0 var(--juice-card-lift) var(--juice-card-blur) -8px rgb(26 26 24 / 0.11);
-  --juice-shadow-pop:
-    0 0 0 1px var(--juice-shadow-contact),
-    0 4px 8px -2px rgb(15 15 14 / 0.08),
-    0 var(--juice-overlay-lift) var(--juice-overlay-blur) -8px rgb(15 15 14 / 0.14);
-  --juice-shadow-pill:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(26 26 24 / 0.065),
-    0 1px 3px rgb(26 26 24 / 0.1);
-  --juice-well-inset: inset 0 0 0 1px rgb(26 26 24 / 0.05);
-  --juice-keycap-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    inset 0 -1px 0 rgb(0 0 0 / 0.12),
-    0 1px 2px rgb(15 15 14 / 0.1);
-  --juice-contact-shadow: inset 0 2px 3px rgb(0 0 0 / 0.16), inset 0 -1px 0 rgb(255 255 255 / 0.16);
-  --juice-contact-tint: inset 0 0 0 5em color-mix(in oklab, currentColor 9%, transparent);
+  /* A contrasting thumb stays identifiable on both an empty and a filled track. */
+  --juice-thumb-shadow: 0 3px 5px -2px var(--juice-shadow-contact);
 }
 
-/* Bounce sampled every 22ms through its return to rest (280 / 20 / 0.9).
- * Moving only the label keeps a pressed button's entire hit target available. */
 @supports (transition-timing-function: linear(0, 1)) {
   .juice-root, :root {
-    --juice-rebound: var(--juice-duration-return) linear(
-      0, 0.064, 0.213, 0.397, 0.581, 0.743, 0.872, 0.967, 1.029, 1.063,
-      1.077, 1.076, 1.067, 1.053, 1.039, 1.025, 1.014, 1.005, 1
-    );
+    --juice-rebound: var(--juice-duration-return) var(--juice-ease-rebound);
   }
 }
 
-/* ── Porcelain + Electric Juice · Dark ───────────────────────────── */
+/* Dark surfaces */
 .dark,
 [data-theme="dark"],
 .juice-root[data-theme="dark"] {
@@ -126,66 +106,34 @@
   --fill-slab: var(--juice-card);
 }
 
-/* Solid Fill Tone (high-contrast matte charcoal hardware cards, zero brown cast) */
-.juice-root[data-tone="solid"] .j-slab,
-.juice-root[data-tone="solid"] .j-island,
+/* A nested provider owns its own colors, including a light slab placed
+   within a solid surface. Standalone dark cards need the same local ramp. */
 .j-slab[data-fill="dark"] {
-  --fill-on: #f5f4ef;
-  --fill-slab: #161615;
+  --fill-on: var(--juice-on-contrast);
+  --fill-slab: var(--juice-contrast);
 }
-
-.juice-root[data-theme="dark"][data-tone="solid"] .j-slab,
-.juice-root[data-theme="dark"][data-tone="solid"] .j-island {
-  --fill-on: #f5f4ef;
-  --fill-slab: #252524;
-}
-
-.dark,
-[data-theme="dark"],
-.juice-root[data-theme="dark"],
-[data-fill="dark"],
-.juice-root[data-fill="dark"],
-.juice-root[data-tone="solid"] .j-slab,
-.juice-root[data-tone="solid"] .j-island {
-  --juice-pill: color-mix(in oklab, var(--fill-on) 20%, var(--fill-slab));
-  --juice-shadow-slab:
-    inset 0 1px 0 rgb(255 255 255 / 0.07),
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 1px 2px rgb(0 0 0 / 0.5),
-    0 12px 24px -12px rgb(0 0 0 / 0.7);
-  --juice-shadow-pop:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 0 0 1px rgb(255 255 255 / 0.1),
-    0 8px 16px -4px rgb(0 0 0 / 0.55),
-    0 20px 40px -12px rgb(0 0 0 / 0.75);
-  --juice-shadow-pill:
-    inset 0 1px 0 rgb(255 255 255 / 0.09),
-    0 0 0 1px rgb(255 255 255 / 0.1),
-    0 1px 3px rgb(0 0 0 / 0.4);
-  --juice-well-inset: inset 0 0 0 1px rgb(255 255 255 / 0.07);
-  --juice-keycap-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    inset 0 -1px 0 rgb(0 0 0 / 0.24),
-    0 1px 2px rgb(0 0 0 / 0.3);
-}
-
-/* Dark-fill cards inside a light page: lift status inks and re-derive tints from the
- * local slab so badges never paint light-mode pastel chips onto charcoal. */
-.j-slab[data-fill="dark"],
-.juice-root[data-tone="solid"] .j-slab,
-.juice-root[data-tone="solid"] .j-island {
-  --juice-raised: color-mix(in oklab, var(--fill-on) 7%, var(--fill-slab));
-  --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 66%, #ffffff);
-  --juice-ring: var(--juice-signal-ink);
-  --juice-ok-ink: color-mix(in oklab, var(--juice-ok) 48%, #ffffff);
-  --juice-warn-ink: color-mix(in oklab, var(--juice-warn) 85%, #ffffff);
-  --juice-danger-ink: color-mix(in oklab, var(--juice-danger) 50%, #ffffff);
-  --juice-info-ink: color-mix(in oklab, var(--juice-info) 49%, #ffffff);
-  --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 20%, var(--fill-slab));
-  --juice-ok-tint: color-mix(in oklab, var(--juice-ok) 18%, var(--fill-slab));
-  --juice-warn-tint: color-mix(in oklab, var(--juice-warn) 18%, var(--fill-slab));
-  --juice-danger-tint: color-mix(in oklab, var(--juice-danger) 18%, var(--fill-slab));
-  --juice-info-tint: color-mix(in oklab, var(--juice-info) 18%, var(--fill-slab));
+@scope (:root, .juice-root) to (.juice-root) {
+  :scope[data-tone="solid"] :is(.j-slab, .j-island) {
+    --fill-on: var(--juice-on-contrast);
+    --fill-slab: var(--juice-contrast);
+  }
+  .j-slab[data-fill="dark"],
+  :scope[data-tone="solid"] :is(.j-slab, .j-island) {
+    --juice-action-hover: color-mix(in oklab, var(--fill-on) 92%, var(--fill-slab));
+    --juice-action-pressed: color-mix(in oklab, var(--fill-on) 82%, var(--fill-slab));
+    --juice-raised: color-mix(in oklab, var(--fill-on) 10%, var(--juice-well));
+    --juice-signal-ink: color-mix(in oklab, var(--juice-signal) 66%, #ffffff);
+    --juice-ring: var(--juice-signal-ink);
+    --juice-ok-ink: color-mix(in oklab, var(--juice-ok) 48%, #ffffff);
+    --juice-warn-ink: color-mix(in oklab, var(--juice-warn) 85%, #ffffff);
+    --juice-danger-ink: color-mix(in oklab, var(--juice-danger) 50%, #ffffff);
+    --juice-info-ink: color-mix(in oklab, var(--juice-info) 49%, #ffffff);
+    --juice-signal-tint: color-mix(in oklab, var(--juice-signal) 20%, var(--fill-slab));
+    --juice-ok-tint: color-mix(in oklab, var(--juice-ok) 18%, var(--fill-slab));
+    --juice-warn-tint: color-mix(in oklab, var(--juice-warn) 18%, var(--fill-slab));
+    --juice-danger-tint: color-mix(in oklab, var(--juice-danger) 18%, var(--fill-slab));
+    --juice-info-tint: color-mix(in oklab, var(--juice-info) 18%, var(--fill-slab));
+  }
 }
 
 :root,
@@ -198,6 +146,20 @@
 [data-theme="dark"],
 .juice-root[data-theme="dark"],
 [data-fill="dark"] {
+  /* A single solid face owns the outline. Shadows fall outside it. */
+  --juice-shadow-slab:
+    0 2px 3px -2px var(--juice-shadow-contact),
+    0 10px 22px -15px var(--juice-shadow-ambient);
+  --juice-shadow-pop:
+    0 2px 6px -2px var(--juice-shadow-contact),
+    0 var(--juice-overlay-lift) var(--juice-overlay-blur) -7px var(--juice-shadow-ambient);
+  --juice-shadow-pill: 0 1px 3px -1px var(--juice-shadow-contact);
+  --juice-well-inset: 0 0 transparent;
+  --juice-shadow-selected: 0 1px 2px var(--juice-shadow-contact);
+  --juice-keycap-shadow: 0 0 transparent;
+  --juice-contact-shadow: inset 0 0 0 5em color-mix(in oklab, currentColor 4%, transparent);
+  --juice-contact-tint: inset 0 0 0 5em color-mix(in oklab, currentColor 5%, transparent);
+
   --juice-soft: color-mix(in oklab, var(--fill-on) var(--juice-soft-stop), var(--fill-slab));
   --juice-mute: color-mix(in oklab, var(--fill-on) var(--juice-mute-stop), var(--fill-slab));
   --juice-faint: color-mix(in oklab, var(--fill-on) var(--juice-faint-stop), var(--fill-slab));
@@ -216,6 +178,15 @@
   --juice-safe-right: env(safe-area-inset-right, 0px);
   --juice-safe-bottom: env(safe-area-inset-bottom, 0px);
   --juice-safe-left: env(safe-area-inset-left, 0px);
+}
+
+/* Ease into the curve over a longer run while keeping the apparent
+   radius. Scale the inset as well to keep nested corners parallel. */
+@supports (corner-shape: superellipse(1.4)) {
+  :root, .juice-root {
+    --juice-corner-shape: superellipse(1.4);
+    --juice-corner-scale: 1.34;
+  }
 }
 
 /* @juice-global-base */
@@ -266,10 +237,11 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  border-radius: var(--juice-r-outer);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   box-shadow: var(--juice-shadow-slab);
   color: var(--fill-on);
-  background-color: var(--fill-slab);
+  background: var(--fill-slab);
   padding: clamp(18px, 3.2cqi, 32px);
   font: var(--juice-type-body);
   font-variant-numeric: tabular-nums;
@@ -318,7 +290,9 @@
 }
 
 /* Keep the native hit box stationary. Scaling a 448px button by .975 used
- * to lose a click within 5.6px of either edge. Only the contents compress. */
+ * to lose a click within 5.6px of either edge. Only the contents compress.
+ * A canceled Space press can leave :active matching under a stationary mouse.
+ * Let the monitored contact own keyboard feedback, even when hovered. */
 :where(.j-tag, .j-tag-main, .j-tag-remove, .j-checkbox, .j-state-btn,
   .j-chip, .j-send-circle, .j-day-btn,
   .j-time-pill, .j-sel-tool, .j-num-btn,
@@ -331,17 +305,17 @@
   .j-app-choices label, .j-app-checks label) {
   transition: var(--juice-feedback);
 
-  &:is(button, a, [role="button"], label[data-juice-pressable]):is(:active:hover, [data-juice-press]):not([aria-pressed], [aria-checked], [data-selected], :disabled, [data-disabled="true"], [aria-disabled="true"]) {
+  &:is(button, a, [role="button"], label[data-juice-pressable]):is(:active:hover:where(:not(:focus-visible)), [data-juice-press]):not([aria-pressed], [aria-checked], [data-selected], :disabled, [data-disabled="true"], [aria-disabled="true"]) {
     box-shadow: var(--juice-contact-tint), var(--juice-contact-shadow);
   }
   &:where(:not([data-motion-press="true"], span.j-tag)) {
     & > :where(svg, i, span:not(.j-sr-only)) {
       transition: var(--juice-paint), scale var(--juice-rebound);
     }
-    &:is(:active:hover, [data-juice-press], [data-pressed="true"]:where(:not([aria-pressed="true"]))):where(
+    &:is(:active:hover:where(:not(:focus-visible)), [data-juice-press], [data-pressed="true"]:where(:not([aria-pressed="true"]))):where(
       :not(:disabled, [data-disabled="true"], [aria-disabled="true"])
     ) > :where(svg, i, span:not(.j-sr-only)) {
-      scale: var(--j-press-scale, .965);
+      scale: var(--j-press-scale, var(--juice-press-scale));
       transition: var(--juice-paint), scale var(--juice-press);
     }
   }
@@ -358,12 +332,13 @@
     position: absolute;
     inset: 1px;
     border-radius: inherit;
+    corner-shape: inherit;
     pointer-events: none;
     box-shadow: var(--juice-contact-shadow);
     opacity: 0;
     transition: opacity var(--juice-fade);
   }
-  &:is(:active:hover, [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"])::before {
+  &:is(:active:hover:where(:not(:focus-visible)), [data-juice-press]):not(:disabled, [data-disabled="true"], [aria-disabled="true"])::before {
     opacity: .72;
     transition: opacity var(--juice-press);
   }
@@ -457,6 +432,7 @@
 :where(.juice-root, [data-juice-scope], [class^="j-"], [class*=" j-"]) {
   &:is([data-animate="off"], [data-animate="false"], [data-animate="off"] *, [data-animate="false"] *) {
     &, &::before, &::after, & *, & *::before, & *::after {
+      --juice-press-scale: 1 !important;
       --j-press-scale: 1 !important;
       --j-press-depth: 0px !important;
       transition: none !important;
@@ -465,6 +441,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     &, &::before, &::after, & *, & *::before, & *::after {
+      --juice-press-scale: 1 !important;
       --j-press-scale: 1 !important;
       --j-press-depth: 0px !important;
       transition: none !important;
@@ -474,6 +451,11 @@
 }
 
 /* ── Shared Base Surfaces & Primitives ─────────────────────────────── */
+
+/* A label can change mid-press. Keep compression on its persistent parent. */
+@keyframes j-action-arrive {
+  from { opacity: .5; translate: 0 var(--juice-lift); }
+}
 
 @keyframes j-spin {
   to {
@@ -486,7 +468,8 @@
 
 .j-slab {
   box-sizing: border-box;
-  border-radius: var(--juice-r-outer);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--fill-slab);
   color: var(--fill-on);
   box-shadow: var(--juice-shadow-slab);
@@ -507,6 +490,54 @@
   font: var(--juice-type-item);
   letter-spacing: -0.015em;
 }
+/* Compact task cards. Leave the outer surface quiet and put the accent at
+   the point of interaction. */
+.j-slab.j-task-card {
+  width: min(100%, 26rem);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  container: task-card / inline-size;
+  padding: clamp(16px, 4vw, 22px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.j-kit-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.j-kit-heading > :is(strong, label) {
+  font: var(--juice-type-heading);
+  letter-spacing: var(--juice-tracking-heading);
+  color: var(--fill-on);
+}
+.j-kit-heading > :is([role="status"], .j-upload-total) {
+  font: var(--juice-content-metadata-font);
+  color: var(--juice-content-metadata-ink);
+}
+.j-kit-heading > [role="status"] > .j-rolling-num { font-weight: 600; color: var(--fill-on); }
+
+@container task-card (width < 18rem) {
+  .j-kit-heading { column-gap: var(--juice-space-6); }
+  .j-kit-heading > :is(strong, label) { font: var(--juice-type-item); }
+}
+.j-period-example .j-seg-btn { flex: 1; }
+.j-period-example .j-kit-heading > [role="status"] { font: var(--juice-type-heading); }
+.j-revenue {
+  font: var(--juice-content-value-font);
+  font-size: clamp(1.5rem, 11cqi, 2.5rem);
+  letter-spacing: var(--juice-content-value-tracking);
+  overflow-x: auto;
+}
+.j-revenue-actions { display: flex; flex-wrap: wrap; gap: var(--juice-space-6); }
+.j-revenue-actions > .j-btn { flex: 1 0 auto; }
+.j-task-card .j-input-box > svg { color: var(--juice-mute); flex: none; transition: var(--juice-paint); }
+.j-task-card .j-input-box:focus-within > svg { color: var(--juice-signal-ink); }
+
 /* Unified 320px Card Width Rhythm across all Bench blocks (fluid on narrow viewports) */
 .j-state-card,
 .j-scrub-panel,
@@ -560,11 +591,8 @@
   min-width: 20px;
   padding: 0 5px;
   border-radius: 6px;
-  background: var(--juice-w6);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--fill-slab) 55%, transparent),
-    inset 0 -1px 0 var(--juice-w12),
-    0 0 0 1px var(--juice-edge);
+  background: var(--juice-raised);
+  box-shadow: var(--juice-shadow-pill);
   color: var(--juice-soft);
   font-family: var(--juice-font-mono);
   font-size: 0.75rem;
@@ -670,7 +698,8 @@
   min-height: var(--juice-compact-height);
   overflow-wrap: anywhere;
   padding: 0 9px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--juice-w6);
   color: var(--juice-soft);
@@ -690,12 +719,11 @@
     color: var(--fill-on);
   }
 }
-/* Keep the ink on the same side of the surface's luminance throughout a toggle. */
 .j-chip:is([aria-pressed], [aria-checked]) { transition: var(--juice-selection); }
 .j-chip:is([aria-pressed="true"], [aria-checked="true"]) {
-  background: var(--juice-signal-tint);
-  color: var(--fill-on);
-  box-shadow: inset 0 0 0 1px var(--juice-control-active);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
+  box-shadow: var(--juice-shadow-selected);
 }
 .j-chip[aria-label] {
   min-width: var(--juice-compact-height);
@@ -746,8 +774,8 @@
   }
 }
 .j-tag[data-selected="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
 }
 .j-tag[data-tone="signal"]:not([data-selected="true"]) {
   background: var(--juice-signal-tint);
@@ -785,6 +813,9 @@
   outline: var(--juice-focus-width) solid var(--juice-ring);
   outline-offset: calc(-1 * (var(--juice-space-4) + var(--juice-focus-width)));
 }
+.j-tag[data-selected="true"] .j-tag-remove:focus-visible {
+  outline-color: var(--juice-on-control-active);
+}
 .j-tag-main {
   display: inline-flex;
   align-items: center;
@@ -797,6 +828,7 @@
   cursor: pointer;
   min-width: 0;
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .j-tag-remove {
   display: inline-grid;
@@ -840,15 +872,17 @@
 /* Segmented controls keep the full focus ring outside the measured pill. */
 .j-seg {
   --j-seg-radius: var(--juice-r-control);
-  --j-seg-pad: 3px;
+  --j-seg-pad: 4px;
+  --j-seg-face: calc(var(--j-seg-radius) * var(--juice-corner-scale));
   position: relative;
   isolation: isolate;
   display: inline-flex;
   align-items: stretch;
   padding: var(--j-seg-pad);
   gap: 2px;
-  border-radius: calc(var(--j-seg-radius) + var(--j-seg-pad));
-  background: var(--juice-w6);
+  border-radius: calc((var(--j-seg-radius) + var(--j-seg-pad)) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-well);
   box-shadow: var(--juice-well-inset);
 }
 /* Preserve usable targets in dense groups. Explicit grid layouts still own their rows. */
@@ -867,7 +901,8 @@
   min-height: var(--juice-segment-height);
   padding: 5px 10px;
   border: 0;
-  border-radius: var(--j-seg-radius);
+  border-radius: var(--j-seg-face);
+  corner-shape: inherit;
   background: transparent;
   color: var(--juice-mute);
   font: inherit;
@@ -889,21 +924,46 @@
   transition: var(--juice-feedback);
 }
 @media (hover: hover) {
-  .j-seg-btn:hover:enabled {
+  .j-seg-btn:where(:hover:enabled) {
     color: var(--fill-on);
   }
 }
-.j-seg-btn[data-active="true"] {
+.j-seg-btn:is([data-active="true"]:not([data-covered]), [data-covered="true"]) {
   color: var(--fill-on);
 }
-.j-seg-btn[data-active="true"]:not([data-motion="true"]) {
+/* The mark travels with the selection, including across a wrapped row. */
+.j-seg:not([data-variant="line"]) :is(.j-morph-pill, .j-seg-btn[data-active="true"]:not([data-motion="true"])) {
+  background: var(--juice-raised);
+  box-shadow: var(--juice-shadow-selected);
+}
+.j-seg:not([data-variant="line"]) :is(.j-morph-pill, .j-seg-btn[data-active="true"]:not([data-motion="true"]))::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 clamp(2px, 10%, 5px);
+  margin-inline: auto;
+  width: min(1.3rem, 42%);
+  height: 2.5px;
+  transform: skewX(calc(-1 * var(--juice-slant)));
+  border-radius: var(--juice-r-pill);
   background: var(--juice-pill);
-  box-shadow: var(--juice-shadow-pill);
+}
+@media (forced-colors: active) {
+  .j-seg .j-morph-pill { visibility: hidden; }
+  .j-seg .j-seg-btn[data-active]::after { display: none; }
+  .j-seg .j-seg-btn[data-active="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    transition: none;
+  }
+  .j-seg .j-seg-btn[data-active="true"]:focus-visible { outline: 2px dashed HighlightText; outline-offset: -3px; }
+  .j-seg .j-seg-btn:not([data-active]):focus-visible { outline: 2px dashed ButtonText; outline-offset: -3px; }
 }
 /* Switching from the SSR fill to a measured pill transfers the fill immediately. */
 .j-seg-btn[data-motion="true"] {
   transition: color var(--juice-fade), opacity var(--juice-fade), outline-color 110ms var(--juice-out);
 }
+.j-seg-btn[data-covered] { transition-duration: var(--juice-press-time); }
 .j-seg-label {
   position: relative;
   z-index: 1;
@@ -917,24 +977,27 @@
 .j-seg-label > svg { flex: none; }
 .j-seg-label > span { min-width: 0; }
 .j-seg-btn:is(:active:hover, [data-juice-press]):enabled .j-seg-label {
-  color: var(--juice-signal-ink);
   scale: var(--j-press-scale, 0.94);
-  transition: scale var(--juice-press), color var(--juice-press);
+  transition: scale var(--juice-press);
 }
 .j-seg-btn:focus-visible {
   outline: var(--juice-focus-width) solid var(--juice-ring);
   outline-offset: -1px;
 }
+.j-seg-btn:is([data-active="true"]:not([data-covered]), [data-covered="true"]):focus-visible {
+  outline-color: var(--juice-ring);
+  outline-offset: -1px;
+}
 .j-seg-btn[hidden] { display: none; }
-/* Raised pill on a recessed well: light comes from above, so the rim is a crisp WHITE top
- * highlight (dark/solid swap to a faint white rim via --juice-shadow-pill). */
+/* Standalone moving selections use the full accent face. */
 .j-morph-pill {
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   pointer-events: none;
   background: var(--juice-pill);
-  box-shadow: var(--juice-shadow-pill);
+  box-shadow: var(--juice-shadow-selected);
 }
 /* Both frameworks measure the pill in track coordinates. Crop only its decorative layer. */
 .j-seg-indicator {
@@ -943,21 +1006,25 @@
   overflow: hidden;
   overflow: clip;
   border-radius: inherit;
+  corner-shape: inherit;
   pointer-events: none;
 }
 .j-seg-indicator > .j-morph-pill {
   inset: 0 auto auto 0;
-  border-radius: var(--j-seg-radius);
+  border-radius: var(--j-seg-face);
+  corner-shape: inherit;
 }
 .j-tab-frame {
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: var(--j-seg-radius);
+  border-radius: var(--j-seg-face);
+  corner-shape: inherit;
 }
 .j-tabs-list[data-variant="line"] > .j-seg-indicator { bottom: -1px; }
 .j-tabs-list[data-variant="line"][data-orientation="vertical"] > .j-seg-indicator { bottom: 0; right: -1px; }
 .j-tabs-list[data-variant="line"] {
+  corner-shape: round;
   padding: 0;
   gap: 4px;
   border-radius: 0;
@@ -975,12 +1042,13 @@
   border-radius: 0;
 }
 .j-tabs-list[data-variant="line"] .j-seg-btn:focus-visible {
+  outline-color: var(--juice-ring);
   outline-offset: calc(-1 * (var(--juice-focus-width) + var(--juice-space-2)));
 }
 .j-tabs-list[data-variant="line"] .j-seg-btn[data-active="true"] {
   background: transparent;
   box-shadow: none;
-  color: var(--fill-on);
+  color: var(--juice-signal-ink);
 }
 .j-tabs-list[data-variant="line"] .j-seg-btn:not([data-motion="true"])::after {
   content: '';
@@ -1022,9 +1090,9 @@
 
 /* Animate only local progress. A reflow above the control cannot displace its thumb. */
 .j-switch {
-  --j-switch-w: 40px;
-  --j-switch-h: 24px;
-  --j-switch-pad: 2px;
+  --j-switch-w: 49px;
+  --j-switch-h: 28px;
+  --j-switch-pad: 4px;
   --j-switch-end: 0;
   position: relative;
   display: inline-flex;
@@ -1037,8 +1105,7 @@
   box-sizing: border-box;
   border: 0;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--fill-on) 26%, var(--fill-slab));
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.13), var(--juice-well-inset);
+  background: var(--juice-channel);
   cursor: pointer;
   touch-action: manipulation;
   transition: var(--juice-feedback);
@@ -1049,26 +1116,40 @@
   inset-block: min(0px, calc((var(--j-switch-h) - var(--juice-target-min)) / 2));
   inset-inline: min(0px, calc((var(--j-switch-w) - var(--juice-target-min)) / 2));
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .j-switch[data-checked="true"] {
   --j-switch-end: 1;
   background: var(--juice-control-active);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.12), inset 0 0 0 1px rgb(0 0 0 / 0.045);
+}
+.j-switch::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 23%;
+  width: 2.5px;
+  height: 32%;
+  background: var(--juice-on-control-active);
+  border-radius: var(--juice-r-pill);
+  opacity: 0;
+  transition: opacity var(--juice-fade);
+}
+.j-switch[data-checked="true"]::before {
+  opacity: 1;
 }
 .j-switch-thumb {
   --j-thumb-paint: var(--juice-fade);
   --j-thumb-feedback: background-color var(--j-thumb-paint), box-shadow var(--j-thumb-paint), scale var(--j-thumb-scale, var(--juice-rebound));
-  display: block;
+  display: grid;
+  place-items: center;
   flex: none;
   width: calc(var(--j-switch-h) - var(--j-switch-pad) * 2);
   height: calc(var(--j-switch-h) - var(--j-switch-pad) * 2);
   border-radius: 50%;
-  background: #fff;
-  box-shadow:
-    inset 0 -1px 1px rgb(26 26 24 / 0.06),
-    0 1px 2px rgb(26 26 24 / 0.16),
-    0 3px 6px -2px rgb(26 26 24 / 0.2);
+  background: var(--fill-on);
   transition: var(--j-thumb-feedback);
+}
+.j-switch[data-checked="true"] .j-switch-thumb {
+  background: var(--juice-on-control-active);
 }
 .j-switch > i.j-switch-thumb {
   transition: inset-inline-start var(--j-thumb-duration, var(--juice-duration-shift)) var(--juice-out), var(--j-thumb-feedback);
@@ -1080,31 +1161,28 @@
 }
 @media (hover: hover) {
   .j-switch:hover:enabled .j-switch-thumb {
-    box-shadow:
-      inset 0 -1px 1px rgb(26 26 24 / 0.06),
-      0 1px 2px rgb(26 26 24 / 0.19),
-      0 4px 8px -2px rgb(26 26 24 / 0.3);
+    scale: var(--j-press-scale, 1.06);
   }
 }
 .j-switch:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
-.j-switch:is(:active:hover, [data-juice-press]):enabled .j-switch-thumb {
+.j-switch[data-juice-press]:enabled .j-switch-thumb {
   /* Only the contact changes tempo. Travel must keep its own clock. */
   --j-thumb-paint: var(--juice-press);
   --j-thumb-scale: var(--juice-press);
-  background: #efefed;
-  box-shadow: var(--juice-contact-shadow);
+
   scale: 1 var(--j-press-scale, .9);
 }
 
-/* Tactile Concentric Checkbox (Recessed well -> crisp solid detent) */
+/* Checkboxes */
 .j-checkbox {
   position: relative;
   width: 17px;
   height: 17px;
-  border-radius: 5.5px;
+  border-radius: calc(5.5px * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   padding: 0;
   background: var(--juice-w12);
@@ -1154,6 +1232,33 @@
 .j-seg-btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+@media (forced-colors: active) {
+  /* Native color substitution would paint the thumb and track alike. */
+  .j-switch, .j-checkbox {
+    forced-color-adjust: none;
+    --juice-control-active: Highlight;
+    --juice-on-control-active: HighlightText;
+    --juice-ring: Highlight;
+    --juice-channel: Canvas;
+    --juice-w12: Canvas;
+    --juice-w20: Canvas;
+    --fill-on: CanvasText;
+    box-shadow: inset 0 0 0 1px ButtonText;
+    transition: none;
+  }
+  .j-switch[data-checked="true"],
+  .j-checkbox:is([data-checked="true"], [data-indeterminate="true"]) {
+    box-shadow: none;
+  }
+  .j-switch .j-switch-thumb { --j-thumb-paint: 0s; }
+  .j-switch:disabled, .j-checkbox:disabled {
+    --juice-control-active: GrayText;
+    --juice-on-control-active: Canvas;
+    --fill-on: GrayText;
+    opacity: 1;
+    box-shadow: inset 0 0 0 1px GrayText;
+  }
 }
 
 /* Prompt-Kit Style Text Shimmer & Status Dot (Replaces cheesy Sparkles icon) */
@@ -1218,25 +1323,76 @@
 
 /* ── 1. StateButton (ConfirmSend / Multi-state Morph Button) ──────── */
 
-.j-state-card {
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* Keep the feature pair together even inside a solid provider. */
+.j-state-card,
+.juice-root[data-tone="solid"] .j-slab.j-state-card {
+  --fill-slab: var(--juice-feature, var(--juice-signal));
+  --fill-on: var(--juice-on-feature, var(--juice-on-signal));
+  --juice-ring: var(--fill-on);
 }
+.j-state-card {
+  container: state-card / inline-size;
+  width: min(100%, 26.625rem);
+  padding: clamp(16px, 5.6%, 24px);
+  padding: clamp(16px, round(nearest, 5.6%, 4px), 24px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+/* Cancel shares the status corner but follows the main action in tab order. */
 .j-state-meta {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 2px 4px 0;
-  gap: 5px;
-  flex-wrap: wrap;
+  grid-area: 1 / 1;
+  position: relative;
 }
 .j-state-title {
-  font: var(--juice-type-compact);
-  color: var(--juice-soft);
-  margin-bottom: 3px;
-  overflow-wrap: anywhere;
+  margin-inline-end: max(86px, 5.375rem);
+  margin-block-end: 6px;
+  font: 660 1.1875rem/1.25 var(--juice-font-ui);
+  letter-spacing: -.042em;
+  min-block-size: 1lh;
+}
+.j-state-meta > [role="status"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+.j-state-meta .j-badge {
+  gap: 6px;
+  min-height: 24px;
+  padding: 0;
+  font: 600 .8125rem/1.25 var(--juice-font-ui);
+  letter-spacing: -.02em;
+  background: transparent;
+  color: var(--fill-on);
+}
+.j-state-meta .j-badge::before {
+  content: "";
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.j-state-cancel.j-chip {
+  grid-area: 1 / 1;
+  place-self: start end;
+  position: relative;
+  min-block-size: max(36px, 1.5rem);
+  margin-block-start: -6px;
+  padding-inline: 13px;
+  font: 610 .875rem/1.25 var(--juice-font-ui);
+  border-radius: var(--juice-r-pill);
+  corner-shape: round;
+  color: var(--fill-on);
+  background: var(--fill-slab);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 30%, transparent);
+}
+/* Extend the touch target above the chip, away from the amount. */
+.j-state-cancel::after {
+  content: "";
+  position: absolute;
+  inset: min(0px, 36px - var(--juice-target-min)) 0 0;
 }
 .j-state-recipient {
   display: flex;
@@ -1244,82 +1400,191 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 3px 8px;
-  padding: 8px 11px;
-  border-radius: var(--juice-r-control);
-  background: var(--juice-w6);
-  color: var(--juice-mute);
-  font: var(--juice-type-caption);
-}
-.j-state-recipient > :last-child {
-  font: 525 0.8125rem/1.45 var(--juice-font-mono);
   color: var(--fill-on);
-  overflow-wrap: anywhere;
+  font: 500 .875rem/1.45 var(--juice-font-ui);
+  letter-spacing: -.02em;
+}
+.j-state-recipient [data-part="recipient"] {
+  color: var(--fill-on);
+  font-weight: 560;
+  letter-spacing: -.018em;
 }
 .j-state-amount {
-  font: var(--juice-type-value);
-  letter-spacing: -0.032em;
+  display: flex;
+  min-width: 0;
+  font: var(--juice-content-value-font);
+  color: var(--juice-content-value-ink);
   font-variant-numeric: tabular-nums;
 }
+/* Start with the device's value role. The full-width feature adds room for
+   emphasis, capped by the whole reading including the sign and cents. */
+.j-state-amount .j-rolling-num {
+  --j-emphasis: clamp(1rem, 17cqi - 1.75rem, 2.375rem);
+  font-size: min(var(--juice-feature-value-size, 1em + var(--j-emphasis)), 170cqi / var(--j-amount-length));
+  font-weight: 695;
+  letter-spacing: -.055em;
+}
+.j-state-amount [data-part="prefix"] {
+  align-self: flex-start;
+  font-size: .6em;
+  margin-block-start: .2em;
+  margin-inline-end: .06em;
+}
+.j-state-amount .j-rolling-columns > span { letter-spacing: normal; }
+.j-state-amount .j-rolling-columns > span:has(+ span) { margin-inline-end: -.05em; }
+.j-state-amount :is([data-part="decimal"], [data-part="fraction"]) {
+  font-size: .68em;
+  font-weight: 615;
+}
+.j-state-amount [data-part="decimal"] { margin-inline-start: .035em; }
+/* Keep the outgoing amount inside the row when a long reading gives way
+   to a short one. The common roller still owns timing and reversal. */
+.j-state-amount .j-rolling-places { grid-template-rows: 1.15em; }
+.j-state-amount .j-rolling-places[data-upper]::before,
+.j-state-amount .j-rolling-places[data-upper]::after { content: none; }
+.j-state-amount .j-rolling-places:not([data-upper]) > [data-part] { display: none; }
+.j-state-amount .j-rolling-places > [data-part] {
+  grid-area: 1 / 1;
+  font-size: min(1em, 170cqi / var(--j-places));
+  letter-spacing: -.05em;
+}
+.j-state-amount [data-part="lower"] { translate: 0 100%; }
+
 .j-state-btn {
   position: relative;
+  transition: background-color var(--juice-fade), outline-color var(--juice-fade);
   width: 100%;
   min-height: 44px;
   padding: 6px 12px;
   overflow-wrap: anywhere;
   border: 0;
-  border-radius: var(--juice-r-control);
-  background: var(--fill-on);
-  color: var(--fill-slab);
-  box-shadow: var(--juice-keycap-shadow);
-  font: var(--juice-type-label);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-signal);
+  color: var(--juice-on-signal);
+  font: var(--juice-content-action-font);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--juice-content-action-tracking);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--juice-space-8);
   cursor: pointer;
   overflow: hidden;
   touch-action: manipulation;
-}
-@media (hover: hover) {
-  .j-state-btn:hover:enabled:where(:not([data-state], [data-disabled="true"])),
-  .j-state-btn[data-state="idle"]:hover:enabled {
-    background: color-mix(in oklab, var(--fill-on) 90%, var(--fill-slab));
-  }
-}
-.j-state-btn[data-state="confirming"] {
-  background: var(--juice-signal);
-  color: var(--juice-on-signal);
-}
-.j-state-btn[data-state="pending"] {
-  background: var(--juice-w12);
-  color: var(--juice-soft);
-  cursor: progress;
-  box-shadow: var(--juice-well-inset);
 }
 .j-state-btn[data-state="success"] {
   background: var(--juice-ok-tint);
   color: var(--juice-ok-ink);
 }
-.j-state-btn[data-state="error"] {
-  background: var(--juice-danger-tint);
-  color: var(--juice-danger-ink);
+.j-state-card .j-state-btn {
+  --j-action-pad: 19px;
+  --j-state-action: var(--juice-feature-action, var(--fill-on));
+  --j-state-ink: var(--juice-feature-action-ink, var(--juice-on-action));
+  min-block-size: max(52px, var(--juice-control-height));
+  padding: 8px var(--j-action-pad);
+  background: var(--j-state-action);
+  color: var(--j-state-ink);
+  font: 610 .9375rem/1.32 var(--juice-font-ui);
+  letter-spacing: -.02em;
+  text-align: start;
 }
-.j-state-btn:is([data-state="success"], [data-state="error"]) {
+/* A local foreground can reverse the default action polarity. */
+@container state-card style(--juice-on-feature) {
+  .j-state-card .j-state-btn { --j-state-ink: var(--juice-feature-action-ink, var(--fill-slab)); }
+}
+.j-action-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: inherit;
+}
+/* Measure both potentially wrapping labels in the same cell. Only the
+   current label is visible or announced, and its hit area never moves. */
+.j-action-face::before, .j-action-face::after {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  margin-inline-end: calc(20px + var(--juice-space-8));
+}
+.j-action-face::before { content: attr(data-confirm); }
+.j-action-face::after { content: attr(data-settled); }
+.j-action-face::before, .j-state-btn[data-state="confirming"] .j-action-label > span {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(14px, (100cqi - 2 * var(--j-action-pad) - 20px - var(--juice-space-8)) * 1.65 / var(--j-amount-length), 1em);
+}
+.j-action-label {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  gap: inherit;
+}
+.j-action-label > svg { flex: none; }
+.j-state-btn[data-state="idle"]:dir(rtl) .j-action-label > svg { scale: -1 1; }
+.j-state-btn:not([data-state="idle"]) .j-action-label,
+.j-state-cancel { animation: j-action-arrive var(--juice-swap); }
+.j-state-btn[data-state="success"] .j-action-label > svg { animation: j-state-check var(--juice-rebound); }
+@keyframes j-state-check { from { scale: .72; } }
+.j-state-card .j-state-btn[data-state="confirming"] { color: var(--juice-feature-action-ink, var(--fill-slab)); }
+.j-state-btn[data-state="pending"] { cursor: progress; }
+/* Preserve the positive hue, but use a dark green on a light action.
+   Engines without contrast-color keep the paired text and the state icon. */
+@supports (color: contrast-color(currentColor)) {
+  .j-state-card .j-state-btn[data-state="success"] {
+    color: var(--juice-feature-action-ink, color-mix(in oklch, var(--juice-positive) 30%, oklch(from contrast-color(var(--j-state-action)) calc(l * .93) none none)));
+  }
+  .j-state-card .j-state-btn[data-state="error"] {
+    color: var(--juice-feature-action-ink, color-mix(in oklab, var(--juice-danger) 20%, contrast-color(var(--j-state-action))));
+  }
+}
+/* The confirmation label uses the card color. Keep that exact pair on
+   contact, including when a brand is right at the contrast threshold. */
+@media (hover: hover) {
+  .j-state-card .j-state-btn:not([aria-disabled="true"], [data-state="confirming"]):hover {
+    background: var(--juice-feature-action, color-mix(in oklab, var(--j-state-action) 96%, var(--j-state-ink)));
+  }
+  .j-state-cancel.j-chip:hover { text-decoration: underline; }
+}
+.j-state-card .j-state-btn[aria-disabled="true"]:not([aria-busy]) { cursor: not-allowed; }
+.j-state-card .j-state-btn:not([aria-disabled="true"])[data-juice-press] {
+  background: var(--juice-feature-action, color-mix(in oklab, var(--j-state-action) 94%, var(--j-state-ink)));
   box-shadow: none;
 }
+.j-state-card .j-state-btn[data-state="confirming"][data-juice-press] {
+  background: var(--j-state-action);
+}
+.j-state-card .j-state-cancel.j-chip[data-juice-press] { box-shadow: none; }
 .j-state-btn:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
+}
+@container state-card (width < 340px) {
+  .j-state-card .j-state-btn { min-block-size: max(50px, var(--juice-control-height)); }
+}
+@container state-card (width < 17rem) {
+  .j-state-card .j-state-btn { --j-action-pad: 12px; }
+}
+@container state-card (width < 13rem) {
+  .j-state-meta { padding-block-start: max(36px, 1.6rem); }
+  .j-state-title { margin-inline-end: 0; }
+}
+@media (forced-colors: active) {
+  .j-state-card .j-state-btn, .j-state-cancel.j-chip { border: 1px solid ButtonText; }
+  .j-state-meta .j-badge::before { forced-color-adjust: none; background: CanvasText; }
 }
 
 /* ── 2. ScrubPanel (Bencho PathPanel Concentric Scrub Rows) ──────── */
 
 .j-scrub-panel {
+  /* All four sample swatches are paired with a white switch marker. */
+  --juice-on-control-active: #fff;
   container: scrub / inline-size;
   --j-scrub-shift: var(--juice-swap);
-  border-radius: calc(var(--j-scrub-radius, var(--juice-r-inner)) + var(--juice-pad-outer));
+  border-radius: calc((var(--j-scrub-radius, var(--juice-r-inner)) + var(--juice-pad-outer)) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   transition: border-radius var(--j-scrub-shift), var(--juice-paint);
 }
 .j-scrub-panel:has([data-held="true"]) { --j-scrub-shift: 0s; }
@@ -1336,7 +1601,8 @@
   padding: 0 14px;
   box-sizing: border-box;
   border: 0;
-  border-radius: var(--j-scrub-radius, var(--juice-r-inner));
+  border-radius: calc(var(--j-scrub-radius, var(--juice-r-inner)) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   overflow: hidden;
   background: var(--juice-w6);
   font: inherit;
@@ -1361,6 +1627,7 @@
   top: 0;
   bottom: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   background: color-mix(in oklab, var(--juice-control-active) 18%, var(--fill-slab));
   transition: width var(--j-scrub-shift), var(--juice-paint);
   pointer-events: none;
@@ -1432,10 +1699,10 @@
 }
 .j-swatch-dot[data-active="true"]::before {
   scale: var(--j-press-scale, 1.12);
-  box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 3.5px var(--fill-on);
+  box-shadow: 0 0 0 2px var(--juice-w6), 0 0 0 3.5px var(--fill-on);
 }
 .j-swatch-dot:is(:active:hover, [data-juice-press]):enabled::before {
-  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.16), 0 0 0 2px var(--fill-slab), 0 0 0 3px var(--fill-on);
+  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.16), 0 0 0 2px var(--juice-w6), 0 0 0 3px var(--fill-on);
   scale: var(--j-press-scale, 0.93);
   transition: scale var(--juice-press), var(--juice-paint);
 }
@@ -1461,8 +1728,10 @@
   --j-slide-start: calc(var(--j-slide-inset) + clamp(0, var(--j-slide-progress, 0), 1) * max(0px, 100% - 2 * var(--j-slide-inset) - var(--j-slide-size)));
   position: relative;
   min-height: calc(var(--j-slide-size) + 2 * var(--j-slide-inset));
-  border-radius: var(--juice-r-inner);
-  background: var(--juice-w6);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-well);
+  box-shadow: var(--juice-well-inset);
   display: flex;
   align-items: center;
   padding: var(--j-slide-inset);
@@ -1482,8 +1751,9 @@
   width: calc(var(--j-slide-start) + var(--j-slide-size));
   top: 0;
   bottom: 0;
-  background: var(--juice-w12);
-  border-radius: var(--juice-r-inner);
+  background: transparent;
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   pointer-events: none;
   transition: width var(--juice-travel), var(--juice-paint);
 }
@@ -1516,14 +1786,15 @@
   z-index: 2;
   width: var(--j-slide-size);
   height: var(--j-slide-size);
-  border-radius: var(--juice-r-control);
+  border-radius: max(0px, calc(var(--juice-r-inner) * var(--juice-corner-scale) - var(--j-slide-inset)));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--fill-on);
   color: var(--fill-slab);
   display: grid;
   place-items: center;
   cursor: grab;
-  box-shadow: var(--juice-keycap-shadow), 0 3px 8px -2px rgb(15 15 14 / 0.22);
+  box-shadow: var(--juice-shadow-pill);
   transition: var(--juice-paint);
   touch-action: none;
 }
@@ -1533,18 +1804,38 @@
 .j-slide-track[data-dragging="true"] .j-slide-progress {
   transition: var(--juice-paint);
 }
+/* Tint only the distance already travelled. */
+.j-slide-progress::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(var(--j-slide-size) / 2) 0 0;
+  background: var(--juice-control-active);
+  opacity: calc(var(--j-slide-progress, 0) * .24);
+  pointer-events: none;
+  transition: opacity var(--juice-fade);
+}
+.j-slide-track[data-confirmed="true"] .j-slide-progress::before { opacity: 0; }
+.j-slide-track[data-confirmed="true"] .j-slide-progress { background: var(--juice-ok-tint); }
+.j-slide-track[data-ready] .j-slide-thumb {
+  background: var(--juice-signal);
+  color: var(--juice-on-signal);
+}
+.j-slide-track[data-ready] .j-slide-label {
+  color: var(--fill-on);
+  padding-inline: 6px calc(var(--j-slide-size) + 15%);
+}
 .j-slide-track[data-confirmed="true"] .j-slide-thumb {
   background: var(--juice-ok);
   color: var(--juice-on-ok);
   cursor: pointer;
 }
-.j-slide-thumb:is(:active:hover, [data-juice-press]) {
+.j-slide-thumb[data-juice-press] {
   box-shadow: var(--juice-contact-shadow), var(--juice-contact-tint);
 }
 .j-slide-thumb > * {
   transition: translate var(--juice-rebound);
 }
-.j-slide-track[data-confirmed="false"] .j-slide-thumb:is(:active:hover, [data-juice-press]) > * {
+.j-slide-track[data-confirmed="false"] .j-slide-thumb[data-juice-press] > * {
   translate: var(--j-press-depth, 3px) 0;
   transition: translate var(--juice-press);
 }
@@ -1583,7 +1874,7 @@
   border-radius: calc(var(--juice-control-height) / 2 + 4px);
   box-shadow: var(--juice-shadow-slab);
   overflow: hidden;
-  transition: width var(--juice-travel), border-radius var(--juice-travel), var(--juice-paint);
+  transition: width var(--juice-travel), border-radius var(--juice-travel), corner-shape var(--juice-travel), var(--juice-paint);
   box-sizing: border-box;
   width: min(100%, 16rem);
   font: var(--juice-type-label);
@@ -1591,7 +1882,8 @@
 .j-island[data-mode="compact"] { width: min(100%, 13.5rem); }
 .j-island[data-mode="expanded"] {
   width: min(100%, 19.5rem);
-  border-radius: var(--juice-r-outer);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-island-trigger {
   background: transparent;
@@ -1607,6 +1899,7 @@
   padding: var(--juice-space-8) var(--juice-space-16);
   text-align: start;
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .j-island .j-island-trigger:focus-visible { outline-offset: -3px; }
 .j-island-trigger .j-reveal-arrow { color: var(--juice-mute); }
@@ -1706,7 +1999,8 @@
   gap: var(--juice-space-8);
   padding: 10px 12px;
   border: 0;
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--fill-on);
   font: var(--juice-type-item);
@@ -1718,10 +2012,12 @@
 .j-morph-symbol {
   display: grid;
   place-items: center;
-  flex: 0 0 32px;
-  height: 32px;
-  background: var(--juice-w12);
-  border-radius: var(--juice-r-sm);
+  flex: 0 0 36px;
+  height: 36px;
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }
 .j-morph-title {
   display: grid;
@@ -1751,33 +2047,19 @@
   flex-wrap: wrap;
   gap: var(--juice-space-6);
 }
-.j-morph-options .j-chip {
+.j-morph-options .j-btn {
   flex: 1 1 auto;
   padding-inline: 6px;
-  justify-content: center;
   min-height: var(--juice-control-height);
-  background: var(--juice-w6);
-  color: var(--juice-soft);
 }
-.j-morph-options .j-chip[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1.5px var(--fill-on);
-  color: var(--fill-on);
-  background: var(--fill-slab);
-}
-.j-morph-detail > .j-chip {
-  min-height: var(--juice-control-height);
-  justify-content: center;
-  color: var(--fill-slab);
-  background: var(--fill-on);
-  margin-top: var(--juice-space-4);
-}
+.j-morph-detail > .j-btn { margin-top: var(--juice-space-4); }
 @container budget (width < 18rem) {
   .j-morph-symbol { display: none; }
   .j-morph-summary { gap: var(--juice-space-6); padding-inline: 10px; }
 }
 @container budget (width < 14.5rem) {
   .j-morph-title > :last-child { display: none; }
-  .j-morph-options .j-chip { padding-inline: 3px; }
+  .j-morph-options .j-btn { padding-inline: 3px; }
   .j-morph-summary .j-badge { padding-inline: 5px; }
 }
 
@@ -1792,7 +2074,6 @@
   letter-spacing: -0.025em;
   font-weight: 620;
 }
-.j-state-amount .j-rolling-num,
 .j-metric-card .j-rolling-num { font-weight: inherit; }
 .j-rolling-digit-col {
   display: inline-block;
@@ -1800,6 +2081,44 @@
   height: 1.15em;
   overflow: hidden;
   vertical-align: bottom;
+}
+.j-rolling-window {
+  display: inline-flex;
+  overflow: hidden;
+  height: 1.15em;
+}
+.j-rolling-window:has(.j-rolling-places[data-upper]) {
+  mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+}
+.j-rolling-places { display: grid; }
+.j-rolling-columns {
+  display: flex;
+  align-items: baseline;
+  grid-area: 1 / 1;
+  justify-content: end;
+}
+.j-rolling-columns > [data-blank] { visibility: hidden; }
+.j-rolling-places[data-upper] > .j-rolling-columns { visibility: hidden; }
+.j-rolling-places[data-upper]::before,
+.j-rolling-places[data-upper]::after {
+  grid-area: 1 / 1;
+  content: attr(data-upper);
+  text-align: end;
+  height: 1.15em;
+  line-height: 1.15;
+}
+.j-rolling-places[data-upper]::after { content: attr(data-lower); translate: 0 100%; }
+.j-rolling-step {
+  display: inline-block;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.j-rolling-step[data-reserve] { position: relative; }
+.j-rolling-step[data-reserve]::before {
+  content: attr(data-reserve);
+  display: block;
+  visibility: hidden;
+  height: 0;
 }
 .j-rolling-digit-ribbon {
   position: relative;
@@ -1823,49 +2142,43 @@
   display: block;
 }
 
-.j-metric-card {
-  padding: 12px;
+.j-metric-reading {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: baseline;
+  gap: 10px;
+  font: var(--juice-content-value-font);
+  font-size: clamp(1.875rem, 10cqi, 2.5rem);
 }
+.j-metric-reading > span:last-child { font: var(--juice-content-unit-font); color: var(--juice-mute); }
 .j-metric-bars {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   margin-inline: -3px;
-  height: 76px;
-  align-items: end;
-  padding-top: 8px;
 }
 .j-metric-bar-btn {
-  height: 100%;
+  display: grid;
+  grid-template-rows: clamp(72px, 25cqi, 110px) auto;
+  gap: 8px;
   border: 0;
   min-width: 0;
   padding: 0 3px;
   background: transparent;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 6px;
   cursor: pointer;
 }
+.j-metric-plot { display: flex; align-items: end; }
 .j-metric-bar-fill {
+  position: relative;
   width: 100%;
-  border-radius: var(--juice-r-sm);
-  background: var(--juice-w12);
-  transition: height var(--juice-travel), background-color var(--juice-fade), box-shadow var(--juice-fade);
-}
-@media (hover: hover) {
-  .j-metric-bar-btn:hover .j-metric-bar-fill {
-    background: var(--juice-w20);
-  }
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: color-mix(in oklab, var(--juice-faint) 38%, var(--fill-slab));
+  transition: height var(--juice-travel), var(--juice-selection);
 }
 .j-metric-bar-btn[data-active="true"] .j-metric-bar-fill {
-  background: var(--fill-on);
+  background-color: var(--juice-control-active);
 }
 .j-metric-bar-btn:is(:active:hover, [data-juice-press]):enabled .j-metric-bar-fill {
-  box-shadow: inset 0 0 0 3em color-mix(in oklab, var(--juice-signal) 58%, transparent);
+  box-shadow: inset 0 0 0 3em color-mix(in oklab, var(--juice-signal-ink) 12%, transparent);
 }
 .j-metric-bar-label {
   font-size: 0.75rem;
@@ -1875,7 +2188,7 @@
   transition: color var(--juice-fade);
 }
 .j-metric-bar-btn[data-active="true"] .j-metric-bar-label {
-  color: var(--fill-on);
+  color: var(--juice-signal-ink);
   font-weight: 610;
 }
 
@@ -1903,7 +2216,8 @@
 .j-send-circle {
   width: 30px;
   height: 30px;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--fill-on);
   color: var(--fill-slab);
@@ -1932,7 +2246,8 @@
   gap: var(--juice-space-8);
   padding: 8px 11px;
   border: 0;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--fill-on);
   font: var(--juice-type-item);
@@ -1982,9 +2297,12 @@
   gap: var(--juice-space-8);
   margin-top: var(--juice-space-8);
   padding: 10px 12px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
 }
+.j-thinking-card[data-step="2"] .j-artifact-pill { background: var(--juice-ok-tint); }
+.j-thinking-card[data-step="2"] .j-artifact-pill > span { color: var(--juice-ok-ink); }
 .j-artifact-pill > span {
   display: grid;
   font: var(--juice-type-caption);
@@ -1994,24 +2312,27 @@
   font: var(--juice-type-code);
   color: var(--fill-on);
 }
-.j-artifact-pill .j-chip { min-width: 5em; justify-content: center; flex: none; }
+.j-artifact-pill .j-btn { min-width: 5em; justify-content: center; flex: none; }
 @container trace (width < 15rem) {
   .j-thinking-steps { padding-inline: 6px; }
   .j-artifact-pill { flex-wrap: wrap; }
-  .j-artifact-pill .j-chip { flex-grow: 1; }
+  .j-artifact-pill .j-btn { flex-grow: 1; }
 }
 
 /* ── 10. CommandPalette (Concentric 20px - 6px = 14px input track) ──────── */
 
-.j-cmd {
-  padding: 6px;
-}
+.j-cmd { padding: var(--juice-space-8); }
+.j-cmd .j-cmd-input-row:focus-within:first-child { box-shadow: inset 0 0 0 var(--juice-focus-width) var(--juice-ring); }
+.j-cmd .j-cmd-item[data-highlighted] svg { color: var(--juice-signal-ink); }
+.j-cmd-help { display: flex; align-items: center; gap: 5px; color: var(--juice-mute); }
+.j-cmd-help .j-kbd:last-child { margin-inline-start: 9px; }
 .j-cmd .j-cmd-input-row {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 10px;
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   margin-bottom: 6px;
   min-height: max(40px, var(--juice-control-height));
@@ -2050,7 +2371,8 @@
   justify-content: space-between;
   padding: 6px 10px;
   border: 0;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: transparent;
   color: var(--juice-soft);
   font: inherit;
@@ -2064,7 +2386,7 @@
   gap: 9px;
 }
 .j-cmd .j-cmd-item[data-highlighted="true"] {
-  background: var(--juice-w12);
+  background: var(--juice-signal-tint);
   color: var(--fill-on);
 }
 
@@ -2082,7 +2404,8 @@
   right: 0;
   bottom: 0;
   padding: 11px 13px;
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--fill-slab);
   color: var(--fill-on);
   box-shadow: var(--juice-shadow-slab);
@@ -2100,8 +2423,9 @@
 }
 .j-split-viewport {
   position: relative;
-  height: 168px;
-  border-radius: var(--juice-r-inner);
+  height: 194px;
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   overflow: hidden;
   background: var(--juice-w6);
   cursor: ew-resize;
@@ -2116,6 +2440,13 @@
   justify-content: space-between;
   box-sizing: border-box;
 }
+.j-split-pane { color: var(--juice-signal-ink); background: var(--juice-signal-tint); }
+.j-split-pane[data-side="before"] { color: var(--juice-mute); background: var(--juice-w6); }
+.j-split-pane[data-side="before"] path:last-child { stroke-dasharray: 5 5; stroke-width: 2; }
+.j-split-pane > div { display: flex; justify-content: space-between; align-items: baseline; font: var(--juice-type-item); }
+.j-split-pane strong { font: var(--juice-type-title); font-variant-numeric: tabular-nums; }
+.j-split-pane > span { font: var(--juice-type-caption); }
+.j-split-pane[data-side="after"] > span { text-align: end; }
 .j-split-viewport:not([data-held]) .j-split-pane { transition: clip-path var(--juice-state), var(--juice-paint); }
 .j-split-viewport:not([data-held]) :is(.j-split-divider, .j-split-knob) { transition: left var(--juice-state), var(--juice-paint); }
 .j-split-divider {
@@ -2130,8 +2461,8 @@
 .j-split-knob {
   position: absolute;
   top: 50%;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--fill-on);
   color: var(--fill-slab);
@@ -2144,12 +2475,27 @@
 
 /* ── 13. OtpField (Concentric 20px - 10px = 10px Verification Slots) ─── */
 
-.j-otp-card {
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.j-code-hint {
+  margin: -10px 0 0;
+  font: var(--juice-content-hint-font);
+  color: var(--juice-content-hint-ink);
 }
+.j-code-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.j-otp-card .j-otp-slot {
+  height: clamp(44px, 15cqi, 56px);
+  font: var(--juice-type-heading);
+  font-size: clamp(1.125rem, 6.6cqi, 1.5rem);
+  font-variant-numeric: tabular-nums;
+}
+.j-otp-card .j-otp-slot[data-filled="true"] {
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
+}
+.j-otp-card[data-complete] .j-otp-slot[data-filled="true"] {
+  background: var(--juice-ok-tint);
+  color: var(--juice-ok-ink);
+}
+.j-otp-card .j-otp-slot:focus { box-shadow: inset 0 0 0 var(--juice-focus-width) var(--juice-ring); }
 .j-otp-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2160,7 +2506,8 @@
   caret-color: var(--juice-ring);
   width: 100%;
   height: 44px;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--juice-w6);
   box-shadow: var(--juice-well-inset), inset 0 0 0 2px transparent;
@@ -2183,56 +2530,13 @@
 
 /* ── 14. PassStrength (Native Reveal Button & Rule Meter) ────────── */
 
-.j-pass-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.j-pass-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 4px 0;
-  font: var(--juice-type-label);
-}
-.j-pass-input-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
-  padding-inline-start: 12px;
-  border-radius: var(--juice-r-inner-card);
-  background: var(--juice-w6);
-  box-shadow: var(--juice-well-inset);
-  transition: var(--juice-paint);
-}
-.j-pass-input {
-  flex: 1 1 0;
-  min-width: 0;
-  align-self: stretch;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fill-on);
-  font: var(--juice-field-size)/1.4 var(--juice-font-mono);
-  caret-color: var(--juice-signal-ink);
-}
-.j-pass-input-wrap:has(.j-pass-input:focus) {
-  outline: 2px solid var(--juice-ring);
-  outline-offset: 1px;
-}
-.j-pass-input-wrap .j-pass-input:focus { outline: none; }
-.j-pass-input-wrap .j-pass-toggle {
-  width: max(82px, 5.25rem);
+.j-pass-card .j-pass-toggle {
+  width: max(80px, 5rem);
   white-space: nowrap;
-  padding-inline: 6px;
+  padding-inline: var(--juice-space-6);
   flex: none;
-  border-radius: var(--juice-r-sm);
 }
-.j-pass-input-wrap .j-pass-toggle:focus-visible { outline-offset: -2px; }
+.j-pass-card .j-input-el[type="password"] { letter-spacing: .09em; }
 .j-pass-bars {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2249,10 +2553,10 @@
 .j-pass-bars[data-tone="ok"] > [data-filled="true"] { background: var(--juice-ok); }
 .j-pass-rules {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.15rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin: 0;
-  padding: 0 4px 4px;
-  gap: 6px;
+  padding: 0;
+  gap: 10px 8px;
   list-style: none;
   font: var(--juice-type-caption);
 }
@@ -2278,23 +2582,15 @@
   box-shadow: none;
 }
 @media (pointer: coarse) {
-  .j-pass-input { font-size: 16px; }
-  .j-pass-input-wrap .j-pass-toggle { min-height: 44px; }
+  .j-pass-card .j-pass-toggle { min-height: 44px; }
 }
 
-/* ── 15. TimeSlotPicker (Concentric 20px - 10px = 10px Day & Slot Matrix) */
+/* ── 15. TimeSlotPicker ────────────────────────────────────── */
 
-.j-slot-card {
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.j-slot-card .j-slab-heading > :first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
+.j-slot-card .j-kit-heading strong { display: inline-flex; align-items: center; gap: 8px; }
+.j-slot-card .j-kit-heading svg { color: var(--juice-signal-ink); }
+.j-slot-card .j-kit-heading .j-badge svg { color: inherit; }
+.j-slot-card .j-state-btn { min-height: 44px; }
 .j-day-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2302,7 +2598,8 @@
 }
 .j-day-btn {
   border: 0;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--juice-soft);
   padding: 7px 4px;
@@ -2331,7 +2628,7 @@
   font-size: 0.75rem;
 }
 .j-day-btn > :last-child {
-  font-size: 0.9375rem;
+  font-size: 1.125rem;
   font-weight: 625;
 }
 .j-day-btn:not([data-active="true"]) > :last-child { color: var(--fill-on); }
@@ -2341,7 +2638,8 @@
   gap: 5px;
 }
 .j-time-pill {
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--juice-w6);
   color: var(--fill-on);
@@ -2364,14 +2662,20 @@
   }
 }
 .j-time-pill > :last-child {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
   font: var(--juice-type-micro);
+  color: var(--juice-mute);
 }
-.j-time-pill:not([data-selected="true"]) > :last-child { color: var(--juice-mute); }
+.j-time-pill svg { opacity: 0; transition: opacity var(--juice-fade); }
 .j-time-pill[data-selected="true"] {
   background: var(--juice-signal-tint);
   color: var(--juice-signal-ink);
-  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--juice-control-active);
 }
+.j-time-pill[data-selected="true"] > :last-child { color: inherit; }
+.j-time-pill[data-selected="true"] svg { opacity: 1; }
 .j-slot-actions {
   display: grid;
   min-width: 0;
@@ -2398,44 +2702,25 @@
   inherits: true;
   initial-value: 0;
 }
-.j-dial-card {
-  --dial-color: var(--juice-ok);
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.j-dial-card { --dial-color: var(--juice-ok); }
 .j-dial-card[data-tone="warn"] { --dial-color: var(--juice-signal); }
 .j-dial-card[data-tone="danger"] { --dial-color: var(--juice-danger); }
-.j-dial-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px 4px 0;
-  font: var(--juice-type-label);
-}
 .j-dial-well {
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  gap: 6px;
-  padding: 6px;
-  border-radius: var(--juice-r-inner-card);
-  background: var(--juice-w6);
-  box-shadow: var(--juice-well-inset);
-  transition: var(--juice-paint);
+  justify-content: space-evenly;
+  gap: 12px;
 }
 .j-dial-stage {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(50%, 116px);
+  width: min(50%, 148px);
   flex: none;
   aspect-ratio: 1;
   border-radius: 50%;
-  font: 650 1.125rem/1 var(--juice-font-ui);
+  font: var(--juice-type-title);
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.025em;
   cursor: grab;
   touch-action: none;
@@ -2476,17 +2761,16 @@
 .j-dial-stage[data-held] .j-dial-thumb circle { scale: 1.23; transition-duration: var(--juice-press-time); }
 .j-dial-readout {
   display: grid;
-  justify-items: end;
-  text-align: end;
+  justify-items: start;
   color: var(--juice-soft);
   font: var(--juice-type-caption);
 }
 .j-dial-readout strong {
   color: var(--fill-on);
-  font: 650 1.625rem/1.2 var(--juice-font-ui);
+  font: var(--juice-type-value);
   letter-spacing: -0.025em;
 }
-.j-dial-readout > :last-child { margin-top: 8px; }
+.j-dial-readout > :last-child { margin-top: 8px; color: var(--juice-mute); text-wrap: balance; }
 .j-dial-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2507,20 +2791,14 @@
 
 /* ── 18. SelectionToolbar (Concentric 20px - 8px = 12px Format Bar) ── */
 
-.j-sel-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-  container-type: inline-size;
-}
 .j-sel-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--fill-on);
   color: var(--fill-slab);
   box-shadow: var(--juice-keycap-shadow);
@@ -2531,7 +2809,8 @@
   scale: none;
   min-width: 36px;
   padding: 0 7px;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   color: inherit;
   font: var(--juice-type-caption);
   gap: 5px;
@@ -2544,13 +2823,12 @@
     color: inherit;
   }
 }
-.j-sel-card .j-sel-bar .j-sel-tool:is(:active, [data-juice-press]) { color: inherit; }
-/* Swap inverse colours together. Fading through grey hides the label mid-press. */
-.j-sel-bar .j-sel-tool[aria-pressed] { transition: box-shadow var(--juice-fade); }
+.j-sel-card .j-sel-bar .j-sel-tool:is(:active, [data-juice-press]):not([aria-pressed="true"]) { color: inherit; }
+.j-sel-bar .j-sel-tool[aria-pressed] { transition: var(--juice-selection); }
 .j-sel-card .j-sel-bar .j-sel-tool[aria-pressed="true"] {
-  --j-contact-bg: var(--fill-slab);
-  background: var(--fill-slab);
-  color: var(--fill-on);
+  --j-contact-bg: var(--juice-control-active);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
   box-shadow: none;
 }
 .j-sel-bar .j-sel-tool:focus-visible {
@@ -2558,12 +2836,18 @@
   outline-offset: -3px;
 }
 .j-sel-preview {
-  padding: 10px 12px;
-  border-radius: var(--juice-r-inner-card);
-  background: var(--juice-w6);
-  box-shadow: var(--juice-well-inset);
-  font: 400 0.875rem/1.5 var(--juice-font-ui);
+  font: var(--juice-type-body);
+  letter-spacing: var(--juice-tracking-body);
   overflow-wrap: anywhere;
+  user-select: text;
+}
+.j-sel-preview mark {
+  background: var(--juice-signal-tint);
+  color: var(--fill-on);
+  padding: .08em .15em;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
   transition: var(--juice-paint);
 }
 .j-sel-preview strong { font-weight: 600; }
@@ -2587,6 +2871,7 @@
   .j-sel-bar:has([data-tool="undo"]) :is([data-tool="bold"], [data-tool="code"]) .j-btn-content > span { display: none; }
 }
 @container (max-width: 17rem) {
+  .j-sel-bar:has([data-tool="undo"]) { gap: 0; }
   .j-sel-bar :is([data-tool="bold"], [data-tool="code"]) .j-btn-content > span,
   .j-sel-bar:has([data-tool="undo"]) [data-tool="rewrite"] .j-btn-content > span,
   .j-sel-bar :is([data-tool="tighten"], [data-tool="css"]) svg { display: none; }
@@ -2594,95 +2879,142 @@
 
 /* ── 19. DataGrid (High-Density Operator Table w/ Crisp Signal Selection) */
 
-.j-grid-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  container-type: inline-size;
-}
-.j-grid-card .j-slab-heading .j-chip {
-  padding-inline: 8px;
-  font-size: 0.75rem;
-}
+.j-grid-card .j-kit-heading { min-height: var(--juice-control-height); }
 .j-grid-table {
+  color: var(--fill-on);
   width: 100%;
-  border-collapse: collapse;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.875rem;
 }
 .j-grid-table th {
-  text-align: left;
+  box-sizing: border-box;
+  text-align: start;
   font-weight: 540;
   font-size: 0.75rem;
   color: var(--juice-mute);
   padding: 6px 8px;
 }
+.j-grid-table th[data-part="selection"] { width: 36px; }
+.j-grid-table th[data-part="region"] { width: 20%; }
+.j-grid-table th[data-part="quota"] { width: 7rem; }
+.j-grid-table [data-part="quota"] { text-align: end; }
+.j-grid-table [data-part="service"] { font-weight: 565; }
+.j-grid-table [data-part="service"] code { display: block; }
 .j-grid-table td {
   padding: 6px 8px;
+  height: max(36px, var(--juice-compact-height));
   border-top: 1px solid var(--juice-edge);
   font-variant-numeric: tabular-nums;
 }
-.j-grid-row {
-  transition: background-color var(--juice-fade);
+.j-grid-row td { transition: var(--juice-paint); }
+.j-grid-row[data-selected] td { background: var(--juice-signal-tint); }
+.j-grid-row :is([data-part="selection"], [data-part="quota"]) {
+  corner-shape: var(--juice-corner-shape);
+  --j-cell-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
 }
-.j-grid-row[data-selected="true"] {
-  background: color-mix(in oklab, var(--juice-signal) 9%, var(--fill-slab));
+.j-grid-row [data-part="selection"] {
+  border-start-start-radius: var(--j-cell-radius);
+  border-end-start-radius: var(--j-cell-radius);
 }
-.j-grid-row[data-selected="true"] .j-chip {
-  background: var(--fill-slab);
-  box-shadow: 0 0 0 1px var(--juice-edge);
+.j-grid-row [data-part="quota"] {
+  border-start-end-radius: var(--j-cell-radius);
+  border-end-end-radius: var(--j-cell-radius);
 }
-.j-grid-row[data-selected="true"] td:first-child {
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
+.j-grid-row code { font: var(--juice-type-code); color: var(--juice-mute); text-transform: uppercase; }
+.j-grid-row .j-btn[data-quota] {
+  width: 100%;
+  min-height: 36px;
+  justify-content: end;
+  padding-inline: 6px;
+  background: var(--juice-w4);
 }
-.j-grid-row[data-selected="true"] td:last-child {
-  border-top-right-radius: 8px;
-  border-bottom-right-radius: 8px;
-}
-.j-inline-input {
-  width: 4.5rem;
-  padding: 0 6px;
-  border-radius: 6px;
+.j-grid-row .j-btn[data-quota] svg { color: var(--juice-mute); }
+.j-grid-row[data-selected] .j-btn[data-quota] { background: var(--fill-slab); }
+.j-grid-digits { direction: ltr; text-align: end; }
+.j-grid-digits > span { display: inline-block; white-space: nowrap; }
+.j-grid-row .j-inline-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  text-align: end;
+  padding: 0 4px;
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
-  background: var(--juice-w12);
+  background: var(--juice-well);
   color: var(--fill-on);
-  font: inherit;
-  font-family: var(--juice-font-mono);
-  font-size: 0.8125rem;
+  font: 560 max(16px, 1rem)/1.3 var(--juice-font-ui);
+  font-variant-numeric: tabular-nums;
+  min-height: 36px;
   outline: 2px solid var(--juice-ring);
-  min-height: 28px;
-  max-width: 100%;
+  outline-offset: -2px;
 }
-
-.j-grid-table td:nth-child(2) {
-  font-weight: 565;
+.j-grid-row .j-inline-input[aria-invalid] { outline-color: var(--juice-danger-ink); }
+.j-grid-row .j-inline-input:focus-visible { outline-offset: 1px; }
+/* The tool strip sits below all rows, so an edit never moves the next cell
+   out from under a click. The same space holds the hint and validation. */
+.j-grid-editor {
+  --j-grid-tool: clamp(36px, 15cqi, 42px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--j-grid-tool)) auto auto;
+  align-items: center;
+  gap: 4px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--juice-edge);
+  margin-block-start: -8px;
+}
+.j-grid-editor .j-icon-btn { --j-icon-size: var(--j-grid-tool); font-size: 1.125rem; }
+.j-grid-editor .j-btn:not(.j-icon-btn) { min-height: var(--j-grid-tool); }
+.j-grid-editor .j-btn:not(.j-icon-btn) svg { display: none; }
+.j-grid-editor [role="status"], .j-grid-limit {
+  font: 520 .8125rem/1.35 var(--juice-font-ui);
+  color: var(--juice-soft);
   overflow-wrap: anywhere;
 }
-@container (max-width: 19rem) {
+.j-grid-editor [data-invalid], .j-grid-limit { color: var(--juice-danger-ink); }
+@container task-card (width < 22rem) {
   .j-grid-table :is(th, td) { padding-inline: 4px; }
-  .j-grid-table .j-kbd { padding-inline: 3px; }
-  .j-grid-table .j-inline-input { width: 3.5rem; padding: 0 3px; }
+  .j-grid-table { font-size: .8125rem; }
+  .j-grid-table th[data-part="selection"] { width: 26px; }
+  .j-grid-table th[data-part="region"] { width: 3rem; }
+  .j-grid-table th[data-part="quota"] { width: 5rem; }
+  .j-grid-table .j-btn[data-quota] .j-btn-leading { display: none; }
+  .j-grid-table .j-btn[data-quota] { padding-inline: 4px; }
+  .j-grid-table td[data-part="service"] { padding-inline-end: 0; letter-spacing: -.015em; }
 }
-@media (pointer: coarse) {
-  .j-inline-input { font-size: max(1rem, 16px); }
+@container task-card (width < 18rem) {
+  .j-grid-editor .j-btn:not(.j-icon-btn) { width: var(--j-grid-tool); padding-inline: 0; }
+  .j-grid-editor .j-btn:not(.j-icon-btn) svg { display: block; }
+  .j-grid-editor .j-btn:not(.j-icon-btn) [data-part="content"] > span { display: none; }
+}
+.j-grid-editor[data-long] { grid-template-columns: repeat(4, auto); justify-content: end; }
+.j-grid-editor[data-long] [role="status"] { grid-column: 1 / -1; }
+.j-grid-editor [role="status"] bdi { display: block; color: var(--fill-on); }
+@container task-card (width < 14rem) {
+  .j-grid-table th[data-part="region"] { width: max(48px, 22cqi); }
+  .j-grid-table th[data-part="quota"] { width: max(80px, 35cqi); }
+  .j-grid-table th { font-size: clamp(12px, 5cqi, .75rem); }
+  .j-grid-table :is(td, code, .j-btn[data-quota]) { font-size: clamp(12px, 5.5cqi, .8125rem); }
+  .j-grid-table .j-inline-input { font-size: max(16px, 6cqi); }
+  .j-grid-editor { grid-template-columns: repeat(4, 1fr); }
+  .j-grid-editor [role="status"] { grid-column: 1 / -1; }
+}
+@media (forced-colors: active) {
+  .j-grid-row .j-inline-input { outline-color: Highlight; }
+  .j-grid-row .j-inline-input[aria-invalid] { outline-style: dashed; }
 }
 
 /* ── 20. TreeExplorer (Hierarchical Keyboard File Tree) ─────────── */
 
-.j-tree-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  container-type: inline-size;
-}
 .j-tree-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 4px 6px;
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--juice-edge);
   font: 0.8125rem/1.45 var(--juice-font-mono);
   overflow-wrap: anywhere;
 }
@@ -2697,7 +3029,8 @@
   gap: 7px;
   min-height: var(--juice-control-height);
   padding: 0 10px;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   color: var(--juice-soft);
   font: var(--juice-type-compact);
   overflow-wrap: anywhere;
@@ -2722,10 +3055,16 @@
 }
 .j-tree-row[aria-expanded="false"] .j-tree-folder > :last-child,
 .j-tree-row[aria-expanded="true"] .j-tree-folder > :first-child { opacity: 0; }
-.j-tree-branch > div { padding-inline-start: 14px; }
+.j-tree-branch > div {
+  margin-inline-start: 17px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--juice-w12);
+}
+.j-tree-row[aria-expanded] { font-weight: 600; color: var(--fill-on); }
+.j-tree-row[aria-expanded] > span:last-child { font: var(--juice-type-caption); color: var(--juice-mute); }
 .j-tree-branch .j-tree-row { margin-top: 2px; }
 .j-tree-card .j-tree-row:focus-visible {
-  outline: 2px solid var(--juice-ring);
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 @media (hover: hover) {
@@ -2742,16 +3081,14 @@
 
 /* ── 21. ResizableSplit (Dual-Pane Workspace Splitter) ──────────── */
 
-.j-resize-card {
-  padding: 6px;
-}
 .j-resize-box {
-  --j-divider: 12px;
   direction: ltr;
   position: relative;
   height: 152px;
-  border-radius: 14px;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
+  cursor: col-resize;
   display: flex;
   overflow: hidden;
   touch-action: pan-y pinch-zoom;
@@ -2775,8 +3112,11 @@
 .j-resize-box:not([data-held]) .j-resize-pane { transition: width var(--juice-state), var(--juice-paint); }
 .j-resize-pane:last-child {
   flex: 1;
-  background: var(--fill-slab);
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
 }
+.j-resize-pane span svg { vertical-align: -3px; }
+@container (width < 5rem) { .j-resize-pane span svg { display: none; } }
 .j-resize-pane span {
   font: var(--juice-type-caption);
   color: var(--juice-mute);
@@ -2784,12 +3124,15 @@
 }
 .j-resize-pane strong {
   font: var(--juice-type-heading);
-  font-size: min(1.125rem, 40cqi);
+  font-size: min(1.5rem, 36cqi);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 .j-resize-handle {
-  width: var(--j-divider);
+  /* Overlay the handle on the boundary so the pointer, the thumb and
+     the split in colour represent precisely the same percentage. */
+  width: var(--juice-target-min);
+  margin-inline: calc(var(--juice-target-min) * -.5);
   background: transparent;
   display: flex;
   align-items: center;
@@ -2799,124 +3142,67 @@
   z-index: 2;
 }
 .j-resize-pill {
-  width: 4px;
+  width: 26px;
   height: 32px;
-  border-radius: 99px;
-  background: var(--juice-faint);
-  transition: var(--juice-paint), height var(--juice-travel);
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--fill-on);
+  transition: var(--juice-paint), scale var(--juice-rebound);
+}
+.j-resize-pill::after {
+  content: "";
+  height: 11px;
+  width: 2px;
+  border-radius: 2px;
+  color: var(--fill-slab);
+  background: currentColor;
+  translate: -2px;
+  transform: skewX(calc(-1 * var(--juice-slant)));
+  box-shadow: 4px 0;
 }
 @media (hover: hover) {
-  .j-resize-handle:hover .j-resize-pill {
-    background: var(--fill-on);
-    height: 44px;
-  }
+  .j-resize-handle:hover .j-resize-pill { scale: var(--j-press-scale, 1.06); }
 }
 .j-resize-handle[data-held="true"] .j-resize-pill {
-  background: var(--fill-on);
-  height: 44px;
+  scale: var(--j-press-scale, 1.12 1.05);
+  box-shadow: 0 0 0 2px var(--fill-slab);
+}
+@media (forced-colors: active) {
+  .j-resize-pill { background: ButtonText; forced-color-adjust: none; }
+  .j-resize-pill::after { color: ButtonFace; }
+  .j-resize-pane:last-child { border-inline-start: 1px solid CanvasText; }
 }
 
 /* ── 22. FilterBar (Faceted Token Filter & Operator Cycler) ─────── */
 
-.j-filter-card {
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.j-filter-tokens { display: grid; gap: 4px; }
+.j-filter-tokens .j-filter-token-val {
+  justify-content: stretch;
+  padding-inline: 12px;
+  min-height: max(40px, var(--juice-target-min));
 }
-.j-filter-token {
-  display: inline-flex;
+.j-filter-token-val .j-btn-content { width: 100%; }
+.j-filter-token-key { margin-inline-end: auto; color: var(--juice-soft); }
+.j-filter-token-val svg { color: var(--juice-mute); }
+.j-filter-token-val strong { font-weight: 600; }
+
+/* ── 23. DrawerSheet ──────────────────────────────────────────── */
+.j-release-status {
+  display: flex;
   align-items: center;
-  border-radius: var(--juice-r-sm);
-  background: var(--juice-w6);
-  overflow: hidden;
-  font-size: 0.8125rem;
-  min-height: max(30px, var(--juice-compact-height));
-  max-width: 100%;
+  gap: 8px;
+  color: var(--juice-soft);
+  font: var(--juice-type-code);
 }
-.j-filter-token-key {
-  padding: 0 7px;
-  color: var(--juice-mute);
-}
-.j-filter-token-val {
-  border: 0;
-  background: var(--juice-w12);
-  color: var(--fill-on);
-  font: inherit;
-  font-weight: 600;
-  padding: 0 8px;
-  cursor: pointer;
-  transition: var(--juice-feedback);
-  align-self: stretch;
-  overflow-wrap: anywhere;
-}
-.j-filter-token .j-filter-token-val:focus-visible {
-  outline-offset: -2px;
-}
-@media (hover: hover) {
-  .j-filter-token-val:hover {
-    background: var(--juice-w20);
-  }
-}
-
-/* ── 23. DrawerSheet (Vaul-Style Scaled Backdrop — Zero Closed Shadow Bleed!) */
-
-.j-drawer-card {
-  padding: 6px;
-}
-.j-drawer-viewport {
-  position: relative;
-  height: 176px;
-  border-radius: var(--juice-r-inner);
-  background: var(--fill-slab);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  transition: var(--juice-paint);
-}
-.j-drawer-viewport[data-open="true"] {
-  background: var(--juice-recessed);
-}
-.j-drawer-backdrop-stage {
-  flex: 1;
-  background: var(--fill-slab);
-  color: var(--fill-on);
-  padding: 14px;
-  border-radius: var(--juice-r-inner);
-  transition: transform var(--juice-travel), opacity var(--juice-fade), border-radius var(--juice-travel), var(--juice-paint);
-  transform-origin: top center;
-}
-.j-drawer-viewport[data-open="true"] .j-drawer-backdrop-stage {
-  transform: scale(0.93) translateY(4px);
-  opacity: 0.65;
-  border-radius: var(--juice-r-inner-card);
-}
-.j-drawer-sheet {
-  position: absolute;
-  left: -1px;
-  right: -1px;
-  bottom: -1px;
-  background: var(--fill-slab);
-  color: var(--fill-on);
-  border-radius: 16px 16px 0 0;
-  box-shadow: none;
-  padding: 8px 15px 13px;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(104%);
-  transition: transform var(--juice-travel), opacity var(--juice-fade), var(--juice-paint);
-}
-.j-drawer-viewport[data-open="true"] .j-drawer-sheet {
-  opacity: 1;
-  pointer-events: auto;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--juice-edge);
-  transform: translateY(0%);
-}
+.j-release-status svg { color: var(--juice-ok-ink); }
 
 /* ── 24. TabsMorph (Concentric 20px - 8px = 12px Workspace Tabs) ──── */
 
 .j-tabs-card {
-  padding: 8px;
+  width: min(100%, 26rem);
+  padding: 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
@@ -2935,7 +3221,7 @@
   align-items: center;
   gap: 4px 8px;
   flex-wrap: wrap;
-  font: var(--juice-type-caption);
+  font: var(--juice-type-label);
   color: var(--juice-soft);
 }
 @container (max-width: 16rem) {
@@ -2956,9 +3242,7 @@
 .j-tabs-panel {
   grid-area: 2 / 1;
   min-width: 0;
-  padding: 12px;
-  border-radius: var(--juice-r-inner-card);
-  background: var(--juice-w6);
+  padding: 6px 8px;
   min-height: 92px;
   display: flex;
   flex-direction: column;
@@ -2990,30 +3274,29 @@
 
 /* ── 25. AudioWaveTrim (Concentric 20px - 8px = 12px + Machined Handles) */
 
-.j-trim-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.j-trim-range {
+  font: var(--juice-type-code);
+  color: var(--juice-soft);
 }
 .j-trim-track {
   position: relative;
-  height: 70px;
-  border-radius: var(--juice-r-inner-card);
+  height: 88px;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   box-shadow: var(--juice-well-inset);
   padding-inline: 9px;
 }
 .j-trim-bars {
   position: absolute;
-  inset: 13px 18px;
+  inset: 16px 18px;
   display: flex;
   align-items: center;
   justify-content: space-around;
   pointer-events: none;
 }
 .j-trim-bars i {
-  width: min(3px, 1.4%);
+  width: min(4px, 1.4%);
   border-radius: 99px;
   background: var(--juice-w20);
   transition: background-color var(--juice-fade);
@@ -3056,9 +3339,15 @@
 .j-trim-track .j-slider-thumb::after {
   content: "";
   position: absolute;
-  inset: 35% 4px;
+  inset: 0;
+  margin: auto;
+  height: 2px;
+  width: 6px;
+  transform: skewY(calc(-1 * var(--juice-slant)));
+  color: var(--juice-on-signal);
   border-radius: 2px;
-  background: var(--juice-on-signal);
+  background: currentColor;
+  box-shadow: 0 -4px, 0 4px;
 }
 .j-trim-track .j-range-handle:focus-visible {
   outline: none;
@@ -3083,9 +3372,7 @@
   color: var(--juice-soft);
   white-space: nowrap;
 }
-.j-trim-card {
-  container-type: inline-size;
-}
+
 @container (width < 282px) {
   .j-trim-clock { order: -1; flex-basis: 100%; }
   .j-trim-actions > .j-btn:last-child { margin-inline-start: auto; }
@@ -3093,23 +3380,22 @@
 
 /* ── 26. CodeDiffReveal (Concentric 20px - 8px = 12px Code Block) ─── */
 
-.j-diff-card {
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  container-type: inline-size;
+.j-diff-card .j-kit-heading strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
-.j-diff-card .j-slab-heading > :first-child {
-  font: 590 0.8125rem/1.45 var(--juice-font-mono);
-}
+.j-diff-card .j-kit-heading :is(svg, small) { color: var(--juice-mute); }
+.j-diff-card .j-kit-heading small { font: var(--juice-type-code); }
 .j-diff-code {
   font-family: var(--juice-font-mono);
   font-size: 0.8125rem;
   line-height: 1.55;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
-  padding: 8px 10px;
+  padding: 12px 8px;
+  user-select: text;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -3119,16 +3405,17 @@
 .j-diff-code .j-diff-line {
   padding: 1px 6px;
   border-radius: 5px;
+  transition: var(--juice-paint);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   display: block;
 }
 .j-diff-line[data-kind="del"] {
-  background: color-mix(in oklab, var(--juice-danger) 14%, transparent);
+  background: var(--juice-danger-tint);
   color: var(--juice-danger-ink);
 }
 .j-diff-line[data-kind="add"] {
-  background: color-mix(in oklab, var(--juice-ok) 15%, transparent);
+  background: var(--juice-ok-tint);
   color: var(--juice-ok-ink);
 }
 
@@ -3139,14 +3426,45 @@
 
 /* ── 27. SkeletonMorph (Concentric Shimmer -> Live Card) ────────── */
 
-.j-skel-card {
-  padding: 12px;
+.j-skel-card .j-kit-heading .j-btn { min-width: 8.5rem; }
+.j-skel-cluster, .j-skel-deploy {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 10px;
+  font: var(--juice-type-caption);
+  color: var(--juice-mute);
 }
-.j-skel-bar {
-  border-radius: 8px;
+.j-skel-cluster > :first-child {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--juice-signal-ink);
+  background: var(--juice-signal-tint);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+}
+.j-skel-cluster strong {
+  display: block;
+  color: var(--fill-on);
+  font: var(--juice-type-item);
+  letter-spacing: var(--juice-tracking-item);
+  margin-bottom: 3px;
+}
+.j-skel-deploy { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--juice-edge); flex-wrap: wrap; }
+.j-skel-deploy strong { margin-inline-start: auto; color: var(--fill-on); }
+/* The actual values size the placeholders, including any wrapped lines. */
+.j-skel-cluster > div, .j-skel-deploy { position: relative; }
+.j-skel-cluster > div > *, .j-skel-deploy > * { transition: opacity var(--juice-swap); }
+.j-skel-content[aria-busy="true"] .j-skel-cluster > div > *,
+.j-skel-content[aria-busy="true"] .j-skel-deploy > * { opacity: 0; transition: none; }
+.j-skel-content[aria-busy="true"] :is(.j-skel-cluster > div, .j-skel-deploy)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
   background: linear-gradient(
     90deg,
     var(--juice-w6) 25%,
@@ -3156,6 +3474,11 @@
   background-size: 200% 100%;
   animation: j-shimmer 1.4s infinite;
 }
+.j-skel-content[aria-busy="true"] .j-skel-cluster > div + div::after {
+  border-radius: 4px;
+  clip-path: polygon(0 8%, 100% 8%, 100% 40%, 0 40%, 0 65%, 70% 65%, 70% 93%, 0 93%);
+}
+.j-skel-content[aria-busy="true"] .j-skel-deploy::after { inset: 12px 0 0; border-radius: 6px; }
 @keyframes j-shimmer {
   from {
     background-position: 200% 0;
@@ -3167,47 +3490,35 @@
 
 /* ── 28. TransferList (Concentric 20px - 8px = 12px Dual Buckets) ─── */
 
-.j-transfer-card {
-  max-width: 100%;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.j-transfer-card { container-type: inline-size; }
-@container (max-width: 18.75rem) {
-  .j-transfer-item span > svg { display: none; }
-}
 .j-transfer-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
-  gap: 6px;
+  gap: 12px;
 }
-.j-transfer-col > :first-child {
-  font: var(--juice-type-micro);
-  font-variant-numeric: tabular-nums;
+.j-transfer-col > :first-child, .j-transfer-empty {
+  font: var(--juice-type-caption);
   color: var(--juice-mute);
   padding: 2px;
 }
-.j-transfer-item svg { flex: none; }
 .j-transfer-col {
   box-sizing: border-box;
-  border-radius: var(--juice-r-inner-card);
-  background: var(--juice-w6);
-  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-height: 128px;
+  gap: 6px;
+  min-height: 120px;
 }
+.j-transfer-empty { align-self: center; margin: auto; text-align: center; }
+.j-transfer-item svg { flex: none; color: var(--juice-mute); }
 .j-transfer-item {
   position: relative;
-  padding: 4px 7px;
-  border-radius: var(--juice-r-sm);
+  padding: 6px 10px;
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
-  background: var(--fill-slab);
+  background: var(--juice-w4);
   color: var(--fill-on);
-  box-shadow: 0 1px 2px rgb(15 15 14 / 0.08), 0 0 0 1px var(--juice-edge);
+  box-shadow: var(--juice-well-inset);
+  transition: var(--juice-feedback);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 550;
@@ -3215,17 +3526,18 @@
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  min-height: max(32px, var(--juice-compact-height));
+  min-height: max(40px, var(--juice-target-min));
   text-align: start;
   gap: 4px;
   overflow-wrap: anywhere;
 }
+.j-transfer-item[aria-pressed="true"] { background: var(--juice-signal-tint); }
+.j-transfer-item[aria-pressed="true"] svg { color: var(--juice-signal-ink); }
 .j-transfer-item:focus { z-index: 1; }
 @media (hover: hover) {
-  .j-transfer-item:hover {
-    box-shadow: 0 2px 6px -2px rgb(15 15 14 / 0.14), 0 0 0 1px var(--juice-w20);
-  }
+  .j-transfer-item:hover { box-shadow: inset 0 0 0 1px var(--juice-w20); }
 }
+.j-transfer-item:is(:active, [data-juice-press]) { box-shadow: var(--juice-contact-tint); }
 
 /* ── Universal Keyboard Focus Rings & Touch Discipline ──────────────── */
 

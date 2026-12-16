@@ -28,13 +28,13 @@ useJuiceAgentNode('nav-pagination', 'NavPagination', () => ({
 </script>
 
 <template>
-  <div id="nav-pagination" class="j-slab j-fnd-card">
-    <div class="j-ai-header">
-      <span class="j-ai-title">Package directory</span>
-      <span class="j-ai-sub">{{ total }} items</span>
+  <div id="nav-pagination" class="j-slab j-task-card j-directory">
+    <div class="j-kit-heading">
+      <strong>Package directory</strong>
+      <span role="status">{{ total }} items</span>
     </div>
     <JBreadcrumbs :segments="path" :current="current" @navigate="navigate" />
-    <div class="j-ai-surface" style="display: grid; justify-items: center; gap: 6px">
+    <div class="j-directory-pages">
       <JPagination v-model="page" :page-count="pageCount" />
       <span role="status" style="font: var(--juice-type-caption); font-variant-numeric: tabular-nums">
         {{ first }}–{{ last }} of {{ total }}

@@ -3,7 +3,7 @@
  * Covers Buttons, Inputs, Selects, Radios, Checkboxes, Sliders, Tags, Calendar,
  * Dialogs, Dropdowns, Popovers, Tooltips, Accordions, Breadcrumbs, Pagination,
  * Alerts, Progress/Meters, Avatars, and Empty States.
- * Strictly adheres to the 320px Bench rhythm and concentric 20px -> 14px -> 10px geometry.
+ * Default nested radii are 20px, 14px and 11px at a 320px card width.
  */
 
 .j-fnd-card {
@@ -59,9 +59,19 @@
   stroke-dashoffset: 24;
   transition-duration: var(--juice-press-time);
 }
-.j-button-kit {
-  container: j-button-kit / inline-size;
+.j-button-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--juice-space-12);
 }
+.j-button-kit .j-button-preview {
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  min-height: 84px;
+  background: radial-gradient(circle, var(--juice-w12) .8px, transparent 1px) center / 12px 12px;
+  box-shadow: inset 0 0 0 1px var(--juice-edge);
+}
+.j-button-controls > label { padding-block-start: 10px; border-top: 1px solid var(--juice-edge); }
 .j-button-kit .j-button-variants {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -77,7 +87,7 @@
   flex-wrap: wrap;
 }
 /* Wrap whole choices when the seven labels no longer fit the two grid rows. */
-@container j-button-kit (width < 17rem) {
+@container task-card (width < 17rem) {
   .j-button-kit .j-button-variants {
     display: flex;
     flex-wrap: wrap;
@@ -90,6 +100,32 @@
 
 /* ── Standard Button Primitive (.j-btn) ──────────────────────────── */
 
+:where(.j-link) {
+  color: inherit;
+  text-decoration: none;
+  text-underline-offset: .18em;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--juice-fade), text-decoration-color var(--juice-fade);
+}
+.j-link:where([data-variant="inline"]) {
+  color: var(--juice-signal-ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
+}
+.j-link:focus-visible {
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: var(--juice-focus-offset);
+}
+@media (hover: hover) {
+  .j-link:where([data-variant="inline"]):hover { text-decoration-color: currentColor; }
+}
+.j-link:is(:active, [data-juice-press]) {
+  color: var(--fill-on);
+  text-decoration-color: currentColor;
+}
+.j-link[data-animate="off"] { transition: none; }
+
 .j-btn {
   --j-btn-pad: var(--juice-space-16);
   --j-spinner-size: 14px;
@@ -100,11 +136,12 @@
   min-height: var(--juice-control-height);
   padding: max(var(--juice-space-4), (var(--juice-control-height) - 1lh) / 2) var(--j-btn-pad);
   border: 0;
-  border-radius: var(--juice-r-control);
-  font: var(--juice-type-label);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  font: var(--juice-content-action-font);
   font-family: inherit;
   font-variant-numeric: tabular-nums;
-  letter-spacing: var(--juice-tracking-label);
+  letter-spacing: var(--juice-content-action-tracking);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -141,7 +178,7 @@
   gap: var(--juice-space-4);
   font-size: .75rem;
   line-height: 1.25;
-  border-radius: max(0px, calc(var(--juice-r-sm) - 1px));
+  border-radius: max(0px, calc((var(--juice-r-sm) - 1px) * var(--juice-corner-scale)));
 }
 .j-btn[data-size="sm"] {
   --j-btn-pad: var(--juice-space-10);
@@ -151,14 +188,14 @@
   gap: var(--juice-space-6);
   font-size: .8125rem;
   line-height: 1.3;
-  border-radius: calc(var(--juice-r-sm) + 1px);
+  border-radius: calc((var(--juice-r-sm) + 1px) * var(--juice-corner-scale));
 }
 .j-btn[data-size="lg"] {
   --j-btn-pad: var(--juice-space-20);
   min-height: 44px;
   padding-block: var(--juice-space-8);
   font-size: .9375rem;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
 }
 .j-btn[data-size^="icon"],
 .j-btn.j-icon-btn {
@@ -174,17 +211,17 @@
 .j-icon-btn[data-size="xs"] {
   --j-icon-size: 24px;
   --j-spinner-size: 12px;
-  border-radius: max(0px, calc(var(--juice-r-sm) - 1px));
+  border-radius: max(0px, calc((var(--juice-r-sm) - 1px) * var(--juice-corner-scale)));
 }
 .j-btn[data-size="icon-sm"],
 .j-icon-btn[data-size="sm"] {
   --j-icon-size: 30px;
-  border-radius: calc(var(--juice-r-sm) + 1px);
+  border-radius: calc((var(--juice-r-sm) + 1px) * var(--juice-corner-scale));
 }
 .j-btn[data-size="icon-lg"],
 .j-icon-btn[data-size="lg"] {
   --j-icon-size: 44px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
 }
 
 .j-btn-content {
@@ -236,59 +273,59 @@
 }
 /* A mounted spinner borrows equal space from both ends. Only the label moves,
  * so entering or leaving loading never pushes an adjacent action sideways. */
-.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading]) {
+.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading], [data-has-trailing]) {
   --j-spinner-shift: calc(var(--j-spinner-size) / 2 + 2px);
   --j-loading-pad: max(var(--j-btn-pad), calc(var(--j-spinner-shift) + 5px));
   padding-inline: var(--j-loading-pad);
 }
-.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"]) > .j-btn-spinner {
-  inset-inline-start: calc(var(--j-loading-pad) - var(--j-spinner-shift));
+/* Size the shared grid cell to the label even on a stretched button.
+ * Swipe actions and icon-only controls replace their content in place. */
+.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading], [data-has-trailing], [data-swipe-side]) {
+  display: inline-grid;
+  grid-template-columns: minmax(0, max-content);
 }
-.j-btn[data-loading="true"]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading]) > .j-btn-content {
+.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading], [data-has-trailing], [data-swipe-side]) > :is(.j-btn-content, .j-btn-spinner) {
+  grid-area: 1 / 1;
+}
+.j-btn[data-loading]:not(.j-icon-btn, [data-size^="icon"], [data-swipe-side]) > .j-btn-spinner {
+  position: relative;
+  justify-self: start;
+  inset-inline-start: calc(-1 * var(--j-spinner-shift));
+}
+.j-btn[data-loading="true"]:not(.j-icon-btn, [data-size^="icon"], [data-has-leading], [data-has-trailing]) > .j-btn-content {
   inset-inline-start: var(--j-spinner-shift);
 }
 
-/* Variants: flat crisp fill + subtle 1px top highlight + soft 1px contact edge (no gradients). */
+/* A primary key follows local ink. The signal variant uses its own
+   matched foreground, even on a dark or branded card. */
 .j-btn[data-variant="primary"],
 .j-btn:not([data-variant]) {
   --j-hover-bg: var(--juice-action-hover);
   --j-contact-bg: var(--juice-action-pressed);
   background: var(--fill-on);
   color: var(--fill-slab);
-  box-shadow: var(--juice-keycap-shadow);
-}
-/* Solid cards can be dark on a light host. Derive contact from the local face. */
-:where([data-fill="dark"], [data-tone="solid"]) .j-btn:is([data-variant="primary"], :not([data-variant])) {
-  --j-hover-bg: color-mix(in oklab, var(--fill-on) 92%, var(--fill-slab));
-  --j-contact-bg: color-mix(in oklab, var(--fill-on) 82%, var(--fill-slab));
-}
-@media (hover: hover) {
-  .j-btn[data-variant="primary"]:hover:not(:disabled, [disabled], [aria-disabled="true"]),
-  .j-btn:not([data-variant]):hover:not(:disabled, [disabled], [aria-disabled="true"]) {
-    background: var(--j-hover-bg);
-  }
 }
 .j-btn[data-variant="signal"] {
-  --j-contact-bg: color-mix(in oklab, var(--juice-signal) 72%, var(--juice-signal-highlight, white));
-  background: var(--juice-signal);
-  color: var(--juice-on-signal);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.28),
-    inset 0 -1px 0 rgb(0 0 0 / 0.12),
-    0 1px 2px color-mix(in oklab, var(--juice-signal) 30%, transparent);
+  --j-hover-bg: var(--juice-control-active);
+  --j-contact-bg: var(--juice-control-active);
+  --j-contact-edge: none;
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
 }
-@media (hover: hover) {
-  .j-btn[data-variant="signal"]:hover:not(:disabled, [disabled], [aria-disabled="true"]) {
-    background: color-mix(in oklab, var(--juice-signal) 92%, var(--juice-signal-highlight, white));
+@supports (color: contrast-color(currentColor)) {
+  .j-btn[data-variant="signal"] {
+    --j-hover-bg: color-mix(in oklab, var(--juice-control-active) 91%, contrast-color(var(--juice-on-control-active)));
   }
 }
 .j-btn[data-variant="secondary"] {
-  background: var(--juice-w6);
+  --j-hover-bg: var(--juice-w12);
+  --j-contact-bg: var(--juice-w20);
+  background: var(--juice-well);
   color: var(--fill-on);
 }
 @media (hover: hover) {
-  .j-btn[data-variant="secondary"]:hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"])) {
-    background: var(--juice-w12);
+  .j-btn:is([data-variant="primary"], [data-variant="secondary"], [data-variant="signal"], :not([data-variant])):hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"], [aria-current="page"])) {
+    background-color: var(--j-hover-bg);
   }
 }
 .j-btn[data-variant="ghost"] {
@@ -297,13 +334,13 @@
   color: var(--juice-soft);
 }
 @media (hover: hover) {
-  .j-btn[data-variant="ghost"]:hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"])) {
+  .j-btn[data-variant="ghost"]:hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"], [aria-current="page"], [data-covered="true"])) {
     background-color: var(--j-hover-bg);
     color: var(--fill-on);
   }
 }
 .j-btn[data-variant="outline"] {
-  --j-contact-edge: inset 0 0 0 1px var(--juice-edge), inset 0 2px 3px rgb(0 0 0 / 0.12);
+  --j-contact-edge: inset 0 0 0 1px var(--juice-edge);
   background: transparent;
   color: var(--fill-on);
   box-shadow: inset 0 0 0 1px var(--juice-w20);
@@ -317,10 +354,6 @@
   --j-contact-bg: color-mix(in oklab, var(--juice-danger) 76%, var(--juice-ink));
   background: var(--juice-danger);
   color: var(--juice-on-danger, #ffffff);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.22),
-    inset 0 -1px 0 rgb(0 0 0 / 0.12),
-    0 1px 2px color-mix(in oklab, var(--juice-danger) 30%, transparent);
 }
 @media (hover: hover) {
   .j-btn[data-variant="danger"]:hover:not(:disabled, [disabled], [aria-disabled="true"]):where(:not([aria-pressed="true"])) {
@@ -345,21 +378,15 @@
   }
 }
 
-/* A raised button's outer shadow would sit on top of the field's focus ring.
- * Keep the highlights on the button face and let pressed states take over. */
-:where(.j-input-box, .j-app-input-group, .j-app-addon) > .j-btn:is([data-variant="primary"], [data-variant="signal"], [data-variant="danger"]) {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.12);
+/* A toggle owns its selection independently of hover and pointer contact. */
+.j-btn[aria-pressed="true"]:where(:not([data-variant="danger"], [data-variant="link"])) {
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
+  box-shadow: var(--juice-shadow-selected);
 }
 
-.j-btn[aria-pressed="true"]:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]) {
-  background: var(--juice-signal-tint);
-  color: var(--juice-signal-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-control-active) 36%, transparent);
-}
-
-/* Strong fills retain their meaning. A selected toggle stays visibly inset
- * even when its label and icon are supplied by the host and never change. */
-.j-btn[aria-pressed="true"]:is([data-variant="primary"], [data-variant="danger"], [data-variant="signal"]) {
+/* Already-accented and destructive buttons also need a non-color cue. */
+.j-btn[aria-pressed="true"]:is([data-variant="danger"], [data-variant="signal"]) {
   box-shadow:
     inset 0 0 0 2px color-mix(in oklab, currentColor 34%, transparent),
     inset 0 2px 4px rgb(0 0 0 / 0.16);
@@ -378,7 +405,12 @@
 /* A held pointer, a short touch and a virtual click share one visual state.
  * Keep the selected value (aria-pressed) independent from momentary contact. */
 .j-btn[aria-pressed] { transition: var(--juice-selection), opacity var(--juice-fade), text-decoration-color var(--juice-fade); }
-.j-btn:is(:active:hover, [data-juice-press]):not([aria-pressed], :disabled, [disabled], [aria-disabled="true"]) {
+/* This selected face inverts polarity. Move label and shadow, but
+   exchange foreground and background as a pair to preserve contrast. */
+.j-btn:is([data-variant="signal"], [aria-pressed]:not([data-variant="danger"], [data-variant="link"])) {
+  transition: box-shadow var(--juice-state), opacity var(--juice-fade), outline-color var(--juice-fade);
+}
+.j-btn:is(:active:hover, [data-juice-press]):not([aria-pressed], [aria-current="page"], :disabled, [disabled], [aria-disabled="true"]) {
   background-color: var(--j-contact-bg);
   box-shadow: var(--j-contact-edge);
 }
@@ -393,7 +425,7 @@
   text-decoration-color: currentColor;
   color: var(--fill-on);
 }
-.j-btn:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]):is(:active:hover, [data-juice-press]):not([aria-pressed], :disabled, [disabled], [aria-disabled="true"]) {
+.j-btn:where([data-variant="ghost"], [data-variant="outline"], [data-variant="secondary"]):is(:active:hover, [data-juice-press]):not([aria-pressed], [aria-current="page"], :disabled, [disabled], [aria-disabled="true"]) {
   color: var(--fill-on);
 }
 @media (forced-colors: active) {
@@ -419,6 +451,7 @@
   min-height: var(--juice-target-min);
   border: var(--juice-space-4) solid transparent;
   border-radius: inherit;
+  corner-shape: inherit;
   background-clip: padding-box;
   /* The well can already have the default ghost hover color. Tint it in place. */
   &:where([data-variant="ghost"]) {
@@ -445,13 +478,14 @@
   height: min(40px, var(--juice-target-min));
   padding-inline: 0;
   min-width: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   font-variant-numeric: tabular-nums;
   transition: var(--juice-feedback), border-radius var(--juice-fade);
 }
 .j-date-range .j-btn[data-range-start],
 .j-date-range .j-btn[data-range-end] {
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
   background: var(--juice-control-active);
   color: var(--juice-on-control-active, var(--juice-on-signal));
   font-weight: 600;
@@ -501,8 +535,9 @@
   height: var(--juice-control-height);
   padding: 0 11px;
   border: 0;
-  border-radius: var(--juice-r-control);
-  background: var(--juice-w6);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-well);
   color: var(--fill-on);
   font: inherit;
   font-size: var(--juice-field-size);
@@ -566,10 +601,11 @@
   overflow-wrap: anywhere;
 }
 .j-field-hint {
-  font: var(--juice-type-caption);
+  font: var(--juice-content-hint-font);
+  letter-spacing: var(--juice-content-hint-tracking);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  color: var(--juice-mute);
+  color: var(--juice-content-hint-ink);
 }
 .j-field-error {
   font: var(--juice-type-caption);
@@ -600,13 +636,14 @@
   min-width: 0;
   min-height: var(--juice-control-height);
   padding: 0 10px;
-  border-radius: var(--juice-r-control);
-  background: var(--juice-w6);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-well);
   box-shadow: var(--juice-well-inset), inset 0 0 0 1px transparent;
   transition: var(--juice-feedback);
 }
 .j-input-box:focus-within {
-  background: var(--juice-w12);
+  background: var(--fill-slab);
   box-shadow: inset 0 0 0 var(--juice-focus-width) var(--juice-ring);
 }
 .j-input-box:has(> .j-btn:first-child) { padding-inline-start: var(--juice-space-4); }
@@ -623,6 +660,13 @@
 /* Leave the native cancel button alone unless Juice supplies a replacement. */
 .j-input-box:has(> .j-input-clear) > .j-input-el[type="search"]::-webkit-search-cancel-button {
   display: none;
+}
+/* Keep a suffix aligned while its clear action appears or retires. */
+.j-input-box > .j-input-clear[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--juice-fade), visibility 0s var(--juice-duration-paint);
 }
 @starting-style {
   .j-input-clear { opacity: 0; }
@@ -723,7 +767,8 @@
   justify-content: space-between;
   gap: 10px;
   padding: 9px 11px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: var(--juice-w6);
   color: var(--fill-on);
@@ -734,26 +779,24 @@
   cursor: pointer;
 }
 @media (hover: hover) {
-  .j-radio-card:hover {
+  .j-radio-card:hover:where(:not([data-disabled])) {
     background: color-mix(in oklab, var(--juice-w6), var(--juice-w12));
   }
 }
 .j-radio-card[data-checked="true"] {
-  background: var(--fill-slab);
+  background: var(--juice-signal-tint);
   box-shadow: inset 0 0 0 1.5px var(--juice-control-active);
 }
 .j-radio-card:focus-visible,
 .j-slider-track:focus-visible,
 .j-fnd-card input[type="range"]:focus-visible,
 .j-avatar-group button:focus-visible,
-.j-num-btn:focus-visible,
 .j-menu-item:focus-visible,
 .j-acc-trigger:focus-visible {
   outline: 2px solid var(--juice-ring);
   outline-offset: 2px;
 }
 .j-radio-card,
-.j-num-btn,
 .j-menu-item,
 .j-acc-trigger,
 .j-select-trigger,
@@ -799,7 +842,7 @@
 }
 /* Native-input RadioCards (checked via :has) — outranks the component's injected fallback. */
 .j-radio-card:has(> input[type="radio"]:checked) {
-  background: var(--fill-slab);
+  background: var(--juice-signal-tint);
   box-shadow: inset 0 0 0 1.5px var(--juice-control-active);
 }
 .j-radio-card:has(> input[type="radio"]:checked) > .j-radio-dot {
@@ -821,27 +864,27 @@
 }
 .j-number-row > :last-child { flex: none; white-space: nowrap; }
 
-.j-native-range {
-  height: var(--juice-target-min);
-  margin: 0;
-  accent-color: var(--fill-on);
-  touch-action: pan-y pinch-zoom;
-}
 .j-num-stepper {
+  box-sizing: border-box;
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   height: calc(var(--juice-compact-height) + var(--juice-space-4));
-  border-radius: 10px;
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   padding: 2px;
   gap: 2px;
 }
+.j-number-row > .j-num-stepper { background: var(--juice-w12); }
 .j-num-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   width: var(--juice-compact-height);
   height: var(--juice-compact-height);
   border: 0;
-  border-radius: 8px;
+  border-radius: max(0px, calc((var(--juice-r-control) - 2px) * var(--juice-corner-scale)));
+  corner-shape: var(--juice-corner-shape);
   background: transparent;
   color: var(--fill-on);
   font: inherit;
@@ -852,10 +895,13 @@
   place-items: center;
 }
 .j-num-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
-.j-num-btn:focus-visible { outline-offset: -2px; }
+.j-num-btn:focus-visible {
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: calc(-1 * var(--juice-focus-width));
+}
 @media (hover: hover) {
   .j-num-btn:hover:not(:disabled) {
     background: var(--juice-w12);
@@ -880,9 +926,9 @@
 :where([data-juice-device="mobile"], [data-juice-device="h5"]) .j-slider-track { min-height: 40px; }
 .j-slider-rail {
   width: 100%;
-  height: 6px;
+  height: 8px;
   border-radius: 99px;
-  background: var(--juice-w12);
+  background: var(--juice-channel);
   box-shadow: var(--juice-well-inset);
   position: relative;
   overflow: hidden;
@@ -891,17 +937,18 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  background: var(--juice-control-active);
+  background: var(--juice-measure, var(--juice-control-active));
   border-radius: 99px;
 }
 .j-slider-thumb {
   position: absolute;
   top: 50%;
   width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--fill-slab);
-  box-shadow: 0 0 0 2px var(--juice-control-active), 0 1px 2px rgb(15 15 14 / 0.18), 0 2px 6px -1px rgb(15 15 14 / 0.16);
+  height: 22px;
+  border-radius: calc(6px * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--fill-on);
+  box-shadow: var(--juice-thumb-shadow);
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: var(--juice-paint);
@@ -915,15 +962,438 @@
 .j-slider-track:not(:active) > .j-slider-thumb {
   transition: left var(--juice-fade), var(--juice-paint);
 }
-.j-range-handle:is(:active:hover, [data-juice-press]):enabled .j-slider-thumb,
-.j-slider-track:active > .j-slider-thumb {
-  box-shadow: 0 0 0 2px var(--juice-control-active), 0 0 0 6px var(--juice-signal-tint);
-}
 .j-range-handle { min-width: var(--juice-compact-height); }
+.j-range-handle:focus-visible { outline: none; z-index: 2; }
+.j-range-handle:focus-visible .j-slider-thumb {
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: 1px;
+}
+.j-range-handle:not(.j-trim-track *) .j-slider-thumb {
+  display: grid;
+  place-items: center;
+}
+/* The paired marks remain legible when the host removes all colour. */
+.j-slider-grip, .j-range-handle:not(.j-trim-track *) .j-slider-thumb::after {
+  content: "";
+  color: var(--fill-slab);
+  width: 2.5px;
+  height: 13px;
+  background: currentColor;
+  border-radius: 2px;
+  translate: -2.5px;
+  box-shadow: 5px 0;
+  transform: skewX(calc(-1 * var(--juice-slant)));
+}
+.j-range-handle:not(.j-trim-track *) .j-slider-thumb::after { scale: .68; }
+@media (forced-colors: active) {
+  .j-range-handle .j-slider-thumb { background: Canvas; border: 1px solid CanvasText; }
+  .j-range-handle:not(.j-trim-track *) .j-slider-thumb::after { background: CanvasText; }
+}
+
+/* Single-value slider. The fill and thumb share a coordinate and a clock.
+ * The handle yields under the finger, the track never changes its hit box. */
+.j-slider {
+  --j-field-gap: 8px;
+  --j-slider-inset: 18px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.j-slider, .j-progress-rail {
+  --j-slider-accent: var(--juice-measure, var(--juice-control-active));
+  --j-slider-well: var(--juice-channel);
+}
+/* A measured fill is bounded. A moving texture means there is no measurement. */
+.j-progress {
+  --j-field-gap: var(--juice-space-8);
+}
+.j-progress > .j-field-label-row {
+  flex-wrap: wrap;
+  padding: 0;
+  gap: var(--juice-space-4) var(--juice-space-12);
+  font: var(--juice-content-subject-font);
+  color: var(--juice-content-subject-ink);
+  letter-spacing: var(--juice-content-subject-tracking);
+}
+.j-progress-value {
+  margin-inline-start: auto;
+  font: var(--juice-type-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-content-value-ink);
+  transition: color var(--juice-fade);
+}
+.j-progress[data-indeterminate] .j-progress-value,
+.j-progress[data-status="paused"] .j-progress-value { color: var(--juice-soft); }
+.j-progress[data-status="complete"] .j-progress-value { color: var(--juice-ok-ink); }
+.j-progress[data-status="error"] .j-progress-value { color: var(--juice-danger-ink); }
+.j-progress-rail.j-slider-rail {
+  height: var(--juice-space-12);
+  background: var(--j-slider-well);
+  box-shadow: var(--juice-well-inset);
+}
+.j-progress-fill {
+  position: relative;
+  height: 100%;
+  background: var(--j-slider-accent);
+  border-radius: inherit;
+  corner-shape: inherit;
+  transition: width var(--juice-swap), background-color var(--juice-state), opacity var(--juice-fade);
+}
+.j-progress-fill[data-streaming] {
+  /* Start just inside the new segment to avoid a stationary frame each
+     time the browser replaces the unfinished transition. */
+  transition: width 128ms linear -14ms, background-color var(--juice-state), opacity var(--juice-fade);
+}
+.j-progress-fill[data-restart] { transition-property: background-color, opacity; }
+/* A long reading can use separate blocks. The measured fill still travels
+   continuously through them. A compact rail keeps its continuous edge. */
+.j-progress > .j-progress-rail:not([data-indeterminate]) {
+  --j-height: var(--juice-progress-height, 14px);
+  --j-gap: var(--juice-progress-gap, 2px);
+  --j-cut: calc(var(--j-height) * abs(tan(var(--juice-slant))));
+  height: var(--j-height);
+  width: calc(100% - var(--j-cut));
+  margin-inline: calc(var(--j-cut) / 2);
+  border-radius: var(--juice-progress-radius, 3px);
+  transform: skewX(calc(-1 * var(--juice-slant)));
+  mask-image: linear-gradient(90deg, black 0 calc(100% - var(--j-gap)), transparent calc(100% - var(--j-gap)));
+  mask-size: calc((100% + var(--j-gap)) / var(--juice-progress-count, 27)) 100%;
+  mask-repeat: repeat-x;
+}
+.j-progress > .j-progress-rail:not([data-indeterminate]) .j-progress-fill { border-radius: 0; }
+.j-progress-rail[data-status="complete"] .j-progress-fill { background: var(--juice-ok); }
+.j-progress-rail[data-status="paused"] .j-progress-fill { background: var(--juice-mute); }
+.j-progress-rail[data-status="error"] .j-progress-fill { background: var(--juice-danger); }
+.j-progress-rail[data-indeterminate] {
+  background: color-mix(in oklab, var(--j-slider-accent) 12%, var(--fill-slab));
+}
+.j-progress-rail[data-indeterminate] .j-progress-fill {
+  opacity: 0;
+  transition: opacity var(--juice-fade), width 0s var(--juice-duration-paint);
+}
+.j-progress-rail::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--juice-fade);
+  color: var(--j-slider-accent);
+  /* Keep the hatching still. Only a soft highlight travels along it. */
+  background: repeating-linear-gradient(calc(90deg + var(--juice-slant)), currentColor 0 5px, transparent 5px 12px);
+  mask-image: linear-gradient(90deg, #0005 30%, #000 50%, #0005 70%);
+  mask-size: 240% 100%;
+  mask-position: 50% 0;
+}
+.j-progress-rail[data-indeterminate]::after { opacity: .9; }
+.j-progress-rail[data-indeterminate][data-status="active"]::after {
+  animation: j-progress-flow 1.8s linear infinite;
+}
+.j-progress-rail[data-indeterminate][data-status="paused"]::after { color: var(--juice-mute); }
+.j-progress-rail[data-indeterminate][data-status="error"]::after { color: var(--juice-danger); }
+@keyframes j-progress-flow {
+  from { mask-position: 100% 0; }
+  to { mask-position: 0% 0; }
+}
+.j-progress-rail:dir(rtl)[data-indeterminate][data-status="active"]::after { animation-direction: reverse; }
+@media (forced-colors: active) {
+  .j-progress-rail.j-slider-rail { outline: 1px solid CanvasText; }
+  .j-progress > .j-progress-rail:not([data-indeterminate]) { mask: none; transform: none; }
+  .j-progress-rail.j-slider-rail .j-progress-fill, .j-progress-rail::after {
+    forced-color-adjust: none;
+    color: Highlight;
+    background-color: Highlight;
+  }
+  .j-progress-rail::after { background-color: transparent; mask: none; }
+}
+
+.j-slider .j-number-row {
+  padding: 0;
+  color: var(--juice-content-subject-ink);
+  font: var(--juice-content-subject-font);
+  letter-spacing: var(--juice-content-subject-tracking);
+}
+.j-slider-description {
+  display: block;
+  margin-top: 2px;
+  color: var(--juice-content-hint-ink);
+  font: var(--juice-content-hint-font);
+  letter-spacing: var(--juice-content-hint-tracking);
+}
+.j-slider .j-slider-value {
+  font: var(--juice-content-value-font);
+  letter-spacing: var(--juice-content-value-tracking);
+  font-variant-numeric: tabular-nums;
+  color: var(--juice-content-value-ink);
+  transition: color var(--juice-fade);
+}
+.j-slider-value .j-rolling-num {
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.j-slider-value > .j-slider-unit {
+  margin-inline-start: 4px;
+  color: var(--juice-content-unit-ink);
+  font: var(--juice-content-unit-font);
+  letter-spacing: var(--juice-content-unit-tracking);
+}
+.j-slider:is([data-dragging], :has(:focus-visible)) .j-slider-value {
+  color: var(--juice-content-value-active-ink);
+}
+.j-slider > .j-slider-track {
+  margin-inline: var(--j-slider-inset);
+  height: 68px;
+  border-radius: var(--juice-r-control);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.j-slider > .j-slider-track::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--j-slider-inset));
+}
+/* The ring follows the value, including when a key repeats. */
+.j-slider > .j-slider-track:focus-visible { outline: none; }
+.j-slider-track:focus-visible .j-slider-thumb::before {
+  outline: var(--juice-focus-width) solid var(--juice-ring);
+  outline-offset: var(--juice-focus-offset);
+}
+.j-slider > .j-slider-track[data-held] { cursor: grabbing; }
+.j-slider .j-slider-rail {
+  height: 11px;
+  background: var(--j-slider-well);
+  box-shadow: var(--juice-well-inset);
+  transition: var(--juice-paint);
+  scale: 1 calc(1 + var(--j-slider-contact) * .12);
+}
+.j-slider .j-slider-fill {
+  left: 0;
+  background: var(--j-slider-accent);
+}
+/* One interpolated position drives the fill, thumb and the local rise of
+ * the ruler. A pointer owns travel directly. Release settles all three. */
+@property --j-slider-position {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --j-slider-contact {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.j-slider > .j-slider-track {
+  /* Expose the exact same animated position to custom thumbs and fills. */
+  --juice-position: calc(var(--j-slider-position) * 1%);
+  --j-slider-contact: 0;
+  transition: --j-slider-position var(--juice-swap), --j-slider-contact var(--juice-state);
+}
+.j-slider > .j-slider-track[data-held] {
+  --j-slider-contact: 1;
+  transition: --j-slider-position var(--juice-swap), --j-slider-contact var(--juice-fade);
+}
+.j-slider > .j-slider-track[data-following] {
+  transition: --j-slider-contact var(--juice-fade);
+}
+.j-slider .j-slider-track > .j-slider-thumb {
+  left: var(--juice-position);
+  transition: var(--juice-paint);
+}
+.j-slider .j-slider-track .j-slider-fill {
+  width: var(--juice-position);
+  transition: var(--juice-paint);
+}
+.j-slider-ticks {
+  position: absolute;
+  inset: calc(50% + 21px) 0 auto;
+  height: 13px;
+  pointer-events: none;
+}
+.j-slider-ticks i {
+  /* Smoothstep gives adjacent marks equal weight halfway between stops.
+     Both slopes flatten out at the centre and at the edges of the falloff. */
+  --delta: calc(var(--j-slider-position) * var(--intervals) / 100 - var(--tick));
+  --distance: max(var(--delta), calc(-1 * var(--delta)));
+  --near: clamp(0, calc(1 - var(--distance) / 2.65), 1);
+  --rise: calc(var(--near) * var(--near) * (3 - 2 * var(--near)));
+  --peak: clamp(0, calc(1 - var(--distance)), 1);
+  --emphasis: calc(var(--peak) * var(--peak) * (3 - 2 * var(--peak)));
+  --base: 4.5;
+  --ink: color-mix(in oklab, var(--fill-on) 44%, var(--fill-slab));
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--tick) * 100% / var(--intervals));
+  width: 2px;
+  translate: -50% 0;
+  border-radius: 2px;
+  transform-origin: center bottom;
+  background: color-mix(in oklab, var(--ink), var(--juice-signal-ink) calc(100% * (var(--emphasis) * .68 + var(--rise) * .32)));
+  --rest: calc(var(--base) + (9 - var(--base)) * var(--rise));
+  --lift: calc(var(--j-slider-contact) * (2 * var(--rise) + 2 * var(--emphasis)));
+  height: 13px;
+  scale: calc(.8 + .15 * var(--rise) + .4 * var(--emphasis)) calc((var(--rest) + var(--lift)) / 13);
+}
+.j-slider-ticks i[data-major] {
+  --base: 8;
+  --ink: var(--juice-faint);
+}
+.j-slider-origin {
+  /* Keep the diamond and its stem proportional as they fold into the
+     ruler. Distance tracks the hand, while release has its own fade. */
+  --delta: calc((var(--j-slider-position) - var(--origin)) * max(16, var(--intervals)) / 100);
+  --distance: max(var(--delta), calc(-1 * var(--delta)));
+  --away: clamp(0, calc((var(--distance) - .75) / 1.5), 1);
+  position: absolute;
+  left: calc(var(--origin) * 1%);
+  bottom: 0;
+  translate: -50% 0;
+  width: 2px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--juice-content-reference-marker-ink);
+  transform-origin: center bottom;
+  scale: calc(var(--away) * var(--away) * (3 - 2 * var(--away)));
+  transform: scale(.4);
+  opacity: 0;
+  transition: opacity var(--juice-state), transform var(--juice-state);
+}
+.j-slider-origin::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 1px);
+  translate: -50% 0;
+  rotate: 45deg;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: inherit;
+}
+.j-slider-origin[data-visible] {
+  transform: scale(1);
+  opacity: 1;
+  transition: opacity var(--juice-fade), transform var(--juice-fade);
+  transition-delay: var(--juice-duration-press);
+  @starting-style { opacity: 0; transform: scale(.4); }
+}
+.j-slider .j-slider-thumb {
+  pointer-events: auto;
+  width: 34px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+  background: none;
+}
+.j-slider-track:not([data-held]) > .j-slider-thumb { cursor: grab; }
+.j-slider[data-disabled] { color: var(--juice-mute); }
+.j-slider[data-disabled] .j-slider-track {
+  cursor: default;
+  touch-action: auto;
+  opacity: .55;
+}
+.j-slider[data-disabled] .j-slider-thumb { pointer-events: none; }
+.j-slider .j-slider-thumb::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--fill-on);
+  box-shadow: var(--juice-thumb-shadow);
+  transition: scale var(--juice-rebound), box-shadow var(--juice-fade);
+}
+.j-slider-grip {
+  position: relative;
+  transition: color var(--juice-fade), scale var(--juice-rebound);
+}
+@media (hover: hover) {
+  .j-slider:not([data-disabled]) .j-slider-thumb:hover::before { scale: var(--j-press-scale, 1.07 1.04); }
+  .j-slider:not([data-disabled]) .j-slider-thumb:hover .j-slider-grip { scale: var(--j-press-scale, 1.06); }
+}
+.j-slider .j-slider-track[data-held] .j-slider-thumb::before {
+  scale: var(--j-press-scale, 1.16 1.08);
+  box-shadow: 0 0 0 2px var(--fill-slab), var(--juice-thumb-shadow);
+}
+.j-slider .j-slider-track[data-held] .j-slider-grip {
+  scale: var(--j-press-scale, 1.12 1);
+}
+.j-slider-limits {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--juice-content-reference-ink);
+  font: var(--juice-content-reference-font);
+  letter-spacing: var(--juice-content-reference-tracking);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.j-slider-limits > :last-child { text-align: end; }
+@media (prefers-contrast: more) {
+  .j-slider .j-slider-rail, .j-progress-rail.j-slider-rail { box-shadow: inset 0 0 0 1px var(--juice-faint); }
+  .j-progress > .j-progress-rail:not([data-indeterminate]) { mask: none; }
+  .j-progress-rail.j-slider-rail[data-status="active"] .j-progress-fill,
+  .j-slider .j-slider-fill { background: var(--juice-signal-ink); }
+  .j-slider-ticks i { --ink: var(--juice-mute); }
+}
+@media (forced-colors: active) {
+  .j-slider > .j-slider-track:focus-visible { outline: 2px dashed Highlight; outline-offset: 2px; }
+  .j-slider .j-slider-rail { outline: 1px solid CanvasText; }
+  .j-slider :is(.j-slider-fill, .j-slider-ticks i, .j-slider-origin, .j-slider-grip) { forced-color-adjust: none; }
+  .j-slider .j-slider-fill { background: Highlight; }
+  .j-slider .j-slider-ticks :is(i, .j-slider-origin) { background: CanvasText; }
+  .j-slider .j-slider-grip { color: CanvasText; }
+  .j-slider .j-slider-thumb::before { background: Canvas; outline: 2px solid CanvasText; }
+}
+.j-compute-limits > .j-number-row { border-top: 1px solid var(--juice-w12); padding: 14px 0 0; }
 
 /* ── Menu, Select, Accordion, Breadcrumbs, Pagination ────────────── */
 
-.j-ai-surface.j-inline-stack { gap: 0; }
+.j-inline-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+.j-block-selection { display: inline-flex; gap: 10px; align-items: center; font: var(--juice-type-label); }
+.j-block-selection svg, .j-sharing .j-share-trigger .j-btn-leading { color: var(--juice-signal-ink); }
+.j-block-actions .j-inline-stack > div:first-child {
+  background: var(--juice-w6);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  padding: 5px 6px 5px 14px;
+}
+.j-block-actions [aria-expanded="true"].j-icon-btn { background: var(--juice-signal-tint); color: var(--juice-signal-ink); }
+.j-sharing-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* Keep an exterior focus ring inside the disclosure's clipping edge. */
+.j-sharing .j-inline-panel { margin-inline: -5px; margin-block-end: -5px; }
+.j-sharing .j-inline-panel > :first-child { padding-inline: 5px; padding-block-end: 5px; }
+.j-copy-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--juice-edge);
+  padding-block-start: 14px;
+}
+.j-copy-address > .j-btn { flex: none; }
+.j-sharing > :last-child { margin: -8px -10px; }
+.j-sharing .j-btn.j-share-trigger { background: var(--juice-w6); padding-inline: 12px; min-height: 44px; }
+.j-directory-pages {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding-block-start: 14px;
+  border-top: 1px solid var(--juice-edge);
+}
+.j-directory-pages > [role="status"] { color: var(--juice-mute); font: var(--juice-type-caption); }
+/* Seven 36px targets fit a narrow phone by borrowing the card gutters.
+   The DOM, tab sequence and the two end positions stay in the same order. */
+@container task-card (width < 264px) {
+  .j-directory-pages .j-pagination {
+    width: min(252px, 100% + 24px);
+    margin-inline: -12px;
+    gap: 0;
+  }
+}
+.j-directory .j-breadcrumbs-list { row-gap: 4px; }
+
 .j-inline-stack > .j-inline-panel { align-self: stretch; }
 .j-inline-panel > :first-child > :first-child { margin-block-start: var(--juice-space-8); }
 .j-inline-panel .j-menu-item:focus-visible { outline-offset: calc(-1 * var(--juice-focus-width)); }
@@ -964,11 +1434,16 @@
   align-content: start;
   gap: var(--juice-space-4);
   padding: var(--juice-space-10);
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--fill-slab);
   color: var(--fill-on);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+.j-nav-links > a[aria-current="location"] {
+  background: var(--juice-signal-tint);
+  box-shadow: inset 0 0 0 1.5px var(--juice-control-active);
 }
 .j-nav-links > a:focus-visible { outline-offset: calc(-1 * var(--juice-focus-width)); }
 @container j-nav (width < 15rem) {
@@ -1018,6 +1493,16 @@
   background: var(--juice-w12);
   color: var(--fill-on);
 }
+/* Listbox highlighting can be transient. Tint only committed choices. */
+.j-menu-item:is([aria-checked="true"], [aria-pressed="true"]):where(:not([data-tone="danger"])),
+.j-select-item[aria-selected="true"] {
+  background: var(--juice-signal-tint);
+  box-shadow: inset 0 0 0 1px var(--juice-control-active);
+  color: var(--fill-on);
+  &[data-highlighted="true"] {
+    background: color-mix(in oklab, var(--juice-control-active) 21%, var(--fill-slab));
+  }
+}
 .j-menu-item[data-tone="danger"] {
   color: var(--juice-danger-ink);
 }
@@ -1028,7 +1513,8 @@
 }
 
 .j-acc-item {
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   overflow: hidden;
 }
@@ -1041,7 +1527,8 @@
   padding: var(--juice-space-8) var(--juice-space-12);
   gap: var(--juice-space-8);
   text-align: start;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   background: transparent;
   color: var(--juice-soft);
@@ -1089,7 +1576,8 @@
 }
 .j-acc-list > .j-acc-item > .j-reveal > div > .j-acc-body {
   padding: var(--juice-space-12);
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
 }
 
@@ -1103,7 +1591,8 @@
 
 .j-alert {
   padding: 9px 11px;
-  border-radius: 12px;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--juice-soft);
   display: flex;
@@ -1192,8 +1681,8 @@
   .j-avatar-group button.j-avatar:not([aria-pressed="true"]):hover { background-color: var(--juice-w20); }
 }
 .j-avatar-group .j-avatar[aria-pressed="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
   z-index: 1;
 }
 .j-avatar-group .j-avatar:focus-visible {
@@ -1325,7 +1814,8 @@
   bottom: 0;
   right: 0;
   width: min(24rem, 100%);
-  border-radius: var(--juice-r-outer) 0 0 var(--juice-r-outer);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale)) 0 0 calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   animation: j-sheet-in-right 220ms var(--juice-out) both;
 }
 .j-sheet-content[data-side="left"] {
@@ -1333,21 +1823,24 @@
   bottom: 0;
   left: 0;
   width: min(24rem, 100%);
-  border-radius: 0 var(--juice-r-outer) var(--juice-r-outer) 0;
+  border-radius: 0 calc(var(--juice-r-outer) * var(--juice-corner-scale)) calc(var(--juice-r-outer) * var(--juice-corner-scale)) 0;
+  corner-shape: var(--juice-corner-shape);
   animation: j-sheet-in-left 220ms var(--juice-out) both;
 }
 .j-sheet-content[data-side="top"] {
   left: 0;
   right: 0;
   top: 0;
-  border-radius: 0 0 var(--juice-r-outer) var(--juice-r-outer);
+  border-radius: 0 0 calc(var(--juice-r-outer) * var(--juice-corner-scale)) calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   animation: j-sheet-in-top 220ms var(--juice-out) both;
 }
 .j-sheet-content[data-side="bottom"] {
   left: 0;
   right: 0;
   bottom: 0;
-  border-radius: var(--juice-r-outer) var(--juice-r-outer) 0 0;
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale)) calc(var(--juice-r-outer) * var(--juice-corner-scale)) 0 0;
+  corner-shape: var(--juice-corner-shape);
   animation: j-sheet-in-bottom 220ms var(--juice-out) both;
 }
 @keyframes j-sheet-in-right {
@@ -1577,12 +2070,10 @@
   box-sizing: border-box;
 }
 .j-select-item[aria-selected="true"] {
-  color: var(--fill-on);
   font-weight: 590;
-  background: var(--juice-signal-tint);
 }
-.j-select-item[aria-selected="true"][data-highlighted="true"] {
-  background: color-mix(in oklab, var(--juice-control-active) 21%, var(--fill-slab));
+.j-select-item[aria-selected="true"] .j-select-item-hint {
+  color: var(--juice-soft);
 }
 .j-select-item[aria-disabled="true"] {
   opacity: 0.45;
@@ -1604,7 +2095,7 @@
 }
 .j-select-check {
   flex-shrink: 0;
-  color: var(--fill-on);
+  color: var(--juice-signal-ink);
 }
 .j-select-search-wrap {
   box-sizing: border-box;
@@ -1688,7 +2179,8 @@
 }
 .j-radio-item[data-variant="card"] {
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
 }
 @media (hover: hover) {
@@ -1697,7 +2189,7 @@
   }
 }
 .j-radio-item[data-variant="card"][data-checked="true"] {
-  background: var(--fill-slab);
+  background: var(--juice-signal-tint);
   box-shadow: inset 0 0 0 1.5px var(--juice-control-active);
 }
 .j-radio-item[data-variant="chip"] {
@@ -1716,11 +2208,44 @@
   }
 }
 .j-radio-item[data-variant="chip"][data-checked="true"] {
-  background: var(--fill-on);
-  color: var(--fill-slab);
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
 }
 .j-radio-item-content {
   min-width: 0;
+}
+/* Keep the sample color intact. The ring and check carry selection. */
+.j-radio-item[data-variant="swatch"] {
+  justify-content: center;
+  padding: 0;
+  border-radius: 50%;
+  width: var(--juice-target-min);
+  min-height: var(--juice-target-min);
+}
+.j-radio-swatch {
+  display: grid;
+  place-items: center;
+  width: var(--j-swatch-size, 24px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  transition: var(--juice-tap);
+}
+.j-radio-item[data-checked="true"] .j-radio-swatch {
+  box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 4px var(--juice-control-active);
+}
+.j-radio-swatch svg {
+  opacity: 0;
+  scale: .6;
+  transition: scale var(--juice-rebound), opacity var(--juice-swap);
+}
+.j-radio-item[data-checked="true"] .j-radio-swatch svg { opacity: 1; scale: 1; }
+@media (hover: hover) {
+  .j-radio-item:enabled:hover .j-radio-swatch { scale: 1.07; }
+}
+.j-radio-item:enabled:is(:active, [data-juice-press]) .j-radio-swatch {
+  scale: .9;
+  transition-duration: var(--juice-press-time);
 }
 
 .j-collapsible {
@@ -1739,7 +2264,8 @@
 
 .j-surface {
   box-sizing: border-box;
-  border-radius: var(--juice-r-outer);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--fill-slab);
   color: var(--fill-on);
   user-select: text;
@@ -1754,9 +2280,10 @@
   box-shadow: inset 0 0 0 1px var(--juice-edge);
 }
 .j-surface[data-variant="recessed"] {
-  border-radius: var(--juice-r-inner);
-  background: var(--juice-w6);
-  box-shadow: none;
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-well);
+  box-shadow: var(--juice-well-inset);
 }
 .j-surface[data-variant="glass"] {
   background: color-mix(in oklab, var(--fill-slab) 78%, transparent);
@@ -1770,12 +2297,10 @@
 .j-surface[data-padding="lg"] { padding: 24px; }
 @media (hover: hover) {
   .j-surface[data-interactive="true"]:hover {
-    background: var(--juice-w6);
+    background-color: var(--juice-w6);
   }
-}
-@media (hover: hover) {
   .j-surface[data-variant="recessed"][data-interactive="true"]:hover {
-    background: var(--juice-w12);
+    background-color: color-mix(in oklab, var(--juice-well) 92%, var(--fill-on));
   }
 }
 
@@ -1888,7 +2413,8 @@
   text-align: center;
   gap: 8px;
   padding: 28px 20px;
-  border-radius: var(--juice-r-inner);
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: var(--juice-w6);
   color: var(--fill-on);
   user-select: text;
@@ -1989,11 +2515,16 @@
   font-size: .8125rem;
   font-weight: 520;
 }
-.j-breadcrumbs-link[data-current="true"],
+.j-btn.j-breadcrumbs-link[data-current="true"] {
+  background: var(--juice-control-active);
+  color: var(--juice-on-control-active);
+  font-weight: 600;
+}
 .j-breadcrumbs-text[data-current="true"] {
   font-weight: 600;
-  color: var(--fill-on);
+  color: var(--juice-signal-ink);
 }
+.j-breadcrumbs [data-current="true"] .j-breadcrumbs-icon { color: inherit; }
 .j-breadcrumbs-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2023,15 +2554,15 @@
   left: 0;
 }
 .j-page-indicator,
-.j-pagination:not([data-indicator]) .j-pagination-btn[aria-current] {
-  background: var(--juice-signal-tint);
-  box-shadow: inset 0 0 0 1px var(--juice-control-active);
-  border-radius: calc(var(--juice-r-sm) + 1px);
+.j-pagination:not([data-indicator]) .j-pagination-btn[aria-current="page"] {
+  background: var(--juice-control-active);
+  box-shadow: var(--juice-shadow-selected);
+  border-radius: calc((var(--juice-r-sm) + 1px) * var(--juice-corner-scale));
 }
-.j-pagination .j-pagination-btn[aria-current] {
-  --j-hover-bg: transparent;
-  color: var(--fill-on);
+.j-pagination-btn:is([aria-current="page"]:not([data-covered]), [data-covered="true"]) {
+  color: var(--juice-on-control-active);
 }
+.j-pagination-btn[data-covered] { transition-duration: var(--juice-press-time); }
 @media (forced-colors: active) {
   .j-pagination-btn[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
@@ -2088,6 +2619,7 @@
   overscroll-behavior: contain;
   scroll-padding-block: 8px;
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .j-scroll-viewport:focus-visible {
   outline: 2px solid var(--juice-ring);
@@ -2135,4 +2667,437 @@
 .j-scroll-track:is(:hover, :active) .j-scroll-thumb::after {
   background: var(--juice-scroll-active);
   transform: scaleX(1);
+}
+
+.j-slab.j-task-card:is(.j-deploy-options, .j-upload, .j-monitor) { gap: 0; }
+.j-upload .j-kit-heading, .j-monitor .j-kit-heading { margin-block-end: var(--juice-space-16); }
+.j-deploy-options .j-kit-heading { margin-block-end: var(--juice-space-6); }
+.j-deploy-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--juice-row-height);
+  padding-block: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.j-deploy-option:last-child { padding-block-end: 0; }
+.j-deploy-option + .j-deploy-option { border-top: 1px solid var(--juice-edge); }
+.j-deploy-option strong {
+  display: block;
+  font: var(--juice-content-subject-font);
+  letter-spacing: var(--juice-content-subject-tracking);
+  color: var(--juice-content-subject-ink);
+}
+.j-deploy-option strong + span {
+  display: block;
+  margin-block-start: 2px;
+  font: var(--juice-content-hint-font);
+  color: var(--juice-content-hint-ink);
+}
+.j-deploy-icon, .j-upload-kind {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  color: var(--juice-mute);
+  background: var(--juice-w6);
+  transition: var(--juice-paint), transform var(--juice-rebound);
+}
+.j-deploy-option[data-on] .j-deploy-icon { background: var(--juice-signal-tint); color: var(--juice-signal-ink); }
+.j-deploy-option[data-setting="preview-comments"][data-on] .j-deploy-icon {
+  background: var(--juice-info-tint); color: var(--juice-info-ink);
+}
+.j-deploy-option[data-setting="strict-typecheck"][data-on] .j-deploy-icon,
+.j-upload-row[data-done] .j-upload-kind { background: var(--juice-ok-tint); color: var(--juice-ok-ink); }
+@media (hover: hover) {
+  .j-deploy-option:hover .j-deploy-icon { transform: rotate(-6deg) translateY(-1px); }
+}
+.j-deploy-option:active .j-deploy-icon { transform: scale(.95); transition: transform var(--juice-press); }
+@container task-card (width < 18rem) {
+  .j-deploy-option { gap: 8px; }
+  .j-deploy-options .j-kit-heading strong { font: var(--juice-type-item); }
+  .j-deploy-icon { width: 31px; height: 31px; border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale)); corner-shape: var(--juice-corner-shape); }
+  .j-deploy-icon svg { width: 17px; }
+}
+.j-upload-target {
+  --paper: color-mix(in oklab, var(--juice-control-active) 7%, var(--fill-slab));
+  position: relative;
+  background: var(--paper);
+  border: 1px dashed color-mix(in oklab, var(--juice-signal-ink) 32%, var(--fill-slab));
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 26px 12px 21px;
+  isolation: isolate;
+  transition: var(--juice-paint);
+}
+.j-upload-target::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  color: var(--juice-signal-ink);
+  background: radial-gradient(circle, currentColor .85px, transparent 1px) center top / 13px 13px;
+  mask-image: linear-gradient(black, transparent 75%);
+  opacity: .23;
+  border-radius: inherit;
+  corner-shape: inherit;
+}
+.j-upload-target[data-dragging] {
+  background: var(--juice-signal-tint);
+  border-color: var(--juice-signal-ink);
+  box-shadow: inset 0 0 0 1px var(--juice-signal-ink);
+}
+.j-upload-target strong { font: var(--juice-content-subject-font); color: var(--fill-on); }
+.j-upload-target .j-btn { corner-shape: round; border-radius: var(--juice-r-pill); min-width: 9rem; }
+/* The two sheets open around the folder hinge. The drop area stays fixed. */
+.j-upload-folder {
+  position: relative;
+  width: 74px;
+  height: 45px;
+  margin: 15px 0 2px;
+  color: var(--juice-on-signal);
+  rotate: -5deg;
+}
+.j-upload-folder > span {
+  display: grid;
+  position: absolute;
+  justify-items: center;
+  top: -14px;
+  left: 7px;
+  width: 42px;
+  /* End the sheets inside the pocket, keeping their original pivot. */
+  height: 38px;
+  padding-top: 5px;
+  border-radius: 6px;
+  transform-origin: center 48px;
+  transform: rotate(-10deg);
+  background: var(--juice-info-tint);
+  color: var(--juice-info-ink);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .09), 0 3px 6px rgb(0 0 0 / .09);
+  transition: transform var(--juice-rebound);
+}
+.j-upload-folder > span + span {
+  left: 24px;
+  top: -10px;
+  transform: rotate(16deg);
+  color: var(--juice-signal-ink);
+  background: var(--juice-raised);
+}
+.j-upload-folder > i {
+  position: absolute;
+  inset: 11px -2px -1px 0;
+  border-radius: 6px 7px 9px 9px;
+  transform-origin: bottom;
+  transform: perspective(120px) rotateX(-9deg);
+  background: linear-gradient(165deg, color-mix(in oklab, var(--juice-control-active), white 26%), var(--juice-control-active) 72%);
+  box-shadow: inset 0 1px 0 #fff8, inset 0 -1px 0 #0002, 0 -2px 3px #0001,
+    0 7px 12px -6px rgb(90 39 4 / .26);
+  transition: transform var(--juice-rebound);
+}
+.j-upload-folder > i::after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  width: 15px;
+  height: 15px;
+  background: repeating-conic-gradient(from 15deg, currentColor 0deg 36deg, transparent 36deg 45deg);
+  border-radius: 50%;
+  opacity: .74;
+}
+.j-upload:not([data-animate="off"]) .j-upload-target:is([data-dragging], :focus-within) .j-upload-folder > span:first-child { transform: translateY(-5px) rotate(-17deg); }
+.j-upload:not([data-animate="off"]) .j-upload-target:is([data-dragging], :focus-within) .j-upload-folder > span:nth-child(2) { transform: translateY(-7px) rotate(23deg); }
+.j-upload:not([data-animate="off"]) .j-upload-target:is([data-dragging], :focus-within) .j-upload-folder > i { transform: perspective(120px) rotateX(-29deg); }
+.j-upload-list { display: grid; }
+.j-upload-row {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  padding-top: 14px;
+}
+.j-upload-row .j-progress-rail { height: 5px; margin-top: 5px; }
+.j-upload-info, .j-upload-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.j-upload-total { white-space: nowrap; }
+.j-upload-total > span[aria-hidden] { color: var(--juice-mute); }
+.j-upload-total > svg { vertical-align: middle; color: var(--juice-ok-ink); margin-inline-start: 5px; }
+.j-upload-info bdi { min-width: 0; font: var(--juice-type-label); }
+.j-upload-info > span, .j-upload-actions > span { font: var(--juice-type-caption); color: var(--juice-mute); }
+.j-upload-actions { margin: 12px -8px -6px; }
+.j-upload-actions > span { margin-inline-end: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .j-deploy-option:is(:active,:hover) .j-deploy-icon { transform: none; }
+  .j-upload .j-upload-folder > :is(i, span) { transition: none; }
+}
+@media (forced-colors: active) {
+  .j-upload-folder > i, .j-upload-folder > span { outline: 1px solid CanvasText; }
+  .j-upload-target[data-dragging] { outline: 2px solid Highlight; }
+}
+
+.j-meter-dial {
+  position: relative;
+  width: 100%;
+  container: dial / inline-size;
+  color: var(--fill-on);
+}
+.j-meter-dial svg { display: block; width: 100%; }
+.j-meter-dial path {
+  stroke: var(--juice-w12);
+  transition: stroke var(--juice-fade);
+  transition-delay: calc((31 - var(--tick-index)) * 2ms);
+}
+.j-meter-dial path[data-lit] {
+  stroke: var(--meter-color);
+  transition-delay: calc(var(--tick-index) * 2ms);
+}
+.j-meter-dial > span {
+  position: absolute;
+  inset: auto 0 5%;
+  text-align: center;
+  font: var(--juice-content-value-font);
+  font-size: clamp(1rem, 21cqi, 2rem);
+  letter-spacing: var(--juice-content-value-tracking);
+  overflow-wrap: anywhere;
+}
+.j-monitor .j-seg-btn { min-width: 4.75rem; }
+.j-monitor-server {
+  display: grid;
+  grid-template-columns: 35% minmax(0,1fr);
+  align-items: center;
+  gap: 18px;
+  margin-block: 8px 22px;
+}
+.j-monitor-heading, .j-monitor-presets { display: flex; align-items: center; gap: 6px; }
+.j-monitor-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font: var(--juice-content-subject-font);
+  letter-spacing: var(--juice-content-subject-tracking);
+}
+.j-monitor-presets > .j-btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 3px;
+  min-height: var(--juice-target-min);
+}
+.j-monitor-presets > .j-btn[aria-pressed="true"] {
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 34%, transparent);
+}
+.j-monitor-release {
+  display: grid;
+  gap: 14px;
+  padding-block-start: 18px;
+  border-block-start: 1px solid var(--juice-edge);
+}
+@container task-card (width < 21rem) {
+  .j-monitor .j-kit-heading { gap: 12px; }
+  .j-monitor .j-seg { width: 100%; }
+  .j-monitor .j-seg-btn { flex: 1; }
+  .j-monitor-server { gap: 10px; grid-template-columns: 34% minmax(0,1fr); }
+  .j-monitor-heading { font: var(--juice-type-label); }
+  .j-monitor-presets { gap: 4px; }
+  .j-monitor-presets .j-btn { font-size: .75rem; }
+}
+@media (forced-colors: active) {
+  .j-meter-dial path { stroke: GrayText; forced-color-adjust: none; }
+  .j-meter-dial path[data-lit] { stroke: Highlight; }
+}
+
+/* ── Credentials and plan settings ─────────────────────────── */
+.j-credentials-fields, .j-plans-options { display: grid; gap: 14px; }
+.j-credentials-fields .j-input-box { min-height: 42px; }
+.j-plans-options { gap: 6px; }
+.j-plans-options .j-radio-card { min-height: 44px; }
+.j-plans-options .j-radio-card > span:first-of-type { flex: 1; }
+.j-plan-name { display: flex; gap: 10px; align-items: center; font: var(--juice-content-subject-font); }
+.j-plan-name > svg { color: var(--juice-mute); flex: none; }
+.j-plan-name > span { margin-inline-start: auto; font: var(--juice-type-caption); color: var(--juice-mute); }
+.j-plans-options [data-checked] .j-plan-name > * { color: var(--juice-signal-ink); }
+.j-plan-extras { padding-top: 8px; border-top: 1px solid var(--juice-edge); }
+.j-plan-extras .j-field-label-row { min-height: var(--juice-target-min); padding-inline: 8px; cursor: pointer; }
+.j-plan-extras .j-field-label-row + label { font: var(--juice-type-compact); color: var(--juice-soft); }
+
+/* ── Implementation notes ────────────────────────────────── */
+.j-notes .j-acc-list { display: grid; gap: 4px; }
+.j-notes .j-acc-trigger { padding: 10px 8px; gap: 10px; }
+.j-notes .j-acc-trigger > svg { flex: none; color: var(--juice-mute); transition: color var(--juice-fade); }
+.j-notes .j-acc-trigger > span:first-of-type { flex: 1; }
+.j-notes .j-acc-trigger[aria-expanded="true"] > svg { color: var(--juice-signal-ink); }
+.j-notes .j-acc-trigger[aria-expanded="true"] .j-acc-caret {
+  color: var(--juice-signal-ink);
+  background: var(--juice-signal-tint);
+}
+
+/* ── Storage quota ───────────────────────────────────────── */
+.j-quota .j-kit-heading > .j-btn { padding-inline: var(--juice-space-6); }
+.j-quota-bar {
+  height: 14px;
+  display: flex;
+  border-radius: var(--juice-r-pill);
+  overflow: hidden;
+}
+.j-quota-bar > span { transition: width var(--juice-state), background-color var(--juice-fade); }
+.j-quota:has(.j-slider[data-dragging]) .j-quota-bar > span { transition: none; }
+.j-quota-legend {
+  display: flex;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  list-style: none;
+  padding: 0;
+  margin: -4px 0 0;
+  font: var(--juice-type-caption);
+  color: var(--juice-mute);
+}
+.j-quota-legend li { display: inline-flex; gap: 5px; align-items: center; }
+.j-quota-legend li > span { font-weight: 550; color: var(--fill-on); }
+.j-quota-legend i { width: 8px; height: 8px; flex: none; border-radius: 50%; }
+.j-quota .j-slider { margin-block-start: var(--juice-space-4); }
+.j-quota .j-alert { align-items: center; }
+@container task-card (width < 18rem) {
+  .j-quota .j-alert { min-height: 2lh; box-sizing: content-box; }
+}
+@container task-card (width < 20rem) {
+  .j-quota-legend { display: grid; grid-template-columns: 1.2fr 1fr 1fr; }
+  .j-quota-legend li { display: grid; grid-template-columns: auto 1fr; gap: 2px 5px; }
+  .j-quota-legend li > span { grid-column: 2; }
+}
+
+/* ── Reviewer assignment ─────────────────────────────────── */
+.j-team .j-avatar-group, .j-team .j-avatar-extras > div { column-gap: clamp(7px, 3cqi, 14px); }
+.j-team .j-avatar-extras .j-avatar { margin-block-start: 12px; }
+.j-team .j-avatar-group button.j-avatar {
+  width: clamp(36px, 14cqi, 46px);
+  height: clamp(36px, 14cqi, 46px);
+  font: var(--juice-type-label);
+  color: var(--juice-soft);
+  background: var(--juice-w6);
+}
+.j-team .j-avatar:nth-child(3n+1)[aria-pressed] { background: var(--juice-signal-tint); color: var(--juice-signal-ink); }
+.j-team .j-avatar:nth-child(3n+2)[aria-pressed] { background: var(--juice-info-tint); color: var(--juice-info-ink); }
+.j-team .j-avatar:nth-child(3n)[aria-pressed] { background: var(--juice-ok-tint); color: var(--juice-ok-ink); }
+.j-team .j-avatar-group .j-avatar[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 4px var(--juice-control-active);
+}
+.j-team .j-avatar:focus-visible { outline-offset: 5px; }
+.j-team .j-avatar[aria-expanded][data-current] {
+  color: var(--juice-signal-ink);
+  box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 4px var(--juice-control-active);
+}
+@media (hover: hover) {
+  .j-team .j-avatar-group button.j-avatar[aria-pressed="false"]:hover {
+    box-shadow: 0 0 0 2px var(--fill-slab), 0 0 0 4px var(--juice-w20);
+  }
+}
+.j-reviewer-mark {
+  position: absolute;
+  inset-inline-end: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--juice-ok-ink);
+  color: var(--fill-slab);
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 0 2px var(--fill-slab);
+}
+.j-member-info {
+  display: flex;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block-start: 16px;
+  border-top: 1px solid var(--juice-edge);
+  font: var(--juice-type-caption);
+  color: var(--juice-mute);
+}
+.j-member-info strong { display: block; color: var(--fill-on); font: var(--juice-type-item); margin-bottom: 3px; }
+.j-member-info > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── Webhook example ─────────────────────────────────────── */
+.j-hooks .j-empty-state { padding: 18px 12px; }
+.j-hooks .j-empty-state-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: calc(var(--juice-r-inner) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  margin-bottom: 4px;
+  rotate: -7deg;
+  transition: var(--juice-paint), rotate var(--juice-rebound);
+}
+.j-hooks .j-empty-state[data-tone="ok"] .j-empty-state-icon { rotate: 0deg; }
+.j-hooks .j-empty-state-title { font: var(--juice-type-item); }
+
+/* ── Release filters and region preview ───────────────────── */
+.j-tag-editor, .j-release-calendar { display: grid; gap: 10px; }
+.j-tag-editor > [role="group"] { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.j-release-calendar { border-top: 1px solid var(--juice-edge); padding-top: 14px; }
+.j-release-calendar .j-field-label-row { flex-wrap: wrap; }
+.j-release-calendar output { color: var(--juice-mute); font: var(--juice-type-caption); }
+.j-region-route {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative;
+  padding-block: 8px 2px;
+  direction: ltr;
+}
+.j-region-route::before {
+  position: absolute;
+  content: '';
+  inset: 13px 12.5% auto;
+  height: 2px;
+  background: var(--juice-w12);
+}
+.j-region-route > span {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--juice-mute);
+  font: var(--juice-type-micro);
+  transition: color var(--juice-fade);
+}
+.j-region-route i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--juice-w20);
+  box-shadow: inset 0 0 0 3px var(--fill-slab), 0 0 0 0 transparent;
+  transition: var(--juice-selection), scale var(--juice-rebound);
+}
+.j-region-route [data-current] { color: var(--juice-signal-ink); font-weight: 650; }
+.j-region-route [data-current] i {
+  background: var(--juice-control-active);
+  box-shadow: inset 0 0 0 2px var(--fill-slab), 0 0 0 3px var(--juice-signal-tint);
+  scale: 1.4;
+}
+
+/* ── Archive confirmation ────────────────────────────────── */
+.j-dialog-example { width: min(100%, 21rem); text-align: center; }
+.j-dialog-example > .j-btn { width: 100%; min-height: 44px; }
+.j-dialog-example .j-reveal > div { font: var(--juice-type-caption); color: var(--juice-ok-ink); }
+.j-dialog-example .j-reveal > div:not(:empty) { padding-bottom: 8px; }
+.j-archive-symbol {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 8px;
+  color: var(--juice-signal-ink);
+  background: var(--juice-signal-tint);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
 }

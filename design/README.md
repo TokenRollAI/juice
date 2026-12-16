@@ -2,9 +2,54 @@
 
 Open [Juice.lib.pen](Juice.lib.pen) in Pen.dev to edit the library or use it as a linked library. The example on the first board is also [interactive in the guide](https://juice.tokenroll.ai/#/docs/theming-tokens). With the repository running, use [the local guide](http://localhost:4320/#/docs/theming-tokens).
 
+## Color blocks and shape
+
+Open **Customize** in the [visual examples](https://juice.tokenroll.ai/#/docs/visual-language). Check the same decision in grayscale, then compare the two themes. The [design guide](../DESIGN.md#adapt-the-visual-language) shows how to use the generated CSS and the React and Vue helpers.
+
+| Native variable | CSS | Use |
+| --- | --- | --- |
+| `component/feature/face`, `component/feature/label` | `--juice-feature`, `--juice-on-feature` | Local feature overrides. The default follows the signal and its foreground. |
+| `color/block/contrast`, `color/block/on-contrast` | `--juice-contrast`, `--juice-on-contrast` | A number and a comparison chart |
+| `color/block/positive`, `color/block/on-positive` | `--juice-positive`, `--juice-on-positive` | A positive change with its direction and size |
+| `color/block/notice`, `layer-1`, `layer-2` | `--juice-notice`, `--juice-layer-1`, `--juice-layer-2` | Three solid surfaces in a notification stack |
+| `color/material/well`, `color/material/channel` | `--juice-well`, `--juice-channel` | Field and tab backgrounds, then the empty channel under a measured value |
+| `shape/slant` | `--juice-slant` | Upright at 0°. Try 14° on a local group of grips, progress blocks or decorative bars. |
+
+The default grip has two vertical marks. The 27 blocks in a full progress rail divide a continuous measurement. The number is independent of the block count. Adjust `--juice-progress-count`, `--juice-progress-height` and `--juice-progress-gap` locally. Set the gap to 0px for a continuous face.
+
+## Content roles
+
+Choose a [role by the reader’s question](../DESIGN.md#choose-how-to-present-information). A role groups presentation choices that should move together. Existing type styles still define size, weight, line height and tracking. The surface and theme supply ink. An action uses the foreground paired with its current button surface.
+
+| Pen prefix | Type style | Default ink | Example |
+| --- | --- | --- | --- |
+| `content/subject` | item | primary | Memory |
+| `content/value` | value | primary | 2304 |
+| `content/unit` | label | body | MB |
+| `content/reference` | caption | secondary | 512 MB and 8192 MB |
+| `content/hint` | caption | secondary | 256 MB per step |
+| `content/identifier` | code | primary | Recipient address |
+| `content/body` | body | body | Findings in the open step |
+| `content/metadata` | caption | secondary | 12 replies |
+| `content/status` | micro | body for neutral, state ink for outcomes | Sending |
+| `content/action` | label | paired foreground | Confirm $320.00 |
+
+Each `content/<role>/type` string names an existing `type/<style>` family. Each ink is a color alias. The generator produces live CSS references so switching the layout changes the size of a value and switching the surface changes the ink. A focused or dragged value can use `--juice-content-value-active-ink`. A graphical reference uses `--juice-content-reference-marker-ink` to stand out from the text at the limits.
+
+```css
+.reading {
+  font: var(--juice-content-value-font);
+  letter-spacing: var(--juice-content-value-tracking);
+  color: var(--juice-content-value-ink);
+  font-variant-numeric: tabular-nums;
+}
+```
+
+Set an override on the relevant surface or component. For example, `--juice-content-hint-ink: var(--juice-soft)` on a slider strengthens its step instruction and leaves the endpoints alone. Keep the activation, cancellation and display rules in component code. Only introduce a new role when an existing role would give the wrong reading order or change unrelated information.
+
 ## Start with the feedback example
 
-In **Read feedback**, open the detail and immediately press again. The arrow, detail and next row should reverse together. The pressed row should stay under the pointer. Keep the step open while switching between Web, Mobile and H5. The information, selection and reading order should stay intact.
+Choose **Timeline** in the guide. In **Read feedback**, open the detail and immediately press again. The arrow, detail and next row should reverse together. The pressed row should stay under the pointer. Keep the step open while switching between Web, Mobile and H5. The information, selection and reading order should stay intact.
 
 The canvas shows the states and timing. The running example demonstrates interruption, keyboard activation and reduced motion.
 
@@ -20,6 +65,13 @@ The canvas shows the states and timing. The running example demonstrates interru
 | 08 · Feedback | Recovery, text and status colors together |
 | 09 · Focus & touch | Focus rings, touch areas, a software keyboard and safe edges |
 | 10 · Token map | Component aliases and independent theme choices |
+| 11 · Color & controls | A transfer, a measured fill and the two marks on a slider thumb |
+| 12 · Light & dark | The same transfer, reading and notification stack in both themes |
+| 13 · Brand color | One task on a citrus card, a blue card and a neutral card with a colored action |
+
+The 13 boards share 230 variables and 55 reusable components. Edit the source amount or recipient to update its linked instances. The brand examples use local overrides. The browser draws marks from the live angle and value. Pen stores these particular paths as geometry, so edit the paths too when changing the slant or sample data.
+
+The [homepage art direction](homepage/README.md) is separate from the component library.
 
 ## Choose a layout
 

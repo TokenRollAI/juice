@@ -25,7 +25,7 @@ useJuiceAgentNode('checkbox-group-kit', 'CheckboxGroup', () => ({
 </script>
 
 <template>
-    <fieldset class="j-slab j-fnd-card" style="display: grid; gap: 14px; border: 0">
+    <fieldset class="j-slab j-task-card" style="display: grid; gap: 14px; border: 0">
       <legend>Project permissions</legend>
       <JCheckbox :model-value="alerts && updates" :indeterminate="alerts !== updates"
         @update:model-value="selectAll" label="Select all" />

@@ -138,7 +138,7 @@ export function emitBrowserEntries({ dir, vue, main, tokens, parts }) {
 
   // Only the example layouts need this chrome. It should not follow the
   // corresponding input field or duration picker into a production app.
-  stylesheet('examples', new Set(['j-slab', 'j-ai-header', 'j-fnd-card', 'j-tabs-card', 'j-tabs-panel', 'j-field-label-row']));
+  stylesheet('examples', new Set(['j-slab', 'j-ai-header', 'j-fnd-card', 'j-tabs-card', 'j-tabs-panel', 'j-field-label-row', 'j-directory-pages']));
   stylesheet('briefing', new Set(['j-brief']));
   const components = new Map();
   for (const { entry, bindings } of publicBindings(dir, entries)) {

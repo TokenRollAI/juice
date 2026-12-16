@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { juiceTiming } from './motion-tokens.ts';
 import { clsx } from 'clsx';
 import type { MotionNodeOptions, MotionValue, SVGPathProperties, TransformProperties, Transition } from 'motion';
 import {
@@ -132,7 +133,7 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
       unstyled = false,
       sound = false,
       spring = 'bouncy',
-      pressScale = 0.965,
+      pressScale = juiceTiming.pressScale,
       disabled,
       className,
       children,
@@ -154,7 +155,7 @@ export const JuiceSpringButton = forwardRef<HTMLButtonElement, JuiceSpringButton
     const motionProps = {
       initial: false as const,
       animate: { scale: down ? pressScale : 1, y: down ? 1 : 0 },
-      transition: down ? { duration: 0.064, ease: JUICE_EASE } : jm.spring(spring),
+      transition: down ? { duration: juiceTiming.press.duration / 1000, ease: JUICE_EASE } : jm.spring(spring),
     };
 
     return (

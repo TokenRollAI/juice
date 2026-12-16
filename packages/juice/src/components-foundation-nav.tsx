@@ -2,6 +2,16 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import {
   AlertCircle,
+  AudioLines,
+  Archive,
+  Box,
+  CheckCheck,
+  Globe2,
+  LockKeyhole,
+  Cable,
+  Palette,
+  Plus,
+  Webhook,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -11,8 +21,10 @@ import {
   ExternalLink,
   Info,
   MoreHorizontal,
+  RotateCcw,
   Share2,
   Trash2,
+  UserMinus,
   UserPlus,
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -22,6 +34,7 @@ import { inertValue } from './react-compat.ts';
 import { useSegmentedIndicator } from './segmented-motion.ts';
 import { pressEvents } from './press.ts';
 import { Badge, Kbd, RollingNumber, SegmentedControl, Switch } from './components.tsx';
+import { Slider } from './components-foundation-forms.tsx';
 import { Accordion, Dialog } from './components-composable.tsx';
 import { Button, IconButton } from './button.tsx';
 
@@ -85,14 +98,22 @@ export function DialogModal({
   });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
+    <div id={id} className="j-slab j-dialog-example">
       <Dialog.Root open={open} onOpenChange={changeOpen}>
-        <Dialog.Trigger asChild><Button variant="secondary">{triggerLabel}</Button></Dialog.Trigger>
-        {confirmed && <span role="status" style={muted}>{triggerLabel === 'Archive project' ? 'Project archived' : 'Confirmed'}</span>}
+        <Dialog.Trigger asChild>
+          <Button variant={confirmed ? 'ghost' : 'secondary'}
+            leftIcon={confirmed ? <CheckCheck size={16} /> : triggerLabel === 'Archive project' ? <Archive size={16} /> : undefined}>
+            {triggerLabel}
+          </Button>
+        </Dialog.Trigger>
+        <div className="j-reveal" data-open={confirmed} role="status">
+          <div>{confirmed && (triggerLabel === 'Archive project' ? 'Project archived' : 'Confirmed')}</div>
+        </div>
         <Dialog.Portal>
           <Dialog.Overlay />
           <Dialog.Content>
             <Dialog.Header>
+              {triggerLabel === 'Archive project' && <span className="j-archive-symbol" aria-hidden="true"><Archive size={21} /></span>}
               <Dialog.Title>{title}</Dialog.Title>
               <Dialog.Description>{description}</Dialog.Description>
             </Dialog.Header>
@@ -200,14 +221,14 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
     : selectedLabel;
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Block actions</span>
-        <span className="j-ai-sub" role="status">{feedback || 'Canvas'}</span>
+    <div id={id} className="j-slab j-task-card j-block-actions">
+      <div className="j-kit-heading">
+        <strong>Block actions</strong>
+        <span role="status">{feedback || 'Canvas'}</span>
       </div>
       <div
         ref={cardRef}
-        className="j-ai-surface j-inline-stack"
+        className="j-inline-stack"
         {...pressEvents}
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -229,7 +250,7 @@ export function DropdownMenuKit({ id = 'dropdown-menu', defaultOpen = false }: {
         }}
       >
         <div style={between}>
-          <span style={{ font: 'var(--juice-type-caption)' }}>Selected block</span>
+          <span className="j-block-selection"><Box size={18} aria-hidden="true" />Selected block</span>
           <IconButton
             ref={trigger}
             id={triggerId}
@@ -343,13 +364,16 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Share project</span>
-        <span className="j-ai-sub">{isPublic ? 'Public link' : 'Restricted'}</span>
+    <div id={id} className="j-slab j-task-card j-sharing">
+      <div className="j-kit-heading">
+        <strong>Share project</strong>
+        <Badge tone={isPublic ? 'signal' : 'neutral'}>
+          {isPublic ? <Globe2 size={13} aria-hidden="true" /> : <LockKeyhole size={12} aria-hidden="true" />}
+          {isPublic ? 'Public link' : 'Restricted'}
+        </Badge>
       </div>
       <div
-        className="j-ai-surface j-inline-stack"
+        className="j-inline-stack"
         onBlur={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}
@@ -377,7 +401,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
           Quick share
         </Button>
         <InlinePanel open={open}>
-          <div id={popoverId} role="region" aria-label="Sharing settings" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+          <div id={popoverId} role="region" aria-label="Sharing settings" className="j-sharing-options">
             <label style={{ ...between, minHeight: 'var(--juice-target-min)', cursor: 'pointer' }}>
               <span style={{ font: 'var(--juice-type-label)' }}>Public Link</span>
               <Switch checked={isPublic} aria-label="Public Link" onChange={setPublic} />
@@ -386,7 +410,7 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
               <span style={{ font: 'var(--juice-type-label)' }}>Link role</span>
               <SegmentedControl aria-label="Link role" options={SHARE_ROLES} value={role} onChange={setRole} />
             </div>
-            <div style={{ ...between, flexWrap: 'wrap', gap: 6 }}>
+            <div className="j-copy-address">
               <span
                 title={SHARE_URL}
                 dir="ltr"
@@ -453,9 +477,9 @@ export function PopoverTooltipKit({ id = 'popover-tooltip' }: { id?: string } = 
 }
 
 const ACCORDION_ITEMS = [
-  { id: 'tokens', title: 'Token Architecture', content: 'Shared surface tokens define the palette, spacing and concentric radii for every control.' },
-  { id: 'audio', title: 'Procedural Web Audio', content: 'Short Web Audio cues acknowledge gestures and confirmations without loading audio files.' },
-  { id: 'bridge', title: 'Agent Bridge Contract', content: 'The bridge exposes component state and named actions so a host can inspect and drive the same UI.' },
+  { id: 'tokens', icon: Palette, title: 'Token Architecture', content: 'Shared surface tokens define the palette, spacing and concentric radii for every control.' },
+  { id: 'audio', icon: AudioLines, title: 'Procedural Web Audio', content: 'Short Web Audio cues acknowledge gestures and confirmations without loading audio files.' },
+  { id: 'bridge', icon: Cable, title: 'Agent Bridge Contract', content: 'The bridge exposes component state and named actions so a host can inspect and drive the same UI.' },
 ] as const;
 export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
   const { playSound } = useJuice();
@@ -474,10 +498,10 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
   useJuiceAgentNode(id, 'AccordionKit', { openItems }, { openItem, toggleAll });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Implementation notes</span>
-        <span className="j-ai-sub">{openItems.length}/{ACCORDION_ITEMS.length} open</span>
+    <div id={id} className="j-slab j-task-card j-notes">
+      <div className="j-kit-heading">
+        <strong>Implementation notes</strong>
+        <span role="status"><RollingNumber value={openItems.length} motion="step" />/{ACCORDION_ITEMS.length} open</span>
       </div>
       <Accordion.Root type="multiple" className="j-acc-list" value={openItems}
         onValueChange={(next) => {
@@ -486,7 +510,13 @@ export function AccordionKit({ id = 'accordion-kit' }: { id?: string } = {}) {
         }}>
         {ACCORDION_ITEMS.map((item) => (
           <Accordion.Item key={item.id} value={item.id}>
-            <Accordion.Header><Accordion.Trigger>{item.title}</Accordion.Trigger></Accordion.Header>
+            <Accordion.Header>
+              <Accordion.Trigger>
+                <item.icon size={17} aria-hidden="true" />
+                <span>{item.title}</span>
+                <span className="j-acc-caret" aria-hidden="true"><ChevronDown className="j-reveal-arrow" size={17} /></span>
+              </Accordion.Trigger>
+            </Accordion.Header>
             <Accordion.Panel>{item.content}</Accordion.Panel>
           </Accordion.Item>
         ))}
@@ -691,10 +721,10 @@ export function NavPagination({ id = 'nav-pagination' }: { id?: string } = {}) {
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Package directory</span>
-        <span className="j-ai-sub">{TOTAL_ITEMS} items</span>
+    <div id={id} className="j-slab j-task-card j-directory">
+      <div className="j-kit-heading">
+        <strong>Package directory</strong>
+        <span role="status">{TOTAL_ITEMS} items</span>
       </div>
       <Breadcrumbs
         segments={WORKSPACE_PATH}
@@ -706,7 +736,7 @@ export function NavPagination({ id = 'nav-pagination' }: { id?: string } = {}) {
           setPageValue(1);
         }}
       />
-      <div className="j-ai-surface" style={{ display: 'grid', justifyItems: 'center', gap: 6 }}>
+      <div className="j-directory-pages">
         <Pagination page={page} pageCount={PAGE_COUNT} onChange={setPage} />
         <div role="status" style={muted}>
           <span style={visuallyHidden}>{first}–{last} of {TOTAL_ITEMS}</span>
@@ -828,14 +858,13 @@ const QUOTA_MESSAGES = {
 export function AlertProgress({ id = 'alert-progress' }: { id?: string } = {}) {
   const { playSound } = useJuice();
   const [usage, setUsageValue] = useState(DEFAULT_USAGE);
-  const usageAtContact = useRef(usage);
   const database = Math.round(usage * DATABASE_SHARE);
   const assets = usage - database;
   const free = 100 - usage;
   const tone: keyof typeof QUOTA_MESSAGES = usage >= 95 ? 'danger' : usage >= 80 ? 'warn' : 'ok';
   const segments = [
-    { label: 'Database', value: database, color: 'var(--fill-on)' },
-    { label: 'Assets', value: assets, color: 'var(--juice-mute)' },
+    { label: 'Database', value: database, color: 'var(--juice-control-active)' },
+    { label: 'Assets', value: assets, color: 'var(--juice-info)' },
     { label: 'Free', value: free, color: 'var(--juice-w12)' },
   ];
 
@@ -850,44 +879,26 @@ export function AlertProgress({ id = 'alert-progress' }: { id?: string } = {}) {
   useJuiceAgentNode(id, 'AlertProgress', { usage, database, assets, free, tone }, { setUsage, resetQuota });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Storage quota</span>
-        <span className="j-ai-sub">{usage}% used</span>
+    <div id={id} className="j-slab j-task-card j-quota">
+      <div className="j-kit-heading">
+        <strong>Storage quota</strong>
+        <Button size="sm" variant="ghost" disabled={usage === DEFAULT_USAGE} onClick={resetQuota}>Reset</Button>
       </div>
-      <div className="j-ai-surface">
-        <div className="j-ai-stack-bar" role="meter" aria-label="Storage used" aria-valuenow={usage} aria-valuemin={0} aria-valuemax={100}>
-          {segments.map(({ label, value, color }) => value > 0 && (
-            <span key={label} className="j-ai-stack-seg" style={{ width: `${value}%`, background: color }} />
-          ))}
-        </div>
-        <div style={{ ...between, font: 'var(--juice-type-micro)', fontVariantNumeric: 'tabular-nums', flexWrap: 'wrap' }} aria-label="Storage breakdown">
-          {segments.map(({ label, value, color }) => (
-            <span key={label} style={{ ...row, gap: 4 }}>
-              <i aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: color }} />
-              <span>{label} {value}%</span>
-            </span>
-          ))}
-        </div>
+      <div className="j-quota-bar" role="meter" aria-label="Storage used" aria-valuenow={usage} aria-valuemin={0} aria-valuemax={100}>
+        {segments.map(({ label, value, color }) => (
+          <span key={label} style={{ width: `${value}%`, background: color }} />
+        ))}
       </div>
+      <ul className="j-quota-legend" aria-label="Storage breakdown">
+        {segments.map(({ label, value, color }) => (
+          <li key={label}>
+            <i aria-hidden="true" style={{ background: color }} />
+            {label} <span><RollingNumber value={value} motion="step" />%</span>
+          </li>
+        ))}
+      </ul>
       <Alert tone={tone}>{QUOTA_MESSAGES[tone]}</Alert>
-      <div style={{ ...between, alignItems: 'end' }}>
-        <label style={{ ...row, ...muted, flex: 1, minWidth: 0, flexWrap: 'wrap', rowGap: 0 }}>
-          Preview usage
-          <input
-            type="range"
-            className="j-native-range"
-            min={0}
-            max={100}
-            value={usage}
-            style={{ minWidth: 0, flex: '1 1 6rem' }}
-            onPointerDown={(event) => { if (event.isPrimary) usageAtContact.current = usage; }}
-            onPointerCancel={(event) => { if (event.isPrimary && event.pointerType === 'touch') setUsage(usageAtContact.current); }}
-            onChange={(event) => setUsage(event.currentTarget.valueAsNumber)}
-          />
-        </label>
-        <Button size="xs" variant="ghost" style={{ marginBottom: 'var(--juice-space-4)' }} disabled={usage === DEFAULT_USAGE} onClick={resetQuota}>Reset</Button>
-      </div>
+      <Slider label="Preview usage" value={usage} unit="%" onChange={setUsage} />
     </div>
   );
 }
@@ -939,19 +950,23 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
       type="button"
       className="j-avatar"
       aria-label={`${entry.initials} · ${entry.name}`}
+      aria-description={reviewers.includes(entry.initials) ? 'Reviewer' : undefined}
       aria-pressed={entry === member}
       title={entry.name}
       onClick={() => selectMember(entry.initials)}
     >
       {entry.initials}
+      {reviewers.includes(entry.initials) && <span className="j-reviewer-mark">
+        <Check size={10} strokeWidth={3} aria-hidden="true" />
+      </span>}
     </button>
   );
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Team members</span>
-        <span className="j-ai-sub">{reviewers.length} {reviewers.length === 1 ? 'reviewer' : 'reviewers'}</span>
+    <div id={id} className="j-slab j-task-card j-team">
+      <div className="j-kit-heading">
+        <strong>Team members</strong>
+        <span role="status"><RollingNumber value={reviewers.length} motion="step" /> {reviewers.length === 1 ? 'reviewer' : 'reviewers'}</span>
       </div>
       <div className="j-avatar-group" role="group" aria-label="Team members" {...pressEvents} data-animate={active ? undefined : 'off'}>
         {MEMBERS.slice(0, VISIBLE_MEMBERS).map(renderAvatar)}
@@ -962,6 +977,7 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
           aria-label={expanded ? '− Hide additional members' : '+3 more team members'}
           aria-expanded={expanded}
           aria-controls={extraId}
+          data-current={!expanded && MEMBERS.indexOf(member) >= VISIBLE_MEMBERS || undefined}
           onClick={() => {
             playSound('tap');
             setExpanded(!expanded);
@@ -979,29 +995,14 @@ export function AvatarProfile({ id = 'avatar-profile' }: { id?: string } = {}) {
           <div>{MEMBERS.slice(VISIBLE_MEMBERS).map(renderAvatar)}</div>
         </div>
       </div>
-      <div className="j-ai-surface" style={{ display: 'grid', gap: 8 }}>
-        <div style={between} aria-live="polite">
-          <div style={{ display: 'grid', gap: 2 }}>
-            <strong style={{ font: 'var(--juice-type-item)' }}>{member.name}</strong>
-            <span style={muted}>{member.role}</span>
-          </div>
-          <span style={{ ...row, ...muted }}>
-            <span className="j-status-dot" data-tone={tone} aria-hidden="true" />{member.status}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="j-btn"
-          data-size="sm"
-          data-variant="secondary"
-          aria-pressed={reviewer}
-          style={{ justifySelf: 'start' }}
-          onClick={toggleReviewer}
-        >
-          {reviewer ? <Check size={13} aria-hidden="true" /> : <UserPlus size={13} aria-hidden="true" />}
-          Assign Reviewer
-        </button>
+      <div className="j-member-info" aria-live="polite">
+        <div><strong>{member.name}</strong><span>{member.role}</span></div>
+        <span><span className="j-status-dot" data-tone={tone} aria-hidden="true" />{member.status}</span>
       </div>
+      <Button variant={reviewer ? 'secondary' : 'primary'} onClick={toggleReviewer}
+        leftIcon={reviewer ? <UserMinus size={16} /> : <UserPlus size={16} />}>
+        {reviewer ? 'Remove reviewer' : 'Assign Reviewer'}
+      </Button>
     </div>
   );
 }
@@ -1025,33 +1026,21 @@ export function EmptyStateCard({ id = 'empty-state' }: { id?: string } = {}) {
   useJuiceAgentNode(id, 'EmptyStateCard', { populated, url: populated ? WEBHOOK_URL : null }, { populate, resetEmpty });
 
   return (
-    <div id={id} className="j-slab j-fnd-card">
-      <div className="j-ai-header">
-        <span className="j-ai-title">Webhooks</span>
-        <span className="j-ai-sub">{populated ? '1 endpoint' : '0 endpoints'}</span>
+    <div id={id} className="j-slab j-task-card j-hooks">
+      <div className="j-kit-heading">
+        <strong>Webhooks</strong>
+        <span role="status">{populated ? '1 endpoint' : '0 endpoints'}</span>
       </div>
-      <div className="j-ai-surface" style={{ display: 'grid', justifyItems: populated ? 'stretch' : 'center', gap: 8, padding: '16px 12px' }}>
-        <div role="status">
-          {populated ? (
-            <div style={between}>
-              <span style={{ font: 'var(--juice-type-caption)', overflowWrap: 'anywhere', userSelect: 'text' }}>{WEBHOOK_URL}</span>
-              <Badge tone="ok" title="Example response" style={{ flexShrink: 0 }}>200 OK</Badge>
-            </div>
-          ) : (
-            <strong style={{ font: 'var(--juice-type-item)' }}>No webhooks configured</strong>
-          )}
-        </div>
-        <button
-          type="button"
-          className="j-btn"
-          data-size="sm"
-          data-variant={populated ? 'ghost' : 'primary'}
-          style={{ justifySelf: populated ? 'end' : 'center' }}
-          onClick={populated ? resetEmpty : populate}
-        >
-          {populated ? 'Reset' : '+ Create Webhook'}
-        </button>
-      </div>
+      <EmptyState
+        icon={populated ? <CheckCircle2 size={25} /> : <Webhook size={27} />}
+        tone={populated ? 'ok' : 'signal'}
+        title={populated ? 'Example response · 200 OK' : 'No webhooks configured'}
+        description={populated ? WEBHOOK_URL : 'Try a sample endpoint to preview delivery.'}
+        actions={<Button variant={populated ? 'secondary' : 'primary'} size="sm"
+          leftIcon={populated ? <RotateCcw size={15} /> : <Plus size={15} />} onClick={populated ? resetEmpty : populate}>
+          {populated ? 'Reset' : 'Create Webhook'}
+        </Button>}
+      />
     </div>
   );
 }

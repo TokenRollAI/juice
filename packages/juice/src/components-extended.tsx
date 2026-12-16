@@ -3,10 +3,16 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bold,
   Calendar,
+  ClipboardPaste,
+  KeyRound,
   Check,
   ChevronRight,
   Code,
-  Database,
+  ArrowLeftRight,
+  Cloud,
+  Pencil,
+  PanelLeft,
+  RotateCcw,
   Eye,
   EyeOff,
   FileCode2,
@@ -28,7 +34,6 @@ import {
   useIsomorphicLayoutEffect,
   useJuice,
   useJuiceAgentNode,
-  useJuiceMotion,
   useJuiceMotionEnabled,
   useRovingFocus,
   useScrubDrag,
@@ -40,8 +45,9 @@ import { juiceTiming } from './motion-tokens.ts';
 import { rovingIndex } from './track.ts';
 import { inertValue } from './react-compat.ts';
 import { DualRangeSlider } from './components-radix-primitives.tsx';
+import { TextField } from './components-foundation-forms.tsx';
 import { OtpInput, Sheet, Tabs } from './components-composable.tsx';
-import { Badge, Checkbox, Kbd, RollingNumber } from './components.tsx';
+import { Badge, Checkbox, RollingNumber } from './components.tsx';
 
 // ---------------------------------------------------------------------------
 // 13. OtpField (OneTimeCode — 6-Digit Auto-Advance & Paste Verification)
@@ -87,15 +93,16 @@ export function OtpField({
   );
 
   return (
-    <div id={id} className="j-slab j-otp-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ font: 'var(--juice-type-item)', letterSpacing: '-0.016em' }}>2FA Security Code</div>
-          <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>Enter all six digits to verify.</div>
-        </div>
-        <Badge tone={isComplete ? 'ok' : 'neutral'}>{isComplete ? 'Verified' : `${code.length}/6`}</Badge>
+    <div id={id} className="j-slab j-task-card j-otp-card" data-complete={isComplete || undefined}>
+      <div className="j-kit-heading">
+        <strong>Security code</strong>
+        <span role="status">
+          <Badge tone={isComplete ? 'ok' : 'neutral'}>
+            {isComplete ? <><Check size={13} aria-hidden="true" /> Complete</> : <><RollingNumber value={code.length} motion="step" /> / 6</>}
+          </Badge>
+        </span>
       </div>
-
+      <p className="j-code-hint">Enter the six digits or paste the full code.</p>
       <OtpInput.Root aria-label="One-time passcode" value={code} onValueChange={next => {
         setCode(next);
         playSound(next.length === 6 ? 'paid' : 'tick');
@@ -114,21 +121,15 @@ export function OtpField({
         </div>
       </OtpInput.Root>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button type="button" className="j-chip" onClick={() => fillDemoCode('428910')}>
+      <div className="j-code-actions">
+        <Button variant="secondary" size="sm" leftIcon={<ClipboardPaste size={15} />} onClick={() => fillDemoCode()}>
           Paste 428-910
-        </button>
-        <button
-          type="button"
-          className="j-chip"
-          onClick={() => {
-            playSound('tap');
-            setCode('');
-            group.current?.querySelector('input')?.focus({ preventScroll: true });
-          }}
-        >
-          Clear
-        </button>
+        </Button>
+        <Button size="sm" variant="ghost" disabled={!code.length} onClick={() => {
+          playSound('tap');
+          setCode('');
+          group.current?.querySelector('input')?.focus({ preventScroll: true });
+        }}>Clear</Button>
       </div>
     </div>
   );
@@ -188,36 +189,31 @@ export function PassStrength({
   );
 
   return (
-    <div id={id} className="j-slab j-pass-card">
-      <div className="j-pass-heading">
+    <div id={id} className="j-slab j-task-card j-pass-card">
+      <div className="j-kit-heading">
         <label htmlFor={`${id}-input`}>Signing key password</label>
         <span role="status" dir="ltr">
-          <Badge tone={tone}>{score}/{rules.length} rules</Badge>
+          <Badge tone={tone}><RollingNumber value={score} motion="step" /> / {rules.length} rules</Badge>
         </span>
       </div>
-      <div className="j-pass-input-wrap">
-        <input
-          id={`${id}-input`}
-          className="j-pass-input"
-          type={revealed ? 'text' : 'password'}
-          autoComplete="new-password"
-          autoCapitalize="off"
-          spellCheck={false}
-          aria-describedby={`${id}-rules`}
-          value={val}
-          onChange={(e) => setVal(e.target.value)}
-        />
-        <Button
-          variant="ghost"
-          className="j-pass-toggle"
-          aria-controls={`${id}-input`}
-          aria-label={revealed ? 'Hide password' : 'Show password'}
-          onClick={toggleReveal}
-        >
-          {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
-          {revealed ? 'Hide' : 'Show'}
-        </Button>
-      </div>
+      <TextField
+        id={`${id}-input`}
+        type={revealed ? 'text' : 'password'}
+        autoComplete="new-password"
+        autoCapitalize="off"
+        spellCheck={false}
+        aria-describedby={`${id}-rules`}
+        value={val}
+        onChange={setVal}
+        prefix={<KeyRound size={16} aria-hidden="true" />}
+        suffix={
+          <Button variant="ghost" size="sm" className="j-pass-toggle"
+            aria-controls={`${id}-input`} aria-label={revealed ? 'Hide password' : 'Show password'} onClick={toggleReveal}>
+            {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+            {revealed ? 'Hide' : 'Show'}
+          </Button>
+        }
+      />
       <div
         className="j-pass-bars"
         role="meter"
@@ -319,9 +315,9 @@ export function TimeSlotPicker({
   }
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-slot-card" data-animate={animate ? undefined : 'off'}>
-      <div className="j-slab-heading">
-        <span><Calendar size={14} aria-hidden="true" />Review</span>
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-slot-card" data-animate={animate ? undefined : 'off'}>
+      <div className="j-kit-heading">
+        <strong><Calendar size={18} aria-hidden="true" /> Review</strong>
         <Badge tone={booked ? 'ok' : 'signal'}>
           {booked ? <><Check size={13} aria-hidden="true" />Booked</> : `${day.day}, Nov ${day.date}`}
         </Badge>
@@ -358,7 +354,7 @@ export function TimeSlotPicker({
             onClick={() => selectSlot(s)}
           >
             <span>{s}</span>
-            <span>PST</span>
+            <span><Check size={14} aria-hidden="true" /> PST</span>
           </button>
         ))}
       </div>
@@ -500,9 +496,9 @@ export function RadialDial({
   const level = val > 85 ? 'Critical' : val > 65 ? 'Elevated' : 'Optimal';
   const tokens = Math.round(val * 1.28);
   return (
-    <div id={id} className="j-slab j-dial-card" data-tone={tone}>
-      <div className="j-dial-heading">
-        <span>Context window</span>
+    <div id={id} className="j-slab j-task-card j-dial-card" data-tone={tone}>
+      <div className="j-kit-heading">
+        <strong>Context window</strong>
         <Badge tone={tone}>{level}</Badge>
       </div>
       <div className="j-dial-well">
@@ -536,8 +532,9 @@ export function RadialDial({
               <circle cx="56" cy="56" r="42" pathLength="100" stroke="var(--juice-w12)" strokeDasharray="75 100" />
               <circle cx="56" cy="56" r="42" pathLength="100" className="j-dial-fill" />
             </g>
-            {Array.from({ length: 11 }, (_, i) => (
-              <path key={i} d="M105 56h3" stroke="var(--juice-mute)" transform={`rotate(${135 + i * 27} 56 56)`} />
+            {Array.from({ length: 51 }, (_, i) => (
+              <path key={i} d={i % 5 ? 'M107 56h1.5' : 'M105 56h4'} stroke={i % 5 ? 'var(--juice-w20)' : 'var(--juice-mute)'}
+                transform={`rotate(${135 + i * 5.4} 56 56)`} />
             ))}
             <g className="j-dial-thumb">
               <circle cx="98" cy="56" r="6" fill="var(--fill-slab)" stroke="var(--fill-on)" strokeWidth="2.5" />
@@ -546,10 +543,10 @@ export function RadialDial({
           <span aria-hidden="true">{val}%</span>
         </div>
         <div className="j-dial-readout">
-          <strong dir="ltr"><RollingNumber value={tokens} suffix="k" /></strong>
+          <strong dir="ltr"><RollingNumber motion="step" value={tokens} suffix="k" /></strong>
           <span dir="ltr">of 128k tokens</span>
           <span id={`${id}-hint`}>
-            Drag the dial<span className="j-sr-only"> or use the arrow keys. Hold Shift for steps of 1%.</span>
+            Drag or use arrow keys<span className="j-sr-only">. Hold Shift for steps of 1%.</span>
           </span>
         </div>
       </div>
@@ -663,7 +660,7 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
   }
 
   return (
-    <div id={id} className="j-slab j-sel-card">
+    <div id={id} className="j-slab j-task-card j-sel-card">
       <div
         ref={bar}
         className="j-sel-bar"
@@ -697,7 +694,7 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
         ))}
       </div>
       <div aria-live="polite" aria-atomic="true">
-        <div ref={sample} className="j-sel-preview" dir="auto">{content}</div>
+        <div ref={sample} className="j-sel-preview" dir="auto"><mark>{content}</mark></div>
       </div>
     </div>
   );
@@ -709,6 +706,18 @@ export function SelectionToolbar({ id = 'selection-toolbar' }: { id?: string }) 
 
 type WorkerRow = { id: string; service: string; region: string; quota: number; selected: boolean };
 
+const minimumQuota = 10;
+const quotaBoost = 200;
+
+function readQuota(draft: string) {
+  if (!draft.trim()) return { error: 'Enter a cap.' };
+  if (!/^-?\d+$/.test(draft)) return { error: 'Use whole numbers.' };
+  const value = Number(draft);
+  if (value < minimumQuota) return { error: 'Minimum is ' + minimumQuota + '.' };
+  if (!Number.isSafeInteger(value)) return { error: 'Max ' + Number.MAX_SAFE_INTEGER.toLocaleString('en-US') + '.' };
+  return { value };
+}
+
 export function DataGrid({ id = 'data-grid' }: { id?: string }) {
   const { playSound } = useJuice();
   const [rows, setRows] = useState<WorkerRow[]>([
@@ -717,14 +726,80 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
     { id: 'r3', service: 'render-worker', region: 'iad', quota: 1200, selected: false },
   ]);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftQuota, setDraftQuota] = useState<string>('640');
+  const [draftQuota, setDraftQuota] = useState('');
+  const [attempted, setAttempted] = useState(false);
+  const draft = readQuota(draftQuota);
+  const error = attempted && draft.error;
+  const editing = rows.find(row => row.id === editingId);
+  const wideRow = draftQuota.length > 6 ? editingId : null;
+  const hintId = id + '-quota-hint';
+
+  const returnToCell = useRef<string | null>(null);
+  // A touch-generated blur and click can arrive in one React batch. The
+  // second event must see the completed edit before the next render.
+  const closing = useRef(false);
+  const grid = useRef<HTMLTableElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (editingId) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    } else if (returnToCell.current) {
+      grid.current?.querySelector<HTMLButtonElement>(`[data-quota="${returnToCell.current}"]`)?.focus({ preventScroll: true });
+      returnToCell.current = null;
+    }
+  }, [editingId]);
 
   const selectedCount = rows.filter((r) => r.selected).length;
+  const overflow = rows.some(row => {
+    const quota = row.id === editingId ? draft.value ?? row.quota : row.quota;
+    return row.selected && quota > Number.MAX_SAFE_INTEGER - quotaBoost;
+  });
 
-  const commitEdit = (rowId: string, val: number) => {
-    playSound('latch');
-    setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, quota: Math.max(10, val) } : r)));
+  function beginEdit(rowId: string, quota: number) {
+    if (editing && !closing.current && (editing.id === rowId || commitEdit(true) === false)) return false;
+    closing.current = false;
+    returnToCell.current = null;
+    playSound('tap');
+    setDraftQuota(String(quota));
+    setAttempted(false);
+    setEditingId(rowId);
+  }
+
+  function closeEdit(restoreFocus: boolean) {
+    closing.current = true;
+    returnToCell.current = restoreFocus ? editingId : null;
     setEditingId(null);
+  }
+
+  function saveQuota(rowId: string, value: number) {
+    playSound('latch');
+    setRows(prev => prev.map(row => row.id === rowId ? { ...row, quota: value } : row));
+  }
+
+  function commitEdit(restoreFocus: boolean) {
+    if (!editing || closing.current) return;
+    if (draft.value === undefined) {
+      setAttempted(true);
+      if (restoreFocus) input.current?.focus();
+      return false;
+    }
+    if (draft.value !== editing.quota) saveQuota(editing.id, draft.value);
+    closeEdit(restoreFocus);
+  }
+
+  function stepQuota(step: number) {
+    const next = draft.value === undefined ? undefined : draft.value + step;
+    if (next === undefined) setAttempted(true);
+    else if (next >= minimumQuota && Number.isSafeInteger(next)) setDraftQuota(String(next));
+    input.current?.focus({ preventScroll: true });
+  }
+
+  const boostSelected = () => {
+    if (!selectedCount || overflow) return false;
+    if (editing && commitEdit(true) === false) return false;
+    playSound('paid');
+    setRows(prev => prev.map(row => row.selected ? { ...row, quota: row.quota + quotaBoost } : row));
   };
 
   useJuiceAgentNode(
@@ -732,52 +807,57 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
     'DataGrid',
     { selectedCount, editingId, quotas: rows.map((r) => ({ id: r.id, quota: r.quota })) },
     {
-      editSecondRow: () => {
-        playSound('tap');
-        setEditingId('r2');
-        setDraftQuota('980');
+      editSecondRow: () => beginEdit('r2', 980),
+      commitSecondRow: () => {
+        if (!editing) return saveQuota('r2', 980);
+        if (editing.id !== 'r2' || draft.value !== 980) {
+          setAttempted(true);
+          return false;
+        }
+        return commitEdit(input.current === document.activeElement);
       },
-      commitSecondRow: () => commitEdit('r2', 980),
-      boostSelected: () => {
-        playSound('paid');
-        setRows((prev) => prev.map((r) => (r.selected ? { ...r, quota: r.quota + 200 } : r)));
-      },
+      boostSelected,
     },
   );
 
   return (
-    <div id={id} className="j-slab j-grid-card">
-      <div className="j-slab-heading">
-        <span>Worker quotas</span>
-        {selectedCount > 0 ? (
-          <button
-            type="button"
-            className="j-chip"
-            onClick={() => {
-              playSound('paid');
-              setRows((prev) => prev.map((r) => (r.selected ? { ...r, quota: r.quota + 200 } : r)));
-            }}
-          >
-            +200 RPS ({selectedCount})
-          </button>
-        ) : (
-          <Badge tone="neutral">3 services</Badge>
-        )}
+    <div id={id} className="j-slab j-task-card j-grid-card"
+      onKeyDown={event => {
+        if (event.key === 'Enter' && event.repeat && event.target instanceof HTMLButtonElement &&
+            event.target.hasAttribute('data-quota')) event.preventDefault();
+        if (editing && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeEdit(true);
+        }
+      }}
+      onBlur={event => {
+        // Moving between the field and its controls is still one edit.
+        if (!editing || !event.target.closest('[data-quota-editor]')) return;
+        if (event.relatedTarget instanceof Element && event.currentTarget.contains(event.relatedTarget) &&
+            event.relatedTarget.closest('[data-quota-editor]')) return;
+        commitEdit(false);
+      }}>
+      <div className="j-kit-heading">
+        <strong>Worker quotas</strong>
+        <Button size="sm" variant="secondary" disabled={!selectedCount || overflow} onClick={boostSelected}>
+          +{quotaBoost} RPS ({selectedCount})
+        </Button>
       </div>
 
-      <table className="j-grid-table">
+      <table className="j-grid-table" ref={grid} aria-label="Worker quotas">
         <thead>
           <tr>
-            <th style={{ width: 24 }} />
+            <th data-part="selection" aria-label="Select" />
             <th>Service</th>
-            <th>Region</th>
-            <th style={{ textAlign: 'right' }}>RPS Cap</th>
+            <th data-part="region">Region</th>
+            <th data-part="quota">RPS Cap</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.id} className="j-grid-row" data-selected={row.selected ? 'true' : undefined}>
-              <td style={{ verticalAlign: 'middle' }}>
+              <td data-part="selection">
                 <Checkbox
                   aria-label={`Select ${row.service}`}
                   checked={row.selected}
@@ -786,48 +866,86 @@ export function DataGrid({ id = 'data-grid' }: { id?: string }) {
                   }}
                 />
               </td>
-              <td>{row.service}</td>
-              <td>
-                <Kbd>{row.region}</Kbd>
+              <td data-part="service">
+                {row.service}
+                {wideRow === row.id && <code>{row.region}</code>}
               </td>
-              <td style={{ textAlign: 'right' }}>
+              <td data-part="region" hidden={wideRow === row.id}>
+                <code>{row.region}</code>
+              </td>
+              <td data-part="quota" colSpan={wideRow === row.id ? 2 : 1}>
                 {editingId === row.id ? (
                   <input
-                    type="number"
+                    ref={input}
+                    data-quota-editor=""
+                    type="text"
+                    role="spinbutton"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    enterKeyHint="done"
+                    dir="ltr"
                     aria-label="Edit RPS Cap"
+                    aria-describedby={hintId}
+                    aria-invalid={!!error || undefined}
+                    aria-valuemin={minimumQuota}
+                    aria-valuemax={Number.MAX_SAFE_INTEGER}
+                    aria-valuenow={draft.value}
+                    aria-valuetext={draft.value === undefined ? draftQuota || 'Empty' : undefined}
                     className="j-inline-input"
-                    autoFocus
                     value={draftQuota}
                     onChange={(e) => setDraftQuota(e.target.value)}
-                    onBlur={() => commitEdit(row.id, Number(draftQuota) || row.quota)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitEdit(row.id, Number(draftQuota) || row.quota);
-                      if (e.key === 'Escape') setEditingId(null);
+                      if (e.nativeEvent.isComposing || !['Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (e.key === 'Enter') commitEdit(true);
+                      else stepQuota(e.key === 'ArrowUp' ? 1 : -1);
                     }}
                   />
                 ) : (
-                  <button
-                    type="button"
-                    className="j-chip"
-                    style={{
-                      padding: '0 7px',
-                      marginLeft: 'auto',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                    onClick={() => {
-                      playSound('tap');
-                      setEditingId(row.id);
-                      setDraftQuota(String(row.quota));
-                    }}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-quota={row.id}
+                    aria-label={`Edit ${row.service} RPS cap, ${row.quota}`}
+                    leftIcon={<Pencil size={12} aria-hidden="true" />}
+                    onClick={() => beginEdit(row.id, row.quota)}
                   >
-                    <RollingNumber value={row.quota} />
-                  </button>
+                    {row.quota < 1_000_000 ? <RollingNumber value={row.quota} /> : (
+                      <bdi className="j-grid-digits">
+                        {row.quota.toLocaleString('en-US').split(',').map((part, index, parts) => (
+                          <span key={index}>{part}{index + 1 < parts.length && ','}</span>
+                        ))}
+                      </bdi>
+                    )}
+                  </Button>
                 )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {editing && (
+        <div className="j-grid-editor" data-quota-editor="" data-long={draftQuota.length > 10 || undefined}
+          onMouseDown={event => event.preventDefault()}>
+          <span id={hintId} role="status" aria-atomic="true" data-invalid={!!error || undefined}>
+            <span className="j-sr-only">{editing.service}. </span>
+            {error || <>Min. {minimumQuota}</>}
+            {draftQuota.length > 10 && <bdi>Draft {draftQuota}</bdi>}
+          </span>
+          <IconButton label="Decrease RPS cap" title="Decrease by 1" disabled={draft.value === undefined || draft.value === minimumQuota}
+            onClick={() => stepQuota(-1)}>−</IconButton>
+          <IconButton label="Increase RPS cap" title="Increase by 1" disabled={draft.value === undefined || draft.value === Number.MAX_SAFE_INTEGER}
+            onClick={() => stepQuota(1)}><Plus size={16} /></IconButton>
+          <Button size="sm" aria-label="Cancel edit" title="Cancel edit (Esc)" variant="ghost" onClick={() => closeEdit(true)}>
+            <X size={17} aria-hidden="true" /><span>Cancel</span>
+          </Button>
+          <Button size="sm" aria-label="Save RPS cap" title="Save RPS cap (Enter)" onClick={() => commitEdit(true)}>
+            <Check size={18} aria-hidden="true" /><span>Save</span>
+          </Button>
+        </div>
+      )}
+      {overflow && <span className="j-grid-limit" role="alert">Boost exceeds the maximum RPS cap.</span>}
     </div>
   );
 }
@@ -908,9 +1026,9 @@ export function TreeExplorer({ id = 'tree-explorer' }: { id?: string }) {
   };
 
   return (
-    <div id={id} className="j-slab j-tree-card">
+    <div id={id} className="j-slab j-task-card j-tree-card">
       <div className="j-tree-heading">
-        <span role="status" dir="ltr"><span>packages/juice/</span>src/{activeFile}</span>
+        <span role="status" dir="ltr"><span>packages/juice/</span>src/<strong>{activeFile}</strong></span>
         <Badge tone="ok"><bdi dir="ltr">+142</bdi></Badge>
       </div>
       <div
@@ -1002,6 +1120,10 @@ export function ResizableSplit({
     onScrubSound: () => playSound('tick'),
   });
 
+  const reset50 = () => {
+    playSound('pop');
+    setRatio(50);
+  };
   useJuiceAgentNode(
     id,
     'ResizableSplit',
@@ -1012,25 +1134,23 @@ export function ResizableSplit({
         playSound('tap');
         setRatio(v);
       },
-      reset50: () => {
-        playSound('pop');
-        setRatio(50);
-      },
+      reset50,
     },
   );
 
   return (
-    <div id={id} className="j-slab j-resize-card">
+    <div id={id} className="j-slab j-task-card j-resize-card">
+      <div className="j-kit-heading">
+        <strong>Panel widths</strong>
+        <Button variant="ghost" size="sm" leftIcon={<RotateCcw size={14} />} onClick={reset50}>Split evenly</Button>
+      </div>
       <div
         className="j-resize-box"
         aria-label="Resizable workspace panels"
         aria-valuetext={`Navigation ${left}%, main ${100 - left}%`}
         aria-description="Drag the divider or use the arrow keys. Double-click to split evenly."
         {...scrub.scrubProps}
-        onDoubleClick={() => {
-          playSound('pop');
-          setRatio(50);
-        }}
+        onDoubleClick={reset50}
       >
         {/* Map the physical pointer to the same interval as the visible split.
             The divider spans only the available 24–76% of the two panes. */}
@@ -1038,10 +1158,10 @@ export function ResizableSplit({
           aria-hidden="true"
           className="j-resize-range"
           ref={(node) => { scrub.trackRef.current = node; }}
-          style={{ width: `calc((100% - var(--j-divider)) * ${(max - min) / 100})` }}
+          style={{ width: `${max - min}%` }}
         />
-        <div className="j-resize-pane" style={{ width: `calc((100% - var(--j-divider)) * ${ratio / 100})` }}>
-          <span>Nav</span>
+        <div className="j-resize-pane" style={{ width: `${ratio}%` }}>
+          <span><PanelLeft size={15} /> Nav</span>
           <strong>{left}%</strong>
         </div>
         <div
@@ -1082,73 +1202,39 @@ export function FilterBar({ id = 'filter-bar' }: { id?: string }) {
     setLatency(order[(order.indexOf(latency) + 1) % order.length]!);
   };
 
-  const matchCount = status === 'Active' ? (latency === '< 50ms' ? 18 : 34) : status === 'Canary' ? 6 : 2;
+  // Cumulative sample counts for each latency cutoff, scoped to the selected region.
+  const counts = region
+    ? { Active: [18, 34, 40], Canary: [6, 8, 9], Paused: [2, 3, 4] }
+    : { Active: [47, 78, 92], Canary: [14, 20, 23], Paused: [4, 7, 10] };
+  const matchCount = counts[status][latency === '< 50ms' ? 0 : latency === '< 120ms' ? 1 : 2]!;
+  const toggleRegion = () => {
+    playSound(region ? 'tap' : 'pop');
+    setRegion(r => r ? null : 'us-east');
+  };
 
-  useJuiceAgentNode(
-    id,
-    'FilterBar',
-    { status, latency, region, matchCount },
-    {
-      cycleStatus,
-      cycleLatency,
-      toggleRegion: () => {
-        playSound('pop');
-        setRegion((r) => (r ? null : 'us-east'));
-      },
-    },
-  );
+  useJuiceAgentNode(id, 'FilterBar', { status, latency, region, matchCount }, {
+    cycleStatus, cycleLatency, toggleRegion,
+  });
 
   return (
-    <div id={id} className="j-slab j-filter-card">
-      <div className="j-slab-heading">
-        <span>Filters</span>
-        <Badge tone="signal">
-          <RollingNumber value={matchCount} suffix=" matches" />
-        </Badge>
+    <div id={id} className="j-slab j-task-card j-filter-card">
+      <div className="j-kit-heading">
+        <strong>Filters</strong>
+        <span role="status"><RollingNumber value={matchCount} /> matches</span>
       </div>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-        <div className="j-filter-token">
-          <span className="j-filter-token-key">Status</span>
-          <button type="button" className="j-filter-token-val" onClick={cycleStatus}>
-            {status}
-          </button>
-        </div>
-
-        <div className="j-filter-token">
-          <span className="j-filter-token-key">p99</span>
-          <button type="button" className="j-filter-token-val" onClick={cycleLatency}>
-            {latency}
-          </button>
-        </div>
-
-        {region ? (
-          <div className="j-filter-token">
-            <span className="j-filter-token-key">Region</span>
-            <button
-              type="button"
-              className="j-filter-token-val"
-              onClick={() => {
-                playSound('tap');
-                setRegion(null);
-              }}
-            >
-              {region} ×
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="j-chip"
-            onClick={() => {
-              playSound('pop');
-              setRegion('us-east');
-            }}
-          >
-            <Plus size={12} />
-            <span>Region</span>
-          </button>
-        )}
+      <div className="j-filter-tokens">
+        {[
+          { label: 'Status', value: status, action: cycleStatus },
+          { label: 'p99', value: latency, action: cycleLatency },
+          { label: 'Region', value: region, action: toggleRegion },
+        ].map(({ label, value, action }) => (
+          <Button key={label} variant="secondary" className="j-filter-token-val" onClick={action}
+            aria-label={value ? `${label}, ${value}. ${label === 'Region' ? 'Remove' : 'Cycle'} filter` : 'Add Region filter'}>
+            <span className="j-filter-token-key">{label}</span>
+            {value && <strong>{value}</strong>}
+            {label !== 'Region' ? <ArrowLeftRight size={14} /> : value ? <X size={15} /> : <Plus size={15} />}
+          </Button>
+        ))}
       </div>
     </div>
   );
@@ -1173,6 +1259,7 @@ export function DrawerSheet({
     defaultValue: defaultOpen,
   });
 
+  const [restored, setRestored] = useState(false);
   const changeOpen = (next: boolean) => {
     playSound(next ? 'pop' : 'drop');
     setOpen(next);
@@ -1182,26 +1269,28 @@ export function DrawerSheet({
   });
 
   return (
-    <div id={id} className="j-slab j-drawer-card">
+    <div id={id} className="j-slab j-task-card j-drawer-card">
       <Sheet.Root side="bottom" open={open} onOpenChange={changeOpen}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div className="j-kit-heading">
           <strong>Production environment</strong><Badge tone="ok">Healthy</Badge>
         </div>
-        <Sheet.Trigger className="j-state-btn" style={{ marginTop: 12 }}><span>Open Rollback Sheet</span></Sheet.Trigger>
+        <div className="j-release-status" role="status">
+          <Cloud size={18} /> {restored ? 'Restored v2.3.9' : 'Running v2.4.0'}
+        </div>
+        <Sheet.Trigger asChild><Button leftIcon={<Undo2 size={16} />}>Open Rollback Sheet</Button></Sheet.Trigger>
         <Sheet.Portal>
           <Sheet.Overlay />
           <Sheet.Content style={{ width: 'min(36rem, 100%)', marginInline: 'auto', boxSizing: 'border-box' }}>
             <Sheet.Handle />
             <Sheet.Header>
               <Sheet.Title>Roll back production</Sheet.Title>
-              <Sheet.Description>Restore production to release v2.3.9.</Sheet.Description>
+              <Sheet.Description>{restored ? 'Release v2.3.9 is already running.' : 'Replace v2.4.0 with release v2.3.9 in production.'}</Sheet.Description>
             </Sheet.Header>
             <Sheet.Footer>
               <Sheet.Close>Close</Sheet.Close>
-              <button type="button" className="j-btn" data-variant="primary"
-                onClick={() => { playSound('paid'); setOpen(false); }}>
+              <Button disabled={restored} onClick={() => { playSound('paid'); setRestored(true); setOpen(false); }}>
                 Promote v2.3.9
-              </button>
+              </Button>
             </Sheet.Footer>
           </Sheet.Content>
         </Sheet.Portal>
@@ -1352,10 +1441,10 @@ export function AudioWaveTrim({ id = 'audio-wave-trim' }: { id?: string }) {
   });
 
   return (
-    <div id={id} className="j-slab j-trim-card" data-animate={active ? undefined : 'off'}>
-      <div className="j-ai-header">
-        <span className="j-ai-title"><Scissors size={14} aria-hidden="true" /> Sample loop</span>
-        <span className="j-ai-sub">{seconds(startPct)}s – {seconds(endPct)}s</span>
+    <div id={id} className="j-slab j-task-card j-trim-card" data-animate={active ? undefined : 'off'}>
+      <div className="j-kit-heading">
+        <strong>Sample loop</strong>
+        <span className="j-trim-range" dir="ltr">{seconds(startPct)}s – {seconds(endPct)}s</span>
       </div>
       <div className="j-trim-track" dir="ltr">
         <div className="j-trim-bars" aria-hidden="true">
@@ -1421,10 +1510,10 @@ export function CodeDiffReveal({
   useJuiceAgentNode(id, 'CodeDiffReveal', { applied }, { apply: () => setApplied(true), revert: () => setApplied(false), toggle });
 
   return (
-    <div id={id} {...pressEvents} className="j-slab j-diff-card">
-      <div className="j-slab-heading">
-        <span>tokens.css · #19</span>
-        <Badge tone={applied ? 'ok' : 'warn'}>{applied ? 'Applied' : '+2 -1 lines'}</Badge>
+    <div id={id} {...pressEvents} className="j-slab j-task-card j-diff-card">
+      <div className="j-kit-heading">
+        <strong><FileCode2 size={17} /> tokens.css <small>#19</small></strong>
+        <span role="status"><Badge tone={applied ? 'ok' : 'neutral'}>{applied ? 'Applied' : '+2 -1 lines'}</Badge></span>
       </div>
 
       <div className="j-diff-code">
@@ -1443,28 +1532,10 @@ export function CodeDiffReveal({
         <div className="j-diff-line">{'}'}</div>
       </div>
 
-      <button
-        type="button"
-        className="j-chip"
-        style={{
-          justifyContent: 'center',
-          background: 'var(--fill-on)',
-          color: 'var(--fill-slab)',
-        }}
-        onClick={toggle}
-      >
-        {applied ? (
-          <>
-            <Undo2 size={12} />
-            <span>Undo Patch</span>
-          </>
-        ) : (
-          <>
-            <Check size={12} />
-            <span>Apply AI Patch</span>
-          </>
-        )}
-      </button>
+      <Button variant={applied ? 'secondary' : 'primary'} onClick={toggle}
+        leftIcon={applied ? <Undo2 size={16} /> : <Check size={16} />}>
+        {applied ? 'Undo Patch' : 'Apply AI Patch'}
+      </Button>
     </div>
   );
 }
@@ -1497,64 +1568,23 @@ export function SkeletonMorph({
   useJuiceAgentNode(id, 'SkeletonMorph', { loading }, { setLoading: (v: boolean) => setLoading(Boolean(v)), toggle });
 
   return (
-    <div id={id} className="j-slab j-skel-card">
-      <div className="j-slab-heading">
-        <span>Deployment</span>
-        <button type="button" className="j-chip" style={{ height: 23 }} onClick={toggle}>
-          <RefreshCw size={11} />
-          <span>{loading ? 'Resolve Data' : 'Simulate Load'}</span>
-        </button>
+    <div id={id} className="j-slab j-task-card j-skel-card">
+      <div className="j-kit-heading">
+        <strong>Deployment</strong>
+        <Button size="sm" variant="secondary" onClick={toggle} leftIcon={<RefreshCw size={14} />}>
+          {loading ? 'Resolve Data' : 'Simulate Load'}
+        </Button>
       </div>
-
-      {loading ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 0' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <div className="j-skel-bar" style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0 }} />
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div className="j-skel-bar" style={{ width: '68%', height: 12 }} />
-              <div className="j-skel-bar" style={{ width: '44%', height: 10 }} />
-            </div>
-          </div>
-          <div className="j-skel-bar" style={{ width: '100%', height: 32, borderRadius: 10 }} />
+      <span className="j-sr-only" role="status">{loading ? 'Loading deployment' : 'Deployment verified'}</span>
+      <div className="j-skel-content" aria-busy={loading} aria-hidden={loading}>
+        <div className="j-skel-cluster">
+          <div><Cloud size={21} /></div>
+          <div><strong>Workers Production Cluster</strong><span>310 edge locations · 0 cold starts</span></div>
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: 'var(--juice-w12)',
-                display: 'grid',
-                placeItems: 'center',
-                fontWeight: 700,
-              }}
-            >
-              CF
-            </div>
-            <div>
-              <div style={{ font: 'var(--juice-type-item)', letterSpacing: '-0.016em' }}>Workers Production Cluster</div>
-              <div style={{ font: 'var(--juice-type-caption)', color: 'var(--juice-mute)' }}>310 edge locations · 0 cold starts</div>
-            </div>
-          </div>
-          <div
-            style={{
-              height: 32,
-              borderRadius: 'var(--juice-r-control)',
-              background: 'var(--juice-w6)',
-              padding: '0 10px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              font: 'var(--juice-type-caption)',
-            }}
-          >
-            <span style={{ color: 'var(--juice-mute)' }}>Last deploy</span>
-            <span style={{ fontWeight: 600 }}>14s ago · Verified</span>
-          </div>
+        <div className="j-skel-deploy">
+          <span>Last deploy</span><strong>14s ago</strong><Badge tone="ok">Verified</Badge>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -1635,35 +1665,30 @@ export function TransferList({ id = 'transfer-list' }: { id?: string }) {
   );
 
   return (
-    <div id={id} className="j-slab j-transfer-card">
-      <div className="j-slab-heading">
-        <span>MCP sources</span>
-        <Badge tone="ok">{connected.length} Connected</Badge>
+    <div id={id} className="j-slab j-task-card j-transfer-card">
+      <div className="j-kit-heading">
+        <strong>MCP sources</strong>
+        <span role="status"><RollingNumber value={connected.length} /> of {allSources.length} connected</span>
       </div>
-
-      <div ref={columns} className="j-transfer-cols">
-        <div className="j-transfer-col" data-transfer="available">
-          <div>Available ({available.length})</div>
-          {available.map((item) => (
-            <button key={item} type="button" className="j-transfer-item" data-transfer={item} aria-pressed={false} onClick={() => move(item)}>
-              <span>{item}</span>
-              <Plus size={12} />
-            </button>
-          ))}
-        </div>
-
-        <div className="j-transfer-col" data-transfer="active">
-          <div>Active ({connected.length})</div>
-          {connected.map((item) => (
-            <button key={item} type="button" className="j-transfer-item" data-transfer={item} aria-pressed={true} onClick={() => move(item)}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Database size={11} />
-                <span>{item}</span>
-              </span>
-              <Check size={12} style={{ color: 'var(--juice-ok)' }} />
-            </button>
-          ))}
-        </div>
+      <div ref={columns} className="j-transfer-cols" {...pressEvents}>
+        {[available, connected].map((items, index) => {
+          const active = index === 1;
+          const label = active ? 'Active' : 'Available';
+          return (
+            <div key={label} className="j-transfer-col" data-transfer={active ? 'active' : 'available'}
+              role="group" aria-label={label}>
+              <div>{label} ({items.length})</div>
+              {items.map(item => (
+                <button key={item} type="button" className="j-transfer-item" data-transfer={item}
+                  aria-pressed={active} title={active ? `Disconnect ${item}` : `Connect ${item}`} onClick={() => move(item)}>
+                  <span>{item}</span>
+                  {active ? <Check size={15} /> : <Plus size={15} />}
+                </button>
+              ))}
+              {!items.length && <span className="j-transfer-empty">{active ? 'None connected' : 'All connected'}</span>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

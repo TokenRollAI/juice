@@ -20,12 +20,14 @@
   position: relative;
   display: block;
   margin: 0;
-  padding: 14px;
-  border-radius: var(--juice-r-inner);
+  padding: 18px;
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   border: 0;
   color: var(--fill-on);
   text-align: start;
-  background: var(--juice-w6);
+  background: var(--fill-slab);
+  box-shadow: var(--juice-shadow-slab);
   transition: var(--juice-paint);
 }
 button.j-workspace-metric {
@@ -35,7 +37,7 @@ button.j-workspace-metric {
 }
 .j-workspace-metric[data-selected] {
   background: var(--juice-signal-tint);
-  box-shadow: inset 0 0 0 1.5px var(--juice-signal);
+  box-shadow: inset 0 0 0 1.5px var(--juice-control-active);
 }
 .j-workspace-metric:disabled { opacity: .55; cursor: not-allowed; }
 .j-workspace-metric:focus-visible,
@@ -53,16 +55,33 @@ button.j-workspace-metric {
   grid-template-rows: 1fr;
   align-items: start;
   height: 100%;
-  gap: 5px;
+  gap: 8px;
   min-width: 0;
   transition: transform var(--juice-rebound);
 }
 .j-workspace-metric-label {
-  font: var(--juice-type-caption);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  letter-spacing: var(--juice-tracking-caption);
-  color: var(--juice-mute);
+  font: var(--juice-type-label);
+  letter-spacing: var(--juice-tracking-label);
+  color: var(--juice-soft);
+}
+button.j-workspace-metric[aria-pressed] .j-workspace-metric-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+button.j-workspace-metric[aria-pressed] .j-workspace-metric-label::after {
+  content: '';
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--juice-w20);
+  transition: box-shadow var(--juice-fade), background-color var(--juice-fade);
+}
+button.j-workspace-metric[aria-pressed="true"] .j-workspace-metric-label::after {
+  background: var(--juice-signal-ink);
+  box-shadow: inset 0 0 0 1.5px var(--juice-signal-ink), inset 0 0 0 4px var(--juice-signal-tint);
 }
 .j-workspace-metric[data-selected] .j-workspace-metric-label {
   color: var(--juice-signal-ink);
@@ -79,14 +98,20 @@ button.j-workspace-metric {
 }
 .j-workspace-metric-line { justify-content: space-between; }
 .j-workspace-value {
-  font: var(--juice-type-value);
+  font: var(--juice-content-value-font);
   font-variant-numeric: tabular-nums;
-  /* Use the width of this card, including inside a three-column group. */
-  font-size: clamp(1.125rem, .5rem + 15cqi, var(--juice-size-value));
-  letter-spacing: var(--juice-tracking-value);
+  font-size: clamp(1.125rem, .5rem + 10cqi, 2.375rem);
+  letter-spacing: var(--juice-content-value-tracking);
   min-width: 0;
   max-width: 100%;
 }
+.j-workspace-value .j-rolling-num {
+  max-width: 100%;
+  white-space: normal;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.j-workspace-value .j-rolling-step { text-align: start; min-width: 0; }
 .j-workspace-change,
 .j-workspace-compare-line {
   font: var(--juice-type-caption);
@@ -98,17 +123,27 @@ button.j-workspace-metric {
   display: inline-flex;
   align-items: center;
   gap: 1px;
-  font-weight: 580;
+  padding: 2px 7px 2px 5px;
+  font-weight: 600;
+  border-radius: var(--juice-r-pill);
+  background: var(--juice-w6);
 }
-.j-workspace-change[data-tone="good"] { color: var(--juice-ok-ink); }
-.j-workspace-change[data-tone="bad"] { color: var(--juice-danger-ink); }
+.j-workspace-change[data-tone="good"] { color: var(--juice-ok-ink); background: var(--juice-ok-tint); }
+.j-workspace-change[data-tone="bad"] { color: var(--juice-danger-ink); background: var(--juice-danger-tint); }
 .j-workspace-spark {
-  color: var(--juice-mute);
+  /* Only this decorative sparkline leans. Plot points, hit targets and
+     axis labels on the detailed chart stay on their measured coordinates. */
+  --j-spark-height: 48px;
+  --j-spark-run: calc(var(--j-spark-height) * tan(var(--juice-slant)));
+  color: color-mix(in oklab, var(--juice-faint) 47%, var(--fill-slab));
   align-self: center;
   display: flex;
-  width: min(38%, 96px);
-  height: 30px;
-  gap: min(2px, 0.6cqi);
+  width: min(calc(49% - var(--j-spark-run)), 152px);
+  height: var(--j-spark-height);
+  margin-right: var(--j-spark-run);
+  transform-origin: center bottom;
+  transform: skewX(calc(-1 * var(--juice-slant)));
+  gap: min(4px, 1cqi, calc(30% / var(--j-points, 1)));
   align-items: stretch;
   overflow: hidden;
 }
@@ -119,12 +154,17 @@ button.j-workspace-metric {
   display: block;
   min-height: 1px;
   background: currentColor;
-  opacity: .48;
-  border-radius: 1.75px;
-  transition: height var(--juice-travel), bottom var(--juice-travel), opacity var(--juice-fade);
+  border-radius: 4px;
+  transition: height var(--juice-travel), bottom var(--juice-travel), var(--juice-feedback);
 }
-.j-workspace-spark span:last-child i { opacity: 1; }
-.j-workspace-metric[data-selected] .j-workspace-spark { color: var(--juice-signal); }
+.j-workspace-spark span:last-child i {
+  background: var(--juice-control-active);
+}
+.j-workspace-cards .j-workspace-metric-label::after { display: none; }
+.j-workspace-cards .j-workspace-change { background: transparent; padding: 0; }
+.j-workspace-metric[data-selected] .j-workspace-spark {
+  color: color-mix(in oklab, var(--juice-signal) 42%, var(--juice-signal-tint));
+}
 @container j-workspace-metric (width < 12rem) {
   .j-workspace-baseline, .j-workspace-spark { display: none; }
 }
@@ -132,7 +172,7 @@ button.j-workspace-metric {
   .j-workspace-value { font-size: clamp(1rem, 27cqi, 1.1875rem); }
 }
 @media (hover: hover) {
-  button.j-workspace-metric:enabled:hover { background-color: var(--juice-w12); }
+  button.j-workspace-metric:enabled:not([data-selected]):hover { background-color: var(--juice-w4); }
   button.j-workspace-metric:enabled:hover .j-workspace-spark i { opacity: .88; }
 }
 button.j-workspace-metric:enabled:is([data-juice-press], :active) {
@@ -144,9 +184,10 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
 }
 
 /* Trend chart */
+.j-slab.j-trend-example { width: min(100%, 36rem); padding: clamp(14px, 4vw, 22px); }
 .j-workspace-trend {
   --j-workspace-height: clamp(160px, 26cqi, 214px);
-  --j-workspace-track: color-mix(in oklab, var(--fill-on) 20%, var(--fill-slab));
+  --j-workspace-track: color-mix(in oklab, var(--juice-control-active) 30%, var(--juice-w6));
   --j-workspace-hatch: repeating-linear-gradient(135deg, transparent 0 3px, currentColor 3px 4.25px);
   container: j-workspace-trend / inline-size;
   text-align: start;
@@ -193,13 +234,15 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   min-height: var(--juice-control-height);
   min-width: var(--juice-target-min);
   max-width: 100%;
-  color: var(--juice-soft);
   letter-spacing: var(--juice-tracking-label);
 }
-.j-workspace-actions .j-btn[aria-pressed="true"],
-.j-workspace-focus .j-btn { color: var(--juice-signal-ink); }
-.j-workspace-actions .j-btn[aria-pressed="true"] { background: var(--juice-signal-tint); }
-.j-workspace-focus .j-btn { margin-inline-start: auto; white-space: normal; text-align: end; }
+.j-workspace-actions .j-btn:not([aria-pressed="true"]) { color: var(--juice-soft); }
+.j-workspace-focus .j-btn {
+  margin-inline-start: auto;
+  white-space: normal;
+  text-align: end;
+  color: var(--juice-signal-ink);
+}
 .j-workspace-chart {
   display: grid;
   grid-template-columns: fit-content(22%) minmax(0, 1fr);
@@ -254,7 +297,8 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
 .j-workspace-band {
   position: absolute;
   inset-block: 0;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   background: color-mix(in oklab, var(--juice-signal) 9%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-signal) 22%, transparent);
   transition: left 120ms var(--juice-out), width 120ms var(--juice-out);
@@ -273,7 +317,8 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   position: absolute;
   width: var(--j-workspace-size);
   max-height: 100%;
-  border-radius: min(1.8cqi, 7px);
+  border-radius: min(2cqi, 8px);
+  corner-shape: var(--juice-corner-shape);
   background: var(--j-workspace-track);
   transition: var(--juice-paint), width var(--juice-travel), translate var(--juice-travel);
 }
@@ -321,6 +366,7 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   background: var(--juice-signal);
   transition: height var(--juice-travel);
   border-radius: inherit;
+  corner-shape: inherit;
 }
 .j-workspace-ticks {
   display: block;
@@ -350,7 +396,8 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   padding: 10px 12px;
   display: grid;
   gap: 6px;
-  border-radius: var(--juice-r-inner-card);
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   box-shadow: var(--juice-shadow-pop);
   background: var(--fill-on);
   color: var(--fill-slab);
@@ -381,7 +428,8 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--juice-w20) transparent;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   margin-block: 8px;
   scroll-padding-top: 46px;
 }
@@ -413,6 +461,7 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   height: 40px;
 }
 .j-workspace-table-scroll tbody th { padding: 2px; }
+.j-workspace-table-scroll tbody tr { transition: background-color var(--juice-state); }
 .j-workspace-table-scroll tr[data-selected] { background-color: var(--juice-signal-tint); }
 .j-workspace-date {
   display: block;
@@ -426,13 +475,18 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   background: transparent;
   border: 0;
   cursor: pointer;
-  border-radius: var(--juice-r-sm);
+  border-radius: calc(var(--juice-r-sm) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
   touch-action: manipulation;
   transition: var(--juice-paint);
 }
-.j-workspace-table-scroll tr[data-selected] .j-workspace-date,
-.j-workspace-date:active { color: var(--juice-signal-ink); background-color: var(--juice-signal-tint); }
+.j-workspace-date[aria-pressed="true"] {
+  color: var(--juice-on-control-active);
+  background-color: var(--juice-control-active);
+}
+.j-workspace-date:active:not([aria-pressed="true"]) { color: var(--juice-signal-ink); background-color: var(--juice-signal-tint); }
 .j-workspace-date:focus-visible { outline-offset: -2px; }
+.j-workspace-date[aria-pressed="true"]:focus-visible { outline-color: var(--juice-on-control-active); }
 .j-workspace-empty {
   display: grid;
   text-align: center;
@@ -443,7 +497,7 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   font: var(--juice-type-label);
 }
 @media (hover: hover) {
-  .j-workspace-date:enabled:hover { color: var(--juice-signal-ink); background: var(--juice-w6); }
+  .j-workspace-date:enabled:hover:not([aria-pressed="true"]) { color: var(--juice-signal-ink); background: var(--juice-w6); }
 }
 @container j-workspace-trend (width < 440px) {
   .j-workspace-ticks[data-compact="false"] { display: none; }
@@ -558,10 +612,6 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   flex-wrap: wrap;
 }
 .j-workspace-controls .j-btn { min-height: var(--juice-control-height); }
-.j-workspace-controls .j-btn[aria-pressed="true"] {
-  color: var(--juice-signal-ink);
-  background: var(--juice-signal-tint);
-}
 .j-workspace-controls .j-seg-btn { min-width: 44px; min-height: var(--juice-target-min); }
 .j-workspace-queue .j-btn.j-icon-btn { --j-icon-size: var(--juice-target-min); }
 .j-workspace-cards {
@@ -579,6 +629,9 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   background: transparent;
   box-shadow: none;
 }
+.j-workspace-cards .j-workspace-metric[data-selected] {
+  background: var(--juice-signal-tint);
+}
 .j-workspace-cards::after {
   content: '';
   position: absolute;
@@ -586,15 +639,15 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   inset-inline-start: 0;
   width: calc((100% - 2 * var(--j-workspace-gap)) / 3);
   bottom: -1px;
-  background: var(--juice-signal);
+  background: var(--juice-control-active);
   border-radius: 2px;
-  transition: inset-inline-start var(--juice-travel);
+  transition: inset-inline-start var(--juice-travel), background-color var(--juice-fade);
 }
 .j-workspace-cards:has(:nth-child(2)[data-selected])::after { inset-inline-start: calc((100% + var(--j-workspace-gap)) / 3); }
 .j-workspace-cards:has(:nth-child(3)[data-selected])::after { inset-inline-start: calc(2 * (100% + var(--j-workspace-gap)) / 3); }
 .j-workspace-cards .j-workspace-metric-body { gap: 4px; }
 .j-workspace-cards .j-workspace-metric-line { min-height: 24px; }
-.j-workspace-cards .j-workspace-spark { height: 24px; }
+.j-workspace-cards .j-workspace-spark { --j-spark-height: 24px; }
 .j-workspace-cards .j-workspace-metric:not([data-selected]) .j-workspace-spark { opacity: .6; }
 .j-workspace-cards .j-workspace-metric:not([data-selected]) .j-workspace-value {
   color: var(--juice-soft);
@@ -699,6 +752,7 @@ button.j-workspace-metric:enabled:is([data-juice-press], :active) .j-workspace-m
   inset-block: 0;
   inset-inline-start: 0;
   border-radius: inherit;
+  corner-shape: inherit;
   background: color-mix(in oklab, var(--fill-on) 57%, var(--fill-slab));
   transition: width var(--juice-travel), background-color var(--juice-fade);
 }

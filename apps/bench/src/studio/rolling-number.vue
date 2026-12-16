@@ -15,10 +15,10 @@ useJuiceAgentNode('rolling-odometer', 'RollingNumber', () => ({ value: revenue.v
 </script>
 
 <template>
-  <div class="j-slab j-fnd-card">
-    <span>Revenue</span>
-    <JRollingNumber :value="revenue" prefix="$" />
-    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px">
+  <div class="j-slab j-task-card">
+    <div class="j-kit-heading"><strong>Recurring revenue</strong></div>
+    <div class="j-revenue" role="status"><JRollingNumber :value="revenue" prefix="$" /></div>
+    <div class="j-revenue-actions">
       <JButton @click="adjust(240)">Record sale</JButton>
       <JButton variant="secondary" @click="reset">Reset</JButton>
     </div>

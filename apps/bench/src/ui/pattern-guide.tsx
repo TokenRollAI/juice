@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Check, LoaderCircle, Play, RotateCcw } from 'lucide-react';
-import { Button, ensureJuiceAgentBridge, useJuiceMotion } from '@tokenroll/juice';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Check, Play, RotateCcw } from 'lucide-react';
+import { Button, IconButton, Progress, ensureJuiceAgentBridge, useJuiceMotion } from '@tokenroll/juice';
 import { JuiceSwap } from '@tokenroll/juice/motion';
 import type { Pattern, Step } from '../pattern-data.ts';
 
@@ -266,23 +266,15 @@ export function AgentWalkthrough({ item, node, reset, version, visible, guideSte
   return (
     <section ref={bar} hidden={!visible} className="walkthrough enter" aria-label="Guided actions">
       <div className="walkthrough-message">
-        <div className="walkthrough-count">
-          <strong>
-            Guide {index} / {total}
-          </strong>
-          <div
-            className="walkthrough-progress"
-            role="progressbar"
-            aria-label="Actions verified"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={index}
-          >
-            {item.actions.map((step, i) => (
-              <span key={step.label} data-complete={i < index} />
-            ))}
-          </div>
-        </div>
+        <Progress
+          label="Guide"
+          aria-label="Actions verified"
+          className="walkthrough-progress"
+          value={index}
+          max={total}
+          valueLabel={index + ' / ' + total}
+          style={{ '--juice-progress-count': total } as CSSProperties}
+        />
         <p role="status" aria-atomic="true" data-error={Boolean(error)}>
           <JuiceSwap state={error || index.toString()}>
             {error || message || previous?.expect || 'Try each action here. Changes stay on this page.'}
@@ -290,22 +282,20 @@ export function AgentWalkthrough({ item, node, reset, version, visible, guideSte
         </p>
       </div>
       <div className="walkthrough-buttons">
-        <Button variant="primary" aria-busy={pending} aria-disabled={pending} onClick={next ? run : reset}>
+        <Button
+          variant="primary"
+          loading={pending}
+          leftIcon={next ? <Play size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
+          onClick={next ? run : reset}
+        >
           <JuiceSwap state={String(index) + keepTitle}>
-            {pending ? (
-              <LoaderCircle className={active ? 'j-btn-spinner-spin' : undefined} size={14} aria-hidden="true" />
-            ) : next ? (
-              <Play size={14} aria-hidden="true" />
-            ) : (
-              <RotateCcw size={14} aria-hidden="true" />
-            )}
             {keepTitle ? 'Keep my title' : (next?.label ?? 'Start over')}
           </JuiceSwap>
         </Button>
         {next ? (
-          <Button variant="ghost" size="icon" aria-label="Reset example" title="Reset example" onClick={reset}>
+          <IconButton variant="ghost" size="md" label="Reset example" title="Reset example" onClick={reset}>
             <RotateCcw size={16} />
-          </Button>
+          </IconButton>
         ) : (
           <span className="walkthrough-done enter" aria-hidden="true">
             <Check size={18} />

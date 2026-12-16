@@ -86,15 +86,10 @@
   font: var(--juice-type-label);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--juice-tracking-label);
-  color: var(--fill-on);
   overflow-wrap: anywhere;
-  border-radius: var(--juice-r-control);
+  border-radius: calc(var(--juice-r-control) * var(--juice-corner-scale));
 }
-.j-actions-panel .j-btn[data-command][aria-pressed="true"] {
-  color: var(--juice-signal-ink);
-  background-color: var(--juice-signal-tint);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--juice-signal) 18%, transparent);
-}
+.j-actions-panel .j-btn[data-command]:not([aria-pressed="true"]) { color: var(--fill-on); }
 .j-actions-panel .j-btn-content {
   width: 100%;
   flex-direction: column;
@@ -149,15 +144,24 @@
   align-items: center;
   gap: 12px;
   padding: 14px;
-  border-radius: var(--juice-r-outer);
-  background-color: var(--fill-slab);
+  border-radius: calc(var(--juice-r-outer) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--fill-slab);
   box-shadow: var(--juice-shadow-slab);
   color: var(--fill-on);
   font: var(--juice-type-label);
   letter-spacing: var(--juice-tracking-label);
   transition: var(--juice-paint);
 }
-.j-actions-example > svg { color: var(--juice-soft); flex: none; }
+.j-actions-example > svg {
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: calc(var(--juice-r-inner-card) * var(--juice-corner-scale));
+  corner-shape: var(--juice-corner-shape);
+  background: var(--juice-signal-tint);
+  color: var(--juice-signal-ink);
+  flex: none;
+}
 .j-actions-example > div:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .j-actions-example strong {
   font: var(--juice-type-item);

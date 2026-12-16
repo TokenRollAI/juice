@@ -4,8 +4,8 @@ import { componentSource } from './ui/component-source.ts';
 import { AgentActions } from './ui/agent-actions.tsx';
 import BlockView from './block-view.tsx';
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, ChevronRight } from 'lucide-react';
-import { CopySnippet, JuiceProvider, SegmentedControl, Tabs, usePrefersReducedMotion } from '@tokenroll/juice';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { Breadcrumbs, CopySnippet, JuiceProvider, Link, SegmentedControl, Spinner, Tabs, usePrefersReducedMotion } from '@tokenroll/juice';
 import { ORDERED_COMPONENTS, componentHref, type EnrichedComponentEntry } from './component-meta.ts';
 import { ExampleCode } from './code-highlight.tsx';
 import { useCopyField } from './ui/feedback.tsx';
@@ -46,10 +46,12 @@ export function ComponentDetail({
   entry,
   prompt,
   usingVue = false,
+  overviewHref = '#/components/overview',
 }: {
   entry: EnrichedComponentEntry;
   prompt: string;
   usingVue?: boolean;
+  overviewHref?: string;
 }) {
   const [view, setView] = useState('preview');
   const [version, reset] = useState(0);
@@ -83,11 +85,11 @@ export function ComponentDetail({
   return (
     <article className="site-comp-article">
       <header className="site-comp-header">
-        <nav className="site-comp-breadcrumb" aria-label="Breadcrumb">
-          <a href="#/components/overview">Components</a>
-          <ChevronRight size={13} />
-          <span>{entry.pillarLabel}</span>
-        </nav>
+        <Breadcrumbs
+          className="site-comp-breadcrumb"
+          ariaLabel="Breadcrumb"
+          items={[{ label: 'Components', href: overviewHref }, { label: entry.pillarLabel, current: false }]}
+        />
         <div className="site-detail-title">
           <h1 className="site-comp-h1">{entry.title}</h1>
           {copyButton}
@@ -175,9 +177,7 @@ export function ComponentDetail({
                 {usingVue ? (
                   <Suspense
                     fallback={
-                      <div className="site-loading" role="status">
-                        Opening Vue preview…
-                      </div>
+                      <div className="site-loading"><Spinner label="Opening Vue preview…" /></div>
                     }
                   >
                     <VueExample id={block.id} />
@@ -217,24 +217,24 @@ export function ComponentDetail({
       {view === 'code' && controls}
       <nav className="site-comp-pager" aria-label="Component pagination">
         {prev ? (
-          <a className="site-comp-pager-card" href={componentHref(prev, '', usingVue)}>
+          <Link variant="quiet" className="site-comp-pager-card" href={componentHref(prev, '', usingVue)}>
             <span className="site-comp-pager-dir">
               <ArrowLeft size={14} />
               Previous
             </span>
             <span className="site-comp-pager-title">{prev.title}</span>
-          </a>
+          </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <a className="site-comp-pager-card site-comp-pager-card-next" href={componentHref(next, '', usingVue)}>
+          <Link variant="quiet" className="site-comp-pager-card site-comp-pager-card-next" href={componentHref(next, '', usingVue)}>
             <span className="site-comp-pager-dir">
               Next
               <ArrowRight size={14} />
             </span>
             <span className="site-comp-pager-title">{next.title}</span>
-          </a>
+          </Link>
         ) : (
           <span />
         )}
